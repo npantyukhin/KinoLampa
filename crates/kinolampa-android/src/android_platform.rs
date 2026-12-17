@@ -72,23 +72,36 @@ fn render_to_native_window(win: &Rc<MinimalSoftwareWindow>, nw: &NativeWindow) {
         return;
     }
 
+    let win_size = win.size();
+    if win_size.width == 0 || win_size.height == 0 {
+        return;
+    }
+
     win.draw_if_needed(|renderer| {
         match nw.lock(None) {
             Ok(mut guard) => {
                 let stride = guard.stride();
-                let height = guard.height();
+                let buf_w = guard.width().max(0) as usize;
+                let buf_h = guard.height().max(0) as usize;
                 let fmt = guard.format();
                 let ptr = guard.bits();
-                log::info!("Rendering frame: {}x{} stride={} fmt={:?}", nw.width(), height, stride, fmt);
-                if ptr.is_null() || stride == 0 || height == 0 {
-                    log::warn!("NativeWindow lock returned invalid buffer: ptr={ptr:?} stride={stride} height={height}");
+                let req_w = win_size.width as usize;
+                let req_h = win_size.height as usize;
+                if ptr.is_null() || stride == 0 || buf_w == 0 || buf_h == 0 {
+                    log::warn!("NativeWindow lock returned invalid buffer: ptr={ptr:?} stride={stride} {}x{}", buf_w, buf_h);
+                    return;
+                }
+                if stride < req_w || buf_h < req_h {
+                    log::warn!("Buffer size {}x{} (stride {}) < window {}x{}, resyncing", buf_w, buf_h, stride, req_w, req_h);
+                    win.set_size(PhysicalSize::new(buf_w as u32, buf_h as u32));
+                    win.request_redraw();
                     return;
                 }
                 if fmt == HardwareBufferFormat::R5G6B5_UNORM {
                     let pixels = unsafe {
                         std::slice::from_raw_parts_mut(
                             ptr as *mut slint::platform::software_renderer::Rgb565Pixel,
-                            stride * height,
+                            stride * buf_h,
                         )
                     };
                     renderer.render(pixels, stride);
@@ -96,7 +109,7 @@ fn render_to_native_window(win: &Rc<MinimalSoftwareWindow>, nw: &NativeWindow) {
                     let pixels = unsafe {
                         std::slice::from_raw_parts_mut(
                             ptr as *mut PremultipliedRgbaColor,
-                            stride * height,
+                            stride * buf_h,
                         )
                     };
                     renderer.render(pixels, stride);
@@ -128,7 +141,18 @@ impl Platform for AndroidSoftwarePlatform {
     fn run_event_loop(&self) -> Result<(), PlatformError> {
         let mut quit = false;
         let native_win: RefCell<Option<NativeWindow>> = RefCell::new(None);
-        let scale = 1.5f32;
+        let compute_scale = || -> f32 {
+            let cfg = self.app.config();
+            if cfg.ui_mode_type() == ndk::configuration::UiModeType::Television {
+                return 1.5;
+            }
+            match cfg.density() {
+                Some(dpi) if dpi > 0 => (dpi as f32 / 160.0).clamp(1.75, 4.0),
+                _ => 2.75,
+            }
+        };
+        let mut scale = compute_scale();
+        log::info!("Initial Android scale_factor={scale}, ui_mode={:?}, density={:?}", self.app.config().ui_mode_type(), self.app.config().density());
 
         while !quit {
             // Drain invoked closures
@@ -161,7 +185,8 @@ impl Platform for AndroidSoftwarePlatform {
                         if let Some(nw) = self.app.native_window() {
                             let w = nw.width().max(1);
                             let h = nw.height().max(1);
-                            log::info!("InitWindow: {}x{}, fmt={:?}", w, h, nw.format());
+                            scale = compute_scale();
+                            log::info!("InitWindow: {}x{}, scale={}, fmt={:?}", w, h, scale, nw.format());
                             let _ = nw.set_buffers_geometry(w, h, Some(HardwareBufferFormat::R8G8B8A8_UNORM));
                             self.window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: scale });
                             self.window.set_size(PhysicalSize::new(w as u32, h as u32));
@@ -172,11 +197,24 @@ impl Platform for AndroidSoftwarePlatform {
                     MainEvent::TerminateWindow { .. } => {
                         *native_win.borrow_mut() = None;
                     }
-                    MainEvent::WindowResized { .. } => {
-                        if let Some(ref nw) = *native_win.borrow() {
-                            let w = nw.width().max(1) as u32;
-                            let h = nw.height().max(1) as u32;
-                            self.window.set_size(PhysicalSize::new(w, h));
+                    MainEvent::WindowResized { .. } | MainEvent::ConfigChanged { .. } => {
+                        if let Some(nw) = self.app.native_window() {
+                            let w = nw.width().max(1);
+                            let h = nw.height().max(1);
+                            let _ = nw.set_buffers_geometry(w, h, Some(HardwareBufferFormat::R8G8B8A8_UNORM));
+                            let new_scale = compute_scale();
+                            if (new_scale - scale).abs() > 0.01 {
+                                scale = new_scale;
+                                self.window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: scale });
+                            }
+                            self.window.set_size(PhysicalSize::new(w as u32, h as u32));
+                            self.window.request_redraw();
+                            *native_win.borrow_mut() = Some(nw);
+                        } else if let Some(ref nw) = *native_win.borrow() {
+                            let w = nw.width().max(1);
+                            let h = nw.height().max(1);
+                            let _ = nw.set_buffers_geometry(w, h, Some(HardwareBufferFormat::R8G8B8A8_UNORM));
+                            self.window.set_size(PhysicalSize::new(w as u32, h as u32));
                             self.window.request_redraw();
                         }
                     }
@@ -213,17 +251,20 @@ impl Platform for AndroidSoftwarePlatform {
                                                         position: pos,
                                                         button: PointerEventButton::Left,
                                                     });
+                                                    self.window.request_redraw();
                                                 }
                                                 MotionAction::Move => {
                                                     self.window.dispatch_event(WindowEvent::PointerMoved {
                                                         position: pos,
                                                     });
+                                                    self.window.request_redraw();
                                                 }
                                                 MotionAction::Up | MotionAction::Cancel => {
                                                     self.window.dispatch_event(WindowEvent::PointerReleased {
                                                         position: pos,
                                                         button: PointerEventButton::Left,
                                                     });
+                                                    self.window.request_redraw();
                                                 }
                                                 _ => {}
                                             }

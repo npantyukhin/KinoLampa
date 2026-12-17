@@ -1037,8 +1037,7 @@ pub fn android_main(app: AndroidApp) {
     let data_dir = app
         .internal_data_path()
         .unwrap_or_else(|| PathBuf::from("/data/local/tmp"));
-    slint::platform::set_platform(Box::new(android_platform::AndroidSoftwarePlatform::new(app)))
-        .expect("Failed to initialize Slint Android software platform");
+    let _ = slint::platform::set_platform(Box::new(android_platform::AndroidSoftwarePlatform::new(app)));
 
     let cfg = load_config(&data_dir);
     let lib = load_library(&data_dir);
@@ -2894,44 +2893,67 @@ pub fn android_main(app: AndroidApp) {
             let weak2 = weak.clone();
             rt_handle.spawn(async move {
                 let res: Result<String, String> = async {
-                    let api_url = if which_s == "torrserve" {
-                        "https://api.github.com/repos/YouROK/TorrServe/releases/latest"
+                    let dl_url = if which_s == "torrserve" {
+                        let rels: Vec<serde_json::Value> = client_c
+                            .get("https://api.github.com/repos/YouROK/TorrServe/releases?per_page=10")
+                            .header("User-Agent", "Kinolampa-TV")
+                            .send()
+                            .await
+                            .map_err(|e| e.to_string())?
+                            .json()
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        rels.iter()
+                            .flat_map(|rel| {
+                                rel.get("assets")
+                                    .and_then(|a| a.as_array())
+                                    .into_iter()
+                                    .flatten()
+                            })
+                            .filter_map(|a| {
+                                let name = a.get("name")?.as_str()?.to_lowercase();
+                                let url = a.get("browser_download_url")?.as_str()?.to_string();
+                                if name.ends_with(".apk") && name.contains("matrix") {
+                                    Some(url)
+                                } else {
+                                    None
+                                }
+                            })
+                            .next()
+                            .ok_or_else(|| "APK TorrServe MatriX не найден в релизах".to_string())?
                     } else {
-                        "https://api.github.com/repos/MoneyToo/Player/releases/latest"
+                        let rel: serde_json::Value = client_c
+                            .get("https://api.github.com/repos/MoneyToo/Player/releases/latest")
+                            .header("User-Agent", "Kinolampa-TV")
+                            .send()
+                            .await
+                            .map_err(|e| e.to_string())?
+                            .json()
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        let assets = rel
+                            .get("assets")
+                            .and_then(|a| a.as_array())
+                            .ok_or_else(|| "Не найден список релизов".to_string())?;
+                        assets
+                            .iter()
+                            .filter_map(|a| {
+                                let name = a.get("name")?.as_str()?.to_lowercase();
+                                let url = a.get("browser_download_url")?.as_str()?.to_string();
+                                if !name.ends_with(".apk") {
+                                    return None;
+                                }
+                                let score = if name.contains("universal") || (!name.contains("arm64") && !name.contains("legacy")) {
+                                    2
+                                } else {
+                                    1
+                                };
+                                Some((score, url))
+                            })
+                            .max_by_key(|(s, _)| *s)
+                            .map(|(_, u)| u)
+                            .ok_or_else(|| "APK не найден в релизе".to_string())?
                     };
-                    let rel: serde_json::Value = client_c
-                        .get(api_url)
-                        .header("User-Agent", "Kinolampa-TV")
-                        .send()
-                        .await
-                        .map_err(|e| e.to_string())?
-                        .json()
-                        .await
-                        .map_err(|e| e.to_string())?;
-                    let assets = rel
-                        .get("assets")
-                        .and_then(|a| a.as_array())
-                        .ok_or_else(|| "Не найден список релизов".to_string())?;
-                    let dl_url = assets
-                        .iter()
-                        .filter_map(|a| {
-                            let name = a.get("name")?.as_str()?.to_lowercase();
-                            let url = a.get("browser_download_url")?.as_str()?.to_string();
-                            if !name.ends_with(".apk") {
-                                return None;
-                            }
-                            let score = if which_s == "torrserve" {
-                                if name.contains("matrix") && name.contains("client") { 3 } else if name.contains("client") { 2 } else { 1 }
-                            } else if name.contains("universal") || !name.contains("arm64") {
-                                2
-                            } else {
-                                1
-                            };
-                            Some((score, url))
-                        })
-                        .max_by_key(|(s, _)| *s)
-                        .map(|(_, u)| u)
-                        .ok_or_else(|| "APK не найден в релизе".to_string())?;
                     let bytes = client_c
                         .get(&dl_url)
                         .header("User-Agent", "Kinolampa-TV")

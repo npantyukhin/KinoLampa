@@ -1,0 +1,26 @@
+[package]
+name = "kinolampa"
+version = "0.5.4"
+edition = "2021"
+authors = ["npantyukhin@gmail.com"]
+license = "MIT"
+description = "Нативный Windows-кинотеатр в стиле Кинопоиск/Lampa (TMDB + Кинопоиск + JacRed + CUB + TorrServe + libmpv)"
+
+[dependencies]
+kinolampa-core = { path = "crates/kinolampa-core" }
+slint = "1.9"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+urlencoding = "2.1"
+libloading = "0.8"
+
+[build-dependencies]
+slint-build = "1.9"
+winres = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

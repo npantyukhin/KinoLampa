@@ -1,0 +1,2606 @@
+import { ScrollView } from "std-widgets.slint";
+
+export struct TvCardData {
+    id: int,
+    media-type: string,
+    source: string,
+    title: string,
+    original-title: string,
+    year: string,
+    rating: string,
+    kp-rating: string,
+    rating-color: color,
+    overview: string,
+    poster: image,
+    backdrop: image,
+    poster-url: string,
+    backdrop-url: string,
+    progress-label: string,
+    has-progress: bool,
+}
+
+export struct TvCubProfileData {
+    id: int,
+    name: string,
+    active: bool,
+}
+
+export struct TvNotifItem {
+    id: int,
+    title: string,
+    episode-label: string,
+    ep-name: string,
+    air-date: string,
+    ended: bool,
+    seen: bool,
+}
+
+export struct TvRowData {
+    title: string,
+    items: [TvCardData],
+}
+
+export struct TvTorrentData {
+    title: string,
+    magnet: string,
+    quality: string,
+    size: string,
+    seeders: int,
+    peers: int,
+    tracker: string,
+    voices: string,
+}
+
+export struct TvEpisodeData {
+    season: int,
+    episode: int,
+    title: string,
+    air-date: string,
+    watched: bool,
+    current: bool,
+}
+
+global TvTheme {
+    out property <color> bg: #000000;
+    out property <color> surface: #141722;
+    out property <color> surface-hover: #1D2132;
+    out property <color> accent: #FF6B00;
+    out property <color> text: #F8FAFC;
+    out property <color> text-muted: #94A3B8;
+    out property <color> border: #232838;
+    out property <color> good: #22C55E;
+    out property <color> bad: #EF4444;
+}
+
+component TvButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> accent: false;
+    in property <bool> active: false;
+    in property <bool> is-focused: false;
+    in property <length> font-size: 15px;
+    callback clicked();
+
+    height: 44px;
+    min-width: 110px;
+    border-radius: 10px;
+    background: root.accent
+        ? (root.is-focused || ta.has-hover ? #FF8533 : TvTheme.accent)
+        : (root.active ? #FF6B0033 : (root.is-focused || ta.has-hover ? TvTheme.surface-hover : TvTheme.surface));
+    border-width: root.is-focused ? 3px : 1px;
+    border-color: root.is-focused ? #FFFFFF : (root.active ? TvTheme.accent : TvTheme.border);
+
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        Text {
+            text: root.text;
+            color: (root.accent || root.active || root.is-focused) ? #FFFFFF : TvTheme.text;
+            font-size: root.font-size;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component TvNavItem inherits Rectangle {
+    in property <string> label;
+    in property <string> icon-path;
+    in property <bool> active: false;
+    in property <bool> expanded: false;
+    in property <bool> is-focused: false;
+    in property <int> badge: 0;
+    callback clicked();
+
+    height: 46px;
+    border-radius: 12px;
+    background: root.active
+        ? #FF6B0033
+        : (root.is-focused || ta.has-hover ? TvTheme.surface-hover : transparent);
+    border-width: root.is-focused ? 2px : (root.active ? 1px : 0px);
+    border-color: root.is-focused ? #FFFFFF : TvTheme.accent;
+
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 14px;
+        spacing: 16px;
+
+        Rectangle {
+            width: 30px;
+            height: 30px;
+            y: 8px;
+            Path {
+                width: 30px;
+                height: 30px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: (root.active || root.is-focused) ? TvTheme.accent : TvTheme.text-muted;
+                stroke-width: 2px;
+                fill: transparent;
+                commands: root.icon-path;
+            }
+            if root.badge > 0: Rectangle {
+                x: 20px;
+                y: -2px;
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                background: TvTheme.bad;
+                Text {
+                    text: root.badge > 9 ? "9+" : root.badge;
+                    color: #FFFFFF;
+                    font-size: 10px;
+                    font-weight: 800;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        if root.expanded: Text {
+            text: root.label;
+            color: (root.active || root.is-focused) ? #FFFFFF : TvTheme.text;
+            font-size: 17px;
+            font-weight: root.active ? 700 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component TvPosterCard inherits Rectangle {
+    in property <TvCardData> card;
+    in property <bool> is-focused: false;
+    callback clicked();
+
+    width: 240px;
+    height: 486px;
+    border-radius: 14px;
+    background: #11131B;
+    border-width: root.is-focused ? 3px : 1px;
+    border-color: root.is-focused ? #FFFFFF : #232838;
+    clip: true;
+
+    VerticalLayout {
+        Rectangle {
+            height: 360px;
+            background: #161925;
+            Image {
+                source: root.card.poster;
+                width: 100%;
+                height: 100%;
+                image-fit: cover;
+            }
+
+            // Rating badge (top-left)
+            if root.card.rating != "": Rectangle {
+                x: 10px;
+                y: 10px;
+                width: 48px;
+                height: 26px;
+                border-radius: 6px;
+                background: root.card.rating-color;
+                Text {
+                    text: root.card.rating;
+                    color: #FFFFFF;
+                    font-size: 14px;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
+            }
+
+            // Progress badge (top-right)
+            if root.card.has-progress: Rectangle {
+                x: parent.width - self.width - 10px;
+                y: 10px;
+                width: prog_txt.preferred-width + 16px;
+                height: 26px;
+                border-radius: 6px;
+                background: #000000D8;
+                prog_txt := Text {
+                    width: 100%;
+                    height: 100%;
+                    text: root.card.progress-label;
+                    color: TvTheme.accent;
+                    font-size: 13px;
+                    font-weight: 800;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        VerticalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: 4px;
+            Text {
+                text: root.card.title;
+                color: root.is-focused ? TvTheme.accent : #FFFFFF;
+                font-size: 19px;
+                font-weight: 700;
+                wrap: word-wrap;
+                max-height: 52px;
+                overflow: elide;
+            }
+            if root.card.year != "": Text {
+                text: root.card.year;
+                color: TvTheme.text-muted;
+                font-size: 15px;
+            }
+        }
+    }
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component TvMainWindow inherits Window {
+    title: "Kinolampa TV";
+    background: TvTheme.bg;
+    default-font-family: "sans-serif";
+
+    in-out property <string> active-tab: "home"; // home | movies | series | favorites | search | details | settings
+    in-out property <string> previous-tab: "home";
+    in-out property <string> status-banner: "";
+    in-out property <bool> torrserve-alive: false;
+    in-out property <bool> is-loading: false;
+    in-out property <bool> sidebar-expanded: false;
+    in-out property <string> search-query: "";
+
+    // D-pad navigation cursor state
+    in-out property <int> tv-zone: 1; // 0 = sidebar, 1 = content, 2 = top bar
+    in-out property <int> tv-top-idx: 0; // 0 = notifications bell, 1 = TS status
+    in-out property <int> tv-nav-idx: 0; // 0..5
+    in-out property <int> tv-row-idx: 0;
+    in-out property <int> tv-col-idx: 0;
+    in-out property <int> tv-grid-idx: 0;
+    in-out property <bool> tv-del-focus: false;
+    in-out property <int> tv-detail-idx: 0; // 0 = watch, 1 = pick, 2 = fav
+    in-out property <int> tv-detail-zone: 0; // 0 = action buttons, 1 = seasons, 2 = episodes, 3 = top tabs
+    in-out property <int> detail-tab: 0; // 0 = О фильме/сериале, 1 = Сезоны и серии, 2 = Детали
+    in-out property <int> tv-detail-tab-idx: 0; // 0..3 top bar cursor
+    in-out property <int> tv-season-idx: 0;
+    in-out property <int> tv-ep-idx: 0;
+    in-out property <int> tv-tor-zone: 1; // 0 = top bar (filters + close), 1 = torrent list
+    in-out property <int> tv-tor-top-idx: 0; // 0=all, 1=4k, 2=1080p, 3=720p, 4=close
+    in-out property <int> tv-tor-idx: 0;
+    in-out property <int> tv-settings-idx: 0; // 0 = localhost, 1 = kp_kb, 2 = check, 3 = save
+    in-out property <bool> kp-kb-open: false;
+    in-out property <int> kp-kb-idx: 0;
+    in-out property <[string]> kp-keys: [
+        "0","1","2","3","4","5","6","7","8","9",
+        "a","b","c","d","e","f","-","⌫","✕","OK"
+    ];
+    in-out property <int> tv-search-zone: 0; // 0 = input/voice bar, 1 = results
+    in-out property <int> tv-search-btn: 0; // 0 = input/keyboard, 1 = voice
+    in-out property <int> tv-kb-idx: 0;
+    in-out property <[string]> kb-keys: [
+        "А","Б","В","Г","Д","Е","Ж","З","И","Й","К",
+        "Л","М","Н","О","П","Р","С","Т","У","Ф","Х",
+        "Ц","Ч","Ш","Щ","Ы","Э","Ю","Я","1","2","3",
+        "4","5","6","7","8","9","0","␣","⌫","✕","🔍"
+    ];
+
+    in-out property <[TvCardData]> continue-items: [];
+    in-out property <TvCardData> hero-card;
+    in-out property <image> hero-backdrop;
+    in-out property <[TvRowData]> home-rows: [];
+    in-out property <[TvCardData]> grid-items: [];
+    in-out property <string> grid-title: "";
+    in-out property <bool> grid-has-prev: false;
+    in-out property <bool> grid-has-next: false;
+
+    in-out property <TvCardData> detail-card;
+    in-out property <image> detail-backdrop;
+    in-out property <string> detail-genres: "";
+    in-out property <string> detail-runtime: "";
+    in-out property <string> detail-kp-rating: "";
+    in-out property <string> detail-short-overview: "";
+    in-out property <bool> detail-is-fav: false;
+    in-out property <bool> detail-is-wath: false;
+    in-out property <string> detail-watch-label: "▶  Смотреть";
+    in-out property <[int]> detail-seasons: [];
+    in-out property <int> detail-active-season: 1;
+    in-out property <[TvEpisodeData]> detail-episodes: [];
+
+    // AI Recommendations in Details
+    in-out property <[TvCardData]> detail-rec-items: [];
+    in-out property <bool> detail-rec-loading: false;
+    in-out property <string> detail-rec-error: "";
+    in-out property <bool> detail-rec-has-prev: false;
+    in-out property <bool> detail-rec-has-next: false;
+    in-out property <int> tv-rec-idx: 0;
+
+    // CUB Account, Profiles & AI Search
+    in-out property <string> cub-email: "";
+    in-out property <string> cub-user-code: "";
+    in-out property <string> cub-verify-url: "";
+    in-out property <string> cub-auth-status: "";
+    in-out property <[TvCubProfileData]> cub-profiles: [];
+    in-out property <string> cub-profile-name: "";
+    in-out property <bool> show-cub-profiles: false;
+    in-out property <bool> cub-picker-for-bookmark: false;
+    in-out property <int> tv-profile-idx: 0;
+    in-out property <string> ai-query: "";
+    in-out property <bool> ai-loading: false;
+    in-out property <string> ai-error: "";
+
+    // Notifications ("Новые серии")
+    in-out property <bool> show-notifs: false;
+    in-out property <[TvNotifItem]> notif-items: [];
+    in-out property <int> notif-unread: 0;
+    in-out property <bool> notif-loading: false;
+    in-out property <int> tv-notif-idx: 0;
+
+    in-out property <bool> show-about: false;
+    in-out property <string> launch-status: "";
+    in-out property <bool> show-torrents: false;
+    in-out property <bool> torrents-loading: false;
+    in-out property <string> torrent-filter: "all";
+    in-out property <[TvTorrentData]> torrents: [];
+
+    // Settings
+    in-out property <string> cfg-torrserve-url: "http://127.0.0.1:8090";
+    in-out property <string> cfg-kp-key: "";
+    in-out property <string> cfg-tmdb-key: "";
+    in-out property <string> cfg-jacred-urls: "https://jacred.su, https://jr.maxvol.pro";
+    in-out property <string> cfg-player-pkg: "";
+    in-out property <bool> cfg-torrserve-use-disk: false;
+
+    callback navigate(string);
+    callback search-submitted(string);
+    callback ai-search-submitted(string);
+    callback open-native-search(string);
+    callback start-voice-search();
+    callback open-settings-input(string, string, string);
+    callback grid-next-page();
+    callback grid-prev-page();
+    callback load-ai-recommend();
+    callback rec-next-page();
+    callback rec-prev-page();
+    callback cub-start-device-login();
+    callback cub-logout();
+    callback open-cub-profiles();
+    callback select-cub-profile(int);
+    callback add-bookmark-to-profile(int);
+    callback open-notifs();
+    callback mark-notifs-read();
+    callback open-notif-series(int);
+    callback go-back();
+    callback exit-app();
+    callback open-card(TvCardData);
+    callback hover-hero(TvCardData);
+    callback select-season(int);
+    callback select-episode(int, int);
+    callback toggle-favorite();
+    callback toggle-watch-later();
+    callback remove-from-history(TvCardData);
+    callback remove-from-favorites(TvCardData);
+    callback remove-from-watch-later(TvCardData);
+    callback quick-watch();
+    callback open-torrent-picker();
+    callback filter-torrents(string);
+    callback play-torrent(TvTorrentData);
+    callback save-settings();
+    callback check-torrserve();
+    callback install-app(string);
+    callback open-url(string);
+
+    function activate-nav(idx: int) {
+        root.tv-del-focus = false;
+        if (idx == 0) { root.navigate("home"); }
+        if (idx == 1) { root.navigate("movies"); }
+        if (idx == 2) { root.navigate("series"); }
+        if (idx == 3) { root.navigate("collections"); }
+        if (idx == 4) { root.navigate("favorites"); }
+        if (idx == 5) { root.navigate("watch_later"); }
+        if (idx == 6) { root.navigate("search"); }
+        if (idx == 7) { root.navigate("ai_search"); }
+        if (idx == 8) { root.navigate("settings"); }
+        if (idx == 9) { root.show-about = true; }
+        if (idx == 10) { root.exit-app(); }
+    }
+
+    root_fs := FocusScope {
+        init => { self.focus(); }
+
+        key-pressed(ev) => {
+            // Startup About Modal
+            if (root.show-about) {
+                if (ev.text == Key.Return || ev.text == "\n" || ev.text == " " || ev.text == Key.Escape || ev.text == Key.Back) {
+                    root.show-about = false;
+                }
+                return accept;
+            }
+
+            // Back / Escape
+            if (ev.text == Key.Escape || ev.text == Key.Back) {
+                if (root.show-cub-profiles) {
+                    root.show-cub-profiles = false;
+                    return accept;
+                }
+                if (root.show-notifs) {
+                    root.show-notifs = false;
+                    return accept;
+                }
+                if (root.show-torrents) {
+                    root.show-torrents = false;
+                    return accept;
+                }
+                if (root.active-tab == "details") {
+                    root.go-back();
+                    return accept;
+                }
+                if (root.tv-zone == 1) {
+                    if (root.tv-del-focus) {
+                        root.tv-del-focus = false;
+                        return accept;
+                    }
+                    root.tv-zone = 0;
+                    root.sidebar-expanded = true;
+                    return accept;
+                }
+                if (root.active-tab != "home") {
+                    root.navigate("home");
+                    root.tv-nav-idx = 0;
+                    return accept;
+                }
+                root.exit-app();
+                return accept;
+            }
+
+            // CUB Profiles Modal D-pad
+            if (root.show-cub-profiles) {
+                let max_p = root.cub-profiles.length; // last index = Закрыть
+                if (ev.text == Key.UpArrow && root.tv-profile-idx > 0) {
+                    root.tv-profile-idx -= 1;
+                    return accept;
+                }
+                if (ev.text == Key.DownArrow && root.tv-profile-idx < max_p) {
+                    root.tv-profile-idx += 1;
+                    return accept;
+                }
+                if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                    if (root.tv-profile-idx < root.cub-profiles.length) {
+                        let pid = root.cub-profiles[root.tv-profile-idx].id;
+                        if (root.cub-picker-for-bookmark) {
+                            root.add-bookmark-to-profile(pid);
+                        } else {
+                            root.select-cub-profile(pid);
+                        }
+                    } else {
+                        root.show-cub-profiles = false;
+                    }
+                    return accept;
+                }
+                return accept;
+            }
+
+            // Notifications Modal D-pad
+            if (root.show-notifs) {
+                let nlen = root.notif-items.length;
+                let max_n = nlen + 1; // nlen = Прочитано, nlen+1 = Закрыть
+                if (ev.text == Key.UpArrow && root.tv-notif-idx > 0) {
+                    root.tv-notif-idx -= 1;
+                    return accept;
+                }
+                if (ev.text == Key.DownArrow && root.tv-notif-idx < max_n) {
+                    root.tv-notif-idx += 1;
+                    return accept;
+                }
+                if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                    if (root.tv-notif-idx < nlen) {
+                        let sid = root.notif-items[root.tv-notif-idx].id;
+                        root.show-notifs = false;
+                        root.open-notif-series(sid);
+                    } else if (root.tv-notif-idx == nlen) {
+                        root.mark-notifs-read();
+                    } else {
+                        root.show-notifs = false;
+                    }
+                    return accept;
+                }
+                return accept;
+            }
+
+            // Torrent Picker Modal D-pad
+            if (root.show-torrents) {
+                if (root.tv-tor-zone == 0 || root.torrents.length == 0) {
+                    if (ev.text == Key.LeftArrow && root.tv-tor-top-idx > 0) {
+                        root.tv-tor-top-idx -= 1;
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow && root.tv-tor-top-idx < 4) {
+                        root.tv-tor-top-idx += 1;
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow && root.torrents.length > 0) {
+                        root.tv-tor-zone = 1;
+                        root.tv-tor-idx = 0;
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        if (root.tv-tor-top-idx == 0) { root.filter-torrents("all"); root.tv-tor-idx = 0; }
+                        else if (root.tv-tor-top-idx == 1) { root.filter-torrents("4k"); root.tv-tor-idx = 0; }
+                        else if (root.tv-tor-top-idx == 2) { root.filter-torrents("1080p"); root.tv-tor-idx = 0; }
+                        else if (root.tv-tor-top-idx == 3) { root.filter-torrents("720p"); root.tv-tor-idx = 0; }
+                        else { root.show-torrents = false; }
+                        return accept;
+                    }
+                    return accept;
+                } else {
+                    if (ev.text == Key.UpArrow) {
+                        if (root.tv-tor-idx > 0) {
+                            root.tv-tor-idx -= 1;
+                        } else {
+                            root.tv-tor-zone = 0;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow && root.tv-tor-idx + 1 < root.torrents.length) {
+                        root.tv-tor-idx += 1;
+                        return accept;
+                    }
+                    if ((ev.text == Key.Return || ev.text == "\n" || ev.text == " ") && root.torrents.length > 0) {
+                        root.play-torrent(root.torrents[clamp(root.tv-tor-idx, 0, root.torrents.length - 1)]);
+                        return accept;
+                    }
+                    return accept;
+                }
+            }
+
+            // Sidebar D-pad
+            if (root.tv-zone == 0) {
+                root.sidebar-expanded = true;
+                if (ev.text == Key.UpArrow) {
+                    root.tv-nav-idx = max(0, root.tv-nav-idx - 1);
+                    return accept;
+                }
+                if (ev.text == Key.DownArrow) {
+                    root.tv-nav-idx = min(10, root.tv-nav-idx + 1);
+                    return accept;
+                }
+                if (ev.text == Key.RightArrow) {
+                    root.tv-zone = 1;
+                    root.sidebar-expanded = false;
+                    return accept;
+                }
+                if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                    root.activate-nav(root.tv-nav-idx);
+                    root.tv-zone = 1;
+                    root.sidebar-expanded = false;
+                    return accept;
+                }
+                return accept;
+            }
+
+            // Top Bar D-pad (0 = Notifications Bell, 1 = TS status)
+            if (root.tv-zone == 2) {
+                if (ev.text == Key.LeftArrow) {
+                    if (root.tv-top-idx > 0) {
+                        root.tv-top-idx -= 1;
+                    } else {
+                        root.tv-zone = 0;
+                        root.sidebar-expanded = true;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.RightArrow) {
+                    if (root.tv-top-idx < 1) {
+                        root.tv-top-idx += 1;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.DownArrow) {
+                    root.tv-zone = 1;
+                    return accept;
+                }
+                if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                    root.tv-zone = 1;
+                    if (root.tv-top-idx == 0) {
+                        root.open-notifs();
+                    } else {
+                        root.navigate("settings");
+                    }
+                    return accept;
+                }
+                return accept;
+            }
+
+            // Content D-pad: HOME (Продолжить просмотр — до 4 крупных карточек)
+            if (root.active-tab == "home") {
+                if (ev.text == Key.DownArrow && root.continue-items.length > 0) {
+                    root.tv-del-focus = true;
+                    return accept;
+                }
+                if (ev.text == Key.UpArrow) {
+                    if (root.tv-del-focus) {
+                        root.tv-del-focus = false;
+                    } else {
+                        root.tv-zone = 2;
+                        root.tv-top-idx = 0;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.LeftArrow) {
+                    root.tv-del-focus = false;
+                    if (root.tv-col-idx > 0) {
+                        root.tv-col-idx -= 1;
+                    } else {
+                        root.tv-zone = 0;
+                        root.sidebar-expanded = true;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.RightArrow && root.continue-items.length > 0) {
+                    root.tv-del-focus = false;
+                    if (root.tv-col-idx + 1 < root.continue-items.length) {
+                        root.tv-col-idx += 1;
+                    }
+                    return accept;
+                }
+                if ((ev.text == Key.Return || ev.text == "\n" || ev.text == " ") && root.continue-items.length > 0) {
+                    let cur = root.continue-items[clamp(root.tv-col-idx, 0, root.continue-items.length - 1)];
+                    if (root.tv-del-focus) {
+                        root.tv-del-focus = false;
+                        root.remove-from-history(cur);
+                    } else {
+                        root.open-card(cur);
+                    }
+                    return accept;
+                }
+                return accept;
+            }
+
+            // Content D-pad: MOVIES / SERIES / COLLECTIONS / FAVORITES / WATCH_LATER
+            if (root.active-tab == "movies" || root.active-tab == "series" || root.active-tab == "collections" || root.active-tab == "favorites" || root.active-tab == "watch_later") {
+                if ((root.active-tab == "favorites" || root.active-tab == "watch_later") && ev.text == Key.DownArrow && root.grid-items.length > 0 && root.tv-grid-idx < root.grid-items.length) {
+                    root.tv-del-focus = true;
+                    return accept;
+                }
+                if (ev.text == Key.UpArrow) {
+                    if (root.tv-del-focus) {
+                        root.tv-del-focus = false;
+                    } else {
+                        root.tv-zone = 2;
+                        root.tv-top-idx = 0;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.LeftArrow) {
+                    root.tv-del-focus = false;
+                    if (root.tv-grid-idx > 0) {
+                        root.tv-grid-idx -= 1;
+                    } else if (root.grid-has-prev) {
+                        root.grid-prev-page();
+                    } else {
+                        root.tv-zone = 0;
+                        root.sidebar-expanded = true;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.RightArrow) {
+                    root.tv-del-focus = false;
+                    if (root.tv-grid-idx + 1 < root.grid-items.length) {
+                        root.tv-grid-idx += 1;
+                    } else if (root.grid-has-next && root.tv-grid-idx < root.grid-items.length) {
+                        root.tv-grid-idx = root.grid-items.length; // focus "Далее ›" arrow
+                    } else if (root.grid-has-next && root.tv-grid-idx == root.grid-items.length) {
+                        root.grid-next-page();
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                    if (root.grid-has-next && root.tv-grid-idx == root.grid-items.length) {
+                        root.tv-del-focus = false;
+                        root.grid-next-page();
+                    } else if (root.grid-items.length > 0) {
+                        let cur = root.grid-items[clamp(root.tv-grid-idx, 0, root.grid-items.length - 1)];
+                        if (root.active-tab == "favorites" && root.tv-del-focus) {
+                            root.tv-del-focus = false;
+                            root.remove-from-favorites(cur);
+                        } else if (root.active-tab == "watch_later" && root.tv-del-focus) {
+                            root.tv-del-focus = false;
+                            root.remove-from-watch-later(cur);
+                        } else {
+                            root.open-card(cur);
+                            root.tv-detail-idx = 0;
+                        }
+                    }
+                    return accept;
+                }
+            }
+
+            // Content D-pad: SEARCH & AI_SEARCH (native Android keyboard + voice + results)
+            if (root.active-tab == "search" || root.active-tab == "ai_search") {
+                if (root.tv-search-zone == 0) {
+                    if (ev.text == Key.LeftArrow) {
+                        if (root.tv-search-btn > 0) {
+                            root.tv-search-btn = 0;
+                        } else {
+                            root.tv-zone = 0;
+                            root.sidebar-expanded = true;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow) {
+                        if (root.tv-search-btn < 1) {
+                            root.tv-search-btn = 1;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.UpArrow) {
+                        root.tv-zone = 2;
+                        root.tv-top-idx = 0;
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow) {
+                        if (root.grid-items.length > 0) {
+                            root.tv-search-zone = 1;
+                            root.tv-grid-idx = 0;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        if (root.tv-search-btn == 0) {
+                            root.start-voice-search();
+                        } else {
+                            root.open-native-search(root.active-tab == "ai_search" ? root.ai-query : root.search-query);
+                        }
+                        return accept;
+                    }
+                } else {
+                    if (ev.text == Key.UpArrow) {
+                        root.tv-search-zone = 0;
+                        return accept;
+                    }
+                    if (ev.text == Key.LeftArrow) {
+                        if (root.tv-grid-idx > 0) {
+                            root.tv-grid-idx -= 1;
+                        } else if (root.grid-has-prev) {
+                            root.grid-prev-page();
+                        } else {
+                            root.tv-zone = 0;
+                            root.sidebar-expanded = true;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow) {
+                        if (root.tv-grid-idx + 1 < root.grid-items.length) {
+                            root.tv-grid-idx += 1;
+                        } else if (root.grid-has-next && root.tv-grid-idx < root.grid-items.length) {
+                            root.tv-grid-idx = root.grid-items.length;
+                        } else if (root.grid-has-next && root.tv-grid-idx == root.grid-items.length) {
+                            root.grid-next-page();
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        if (root.grid-has-next && root.tv-grid-idx == root.grid-items.length) {
+                            root.grid-next-page();
+                        } else if (root.grid-items.length > 0) {
+                            root.open-card(root.grid-items[clamp(root.tv-grid-idx, 0, root.grid-items.length - 1)]);
+                            root.tv-detail-idx = 0;
+                        }
+                        return accept;
+                    }
+                }
+            }
+
+            // Content D-pad: SETTINGS
+            if (root.active-tab == "settings") {
+                if (root.kp-kb-open) {
+                    if (ev.text == Key.LeftArrow && mod(root.kp-kb-idx, 10) > 0) {
+                        root.kp-kb-idx -= 1;
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow && mod(root.kp-kb-idx, 10) < 9) {
+                        root.kp-kb-idx += 1;
+                        return accept;
+                    }
+                    if (ev.text == Key.UpArrow && root.kp-kb-idx >= 10) {
+                        root.kp-kb-idx -= 10;
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow && root.kp-kb-idx < 10) {
+                        root.kp-kb-idx += 10;
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        if (root.kp-keys[root.kp-kb-idx] == "OK") {
+                            root.kp-kb-open = false;
+                        } else if (root.kp-keys[root.kp-kb-idx] == "✕") {
+                            root.cfg-kp-key = "";
+                        } else if (root.kp-keys[root.kp-kb-idx] == "⌫") {
+                            root.search-submitted("__KP_BACKSPACE__");
+                        } else {
+                            root.cfg-kp-key += root.kp-keys[root.kp-kb-idx];
+                        }
+                        return accept;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.LeftArrow) {
+                    if (root.tv-settings-idx == 0 || root.tv-settings-idx == 3 || root.tv-settings-idx == 4 || root.tv-settings-idx == 5 || root.tv-settings-idx == 11 || root.tv-settings-idx == 13 || root.tv-settings-idx == 17) {
+                        root.tv-zone = 0;
+                        root.sidebar-expanded = true;
+                    } else {
+                        root.tv-settings-idx -= 1;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.RightArrow) {
+                    if (root.tv-settings-idx < 2 || (root.tv-settings-idx >= 5 && root.tv-settings-idx < 10) || (root.tv-settings-idx == 11 && root.cub-email != "") || (root.tv-settings-idx >= 13 && root.tv-settings-idx < 16)) {
+                        root.tv-settings-idx += 1;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.UpArrow) {
+                    if (root.tv-settings-idx <= 2) {
+                        root.tv-zone = 2;
+                        root.tv-top-idx = 0;
+                    } else if (root.tv-settings-idx == 3) {
+                        root.tv-settings-idx = 0;
+                    } else if (root.tv-settings-idx == 4) {
+                        root.tv-settings-idx = 3;
+                    } else if (root.tv-settings-idx <= 10) {
+                        root.tv-settings-idx = 4;
+                    } else if (root.tv-settings-idx <= 12) {
+                        root.tv-settings-idx = 5;
+                    } else if (root.tv-settings-idx <= 16) {
+                        root.tv-settings-idx = 11;
+                    } else {
+                        root.tv-settings-idx = 13;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.DownArrow) {
+                    if (root.tv-settings-idx <= 2) {
+                        root.tv-settings-idx = 3;
+                    } else if (root.tv-settings-idx == 3) {
+                        root.tv-settings-idx = 4;
+                    } else if (root.tv-settings-idx == 4) {
+                        root.tv-settings-idx = 5;
+                    } else if (root.tv-settings-idx <= 10) {
+                        root.tv-settings-idx = 11;
+                    } else if (root.tv-settings-idx <= 12) {
+                        root.tv-settings-idx = 13;
+                    } else if (root.tv-settings-idx <= 16) {
+                        root.tv-settings-idx = 17;
+                    }
+                    return accept;
+                }
+                if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                    if (root.tv-settings-idx == 0) {
+                        root.cfg-torrserve-url = "http://127.0.0.1:8090";
+                        root.check-torrserve();
+                    } else if (root.tv-settings-idx == 1) {
+                        root.open-settings-input("torrserve", "Адрес TorrServe", root.cfg-torrserve-url);
+                    } else if (root.tv-settings-idx == 2) {
+                        root.check-torrserve();
+                    } else if (root.tv-settings-idx == 3) {
+                        root.open-settings-input("kp", "Ключ Кинопоиска", root.cfg-kp-key);
+                    } else if (root.tv-settings-idx == 4) {
+                        root.open-settings-input("jacred", "Серверы JacRed (через запятую)", root.cfg-jacred-urls);
+                    } else if (root.tv-settings-idx == 5) {
+                        root.cfg-player-pkg = "";
+                    } else if (root.tv-settings-idx == 6) {
+                        root.cfg-player-pkg = "com.brouken.player";
+                    } else if (root.tv-settings-idx == 7) {
+                        root.cfg-player-pkg = "org.videolan.vlc";
+                    } else if (root.tv-settings-idx == 8) {
+                        root.cfg-player-pkg = "net.gtvbox.videoplayer";
+                    } else if (root.tv-settings-idx == 9) {
+                        root.cfg-player-pkg = "com.mxtech.videoplayer.ad";
+                    } else if (root.tv-settings-idx == 10) {
+                        root.cfg-player-pkg = "org.xbmc.kodi";
+                    } else if (root.tv-settings-idx == 11) {
+                        if (root.cub-email != "") {
+                            root.cub-logout();
+                        } else {
+                            root.cub-start-device-login();
+                        }
+                    } else if (root.tv-settings-idx == 12) {
+                        if (root.cub-email != "") {
+                            root.open-cub-profiles();
+                        } else {
+                            root.install-app("torrserve");
+                        }
+                    } else if (root.tv-settings-idx == 13) {
+                        root.install-app("torrserve");
+                    } else if (root.tv-settings-idx == 14) {
+                        root.install-app("justplayer");
+                    } else if (root.tv-settings-idx == 15) {
+                        root.open-url("https://kinopoiskapiunofficial.tech");
+                    } else if (root.tv-settings-idx == 16) {
+                        root.open-url("https://cub.red");
+                    } else {
+                        root.save-settings();
+                    }
+                    return accept;
+                }
+            }
+
+            // Content D-pad: DETAILS
+            if (root.active-tab == "details") {
+                if (root.tv-detail-zone == 3) {
+                    // Top tabs: 0 = О фильме/сериале, 1 = Сезоны (if series), 2 = Детали, 3 = Похожие (AI), 4 = Закрыть
+                    if (ev.text == Key.LeftArrow) {
+                        if (root.tv-detail-tab-idx == 2 && root.detail-seasons.length == 0) {
+                            root.tv-detail-tab-idx = 0;
+                        } else if (root.tv-detail-tab-idx > 0) {
+                            root.tv-detail-tab-idx -= 1;
+                        } else {
+                            root.tv-zone = 0;
+                            root.sidebar-expanded = true;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow) {
+                        if (root.tv-detail-tab-idx == 0 && root.detail-seasons.length == 0) {
+                            root.tv-detail-tab-idx = 2;
+                        } else if (root.tv-detail-tab-idx < 4) {
+                            root.tv-detail-tab-idx += 1;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.UpArrow) {
+                        root.tv-zone = 2;
+                        root.tv-top-idx = 0;
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow) {
+                        if (root.detail-tab == 0) { root.tv-detail-zone = 0; }
+                        else if (root.detail-tab == 1) { root.tv-detail-zone = 1; }
+                        else if (root.detail-tab == 3 && root.detail-rec-items.length > 0) { root.tv-detail-zone = 4; root.tv-rec-idx = 0; }
+                        else { root.tv-detail-zone = 0; }
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        if (root.tv-detail-tab-idx == 4) {
+                            root.go-back();
+                        } else {
+                            root.detail-tab = root.tv-detail-tab-idx;
+                            if (root.detail-tab == 1) { root.tv-detail-zone = 1; }
+                            if (root.detail-tab == 3) { root.load-ai-recommend(); }
+                        }
+                        return accept;
+                    }
+                } else if (root.tv-detail-zone == 4) {
+                    // AI Recommendations grid in Details
+                    if (ev.text == Key.UpArrow) {
+                        root.tv-detail-zone = 3;
+                        root.tv-detail-tab-idx = 3;
+                        return accept;
+                    }
+                    if (ev.text == Key.LeftArrow) {
+                        if (root.tv-rec-idx > 0) {
+                            root.tv-rec-idx -= 1;
+                        } else if (root.detail-rec-has-prev) {
+                            root.rec-prev-page();
+                        } else {
+                            root.tv-zone = 0;
+                            root.sidebar-expanded = true;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow) {
+                        if (root.tv-rec-idx + 1 < root.detail-rec-items.length) {
+                            root.tv-rec-idx += 1;
+                        } else if (root.detail-rec-has-next && root.tv-rec-idx < root.detail-rec-items.length) {
+                            root.tv-rec-idx = root.detail-rec-items.length;
+                        } else if (root.detail-rec-has-next && root.tv-rec-idx == root.detail-rec-items.length) {
+                            root.rec-next-page();
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        if (root.detail-rec-has-next && root.tv-rec-idx == root.detail-rec-items.length) {
+                            root.rec-next-page();
+                        } else if (root.detail-rec-items.length > 0) {
+                            root.open-card(root.detail-rec-items[clamp(root.tv-rec-idx, 0, root.detail-rec-items.length - 1)]);
+                            root.tv-detail-idx = 0;
+                        }
+                        return accept;
+                    }
+                } else if (root.tv-detail-zone == 0) {
+                    if (ev.text == Key.UpArrow) {
+                        root.tv-detail-zone = 3;
+                        root.tv-detail-tab-idx = root.detail-tab;
+                        return accept;
+                    }
+                    if (ev.text == Key.LeftArrow) {
+                        if (root.tv-detail-idx > 0) {
+                            root.tv-detail-idx -= 1;
+                        } else {
+                            root.tv-zone = 0;
+                            root.sidebar-expanded = true;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow && root.tv-detail-idx < 3) {
+                        root.tv-detail-idx += 1;
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow && root.detail-seasons.length > 0) {
+                        root.detail-tab = 1;
+                        root.tv-detail-zone = 1;
+                        root.tv-season-idx = 0;
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        if (root.tv-detail-idx == 0) {
+                            root.quick-watch();
+                        } else if (root.tv-detail-idx == 1) {
+                            root.tv-tor-zone = 1;
+                            root.tv-tor-top-idx = 0;
+                            root.tv-tor-idx = 0;
+                            root.open-torrent-picker();
+                        } else if (root.tv-detail-idx == 2) {
+                            root.toggle-favorite();
+                        } else {
+                            root.toggle-watch-later();
+                        }
+                        return accept;
+                    }
+                } else if (root.tv-detail-zone == 1) {
+                    if (ev.text == Key.UpArrow) {
+                        if (root.tv-season-idx >= 9) {
+                            root.tv-season-idx -= 9;
+                        } else {
+                            root.tv-detail-zone = 3;
+                            root.tv-detail-tab-idx = 1;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow) {
+                        if (floor(root.tv-season-idx / 9) < floor((root.detail-seasons.length - 1) / 9)) {
+                            root.tv-season-idx = min(root.tv-season-idx + 9, root.detail-seasons.length - 1);
+                            return accept;
+                        } else if (root.detail-episodes.length > 0) {
+                            root.tv-detail-zone = 2;
+                            root.tv-ep-idx = 0;
+                            return accept;
+                        }
+                    }
+                    if (ev.text == Key.LeftArrow) {
+                        if (root.tv-season-idx > 0) {
+                            root.tv-season-idx -= 1;
+                        } else {
+                            root.tv-zone = 0;
+                            root.sidebar-expanded = true;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow && root.tv-season-idx + 1 < root.detail-seasons.length) {
+                        root.tv-season-idx += 1;
+                        return accept;
+                    }
+                    if ((ev.text == Key.Return || ev.text == "\n" || ev.text == " ") && root.detail-seasons.length > 0) {
+                        root.select-season(root.detail-seasons[clamp(root.tv-season-idx, 0, root.detail-seasons.length - 1)]);
+                        return accept;
+                    }
+                } else {
+                    if (ev.text == Key.UpArrow) {
+                        if (root.tv-ep-idx > 0) {
+                            root.tv-ep-idx -= 1;
+                        } else {
+                            root.tv-detail-zone = 1;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow && root.tv-ep-idx + 1 < root.detail-episodes.length) {
+                        root.tv-ep-idx += 1;
+                        return accept;
+                    }
+                    if (ev.text == Key.LeftArrow) {
+                        root.tv-zone = 0;
+                        root.sidebar-expanded = true;
+                        return accept;
+                    }
+                    if ((ev.text == Key.Return || ev.text == "\n" || ev.text == " ") && root.detail-episodes.length > 0) {
+                        let ep = root.detail-episodes[clamp(root.tv-ep-idx, 0, root.detail-episodes.length - 1)];
+                        root.tv-tor-zone = 1;
+                        root.tv-tor-top-idx = 0;
+                        root.tv-tor-idx = 0;
+                        root.select-episode(ep.season, ep.episode);
+                        return accept;
+                    }
+                }
+            }
+
+            return reject;
+        }
+
+        HorizontalLayout {
+            // Left Vertical Collapsible TV Navigation Rail
+            Rectangle {
+                width: root.sidebar-expanded ? 260px : 96px;
+                animate width { duration: 150ms; easing: ease-out; }
+                background: #11131B;
+                border-width: 1px;
+                border-color: TvTheme.border;
+
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 10px;
+
+                        HorizontalLayout {
+                            height: 60px;
+                            padding-left: 10px;
+                            spacing: 12px;
+                            Image {
+                                source: @image-url("../../../assets/icon.png");
+                                width: 46px;
+                                height: 46px;
+                                y: 7px;
+                                image-fit: contain;
+                            }
+                            if root.sidebar-expanded: Text {
+                                text: "Kinolampa";
+                                color: TvTheme.accent;
+                                font-size: 20px;
+                                font-weight: 800;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        TvNavItem {
+                            label: "Главная";
+                            icon-path: "M 3 11 L 12 3 L 21 11 L 21 21 L 15 21 L 15 14 L 9 14 L 9 21 L 3 21 Z";
+                            active: root.active-tab == "home";
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 0;
+                            clicked => {
+                                root.tv-nav-idx = 0;
+                                root.sidebar-expanded = !root.sidebar-expanded;
+                                root.navigate("home");
+                            }
+                        }
+                        TvNavItem {
+                            label: "Фильмы";
+                            icon-path: "M 3 5 L 21 5 L 21 19 L 3 19 Z M 7 5 L 7 19 M 17 5 L 17 19 M 3 9 L 7 9 M 3 15 L 7 15 M 17 9 L 21 9 M 17 15 L 21 15";
+                            active: root.active-tab == "movies";
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 1;
+                            clicked => {
+                                root.tv-nav-idx = 1;
+                                root.tv-grid-idx = 0;
+                                root.sidebar-expanded = false;
+                                root.navigate("movies");
+                            }
+                        }
+                        TvNavItem {
+                            label: "Сериалы";
+                            icon-path: "M 2 7 L 22 7 L 22 19 L 2 19 Z M 8 22 L 16 22 M 8 3 L 12 7 L 16 3";
+                            active: root.active-tab == "series";
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 2;
+                            clicked => {
+                                root.tv-nav-idx = 2;
+                                root.tv-grid-idx = 0;
+                                root.sidebar-expanded = false;
+                                root.navigate("series");
+                            }
+                        }
+                        TvNavItem {
+                            label: "Коллекции";
+                            icon-path: "M 4 6 L 20 6 L 20 10 L 4 10 Z M 4 13 L 11 13 L 11 20 L 4 20 Z M 13 13 L 20 13 L 20 20 L 13 20 Z";
+                            active: root.active-tab == "collections";
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 3;
+                            clicked => {
+                                root.tv-nav-idx = 3;
+                                root.tv-grid-idx = 0;
+                                root.sidebar-expanded = false;
+                                root.navigate("collections");
+                            }
+                        }
+                        TvNavItem {
+                            label: "Избранное";
+                            icon-path: "M 12 2 L 15 8.5 L 22 9.5 L 17 14.5 L 18.2 21.5 L 12 18 L 5.8 21.5 L 7 14.5 L 2 9.5 L 9 8.5 Z";
+                            active: root.active-tab == "favorites";
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 4;
+                            clicked => {
+                                root.tv-nav-idx = 4;
+                                root.tv-grid-idx = 0;
+                                root.sidebar-expanded = false;
+                                root.navigate("favorites");
+                            }
+                        }
+                        TvNavItem {
+                            label: "Смотреть позже";
+                            icon-path: "M 6 3 L 18 3 L 18 21 L 12 17 L 6 21 Z";
+                            active: root.active-tab == "watch_later";
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 5;
+                            clicked => {
+                                root.tv-nav-idx = 5;
+                                root.tv-grid-idx = 0;
+                                root.sidebar-expanded = false;
+                                root.navigate("watch_later");
+                            }
+                        }
+                        TvNavItem {
+                            label: "Поиск";
+                            icon-path: "M 10.5 3 A 7.5 7.5 0 1 0 10.5 18 A 7.5 7.5 0 1 0 10.5 3 M 16 16 L 21 21";
+                            active: root.active-tab == "search";
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 6;
+                            clicked => {
+                                root.tv-nav-idx = 6;
+                                root.tv-grid-idx = 0;
+                                root.sidebar-expanded = false;
+                                root.navigate("search");
+                            }
+                        }
+                        TvNavItem {
+                            label: "AI-поиск";
+                            icon-path: "M 12 2 L 14.5 9.5 L 22 12 L 14.5 14.5 L 12 22 L 9.5 14.5 L 2 12 L 9.5 9.5 Z";
+                            active: root.active-tab == "ai_search";
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 7;
+                            clicked => {
+                                root.tv-nav-idx = 7;
+                                root.tv-grid-idx = 0;
+                                root.sidebar-expanded = false;
+                                root.navigate("ai_search");
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 8px;
+
+                        TvNavItem {
+                            label: "Настройки";
+                            icon-path: "M 12 8 A 4 4 0 1 0 12 16 A 4 4 0 1 0 12 8 M 12 2 L 12 5 M 12 19 L 12 22 M 2 12 L 5 12 M 19 12 L 22 12 M 4.9 4.9 L 7.1 7.1 M 16.9 16.9 L 19.1 19.1 M 19.1 4.9 L 16.9 7.1 M 7.1 16.9 L 4.9 19.1";
+                            active: root.active-tab == "settings";
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 8;
+                            clicked => {
+                                root.tv-nav-idx = 8;
+                                root.sidebar-expanded = false;
+                                root.navigate("settings");
+                            }
+                        }
+                        TvNavItem {
+                            label: "О программе";
+                            icon-path: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 M 12 11 L 12 16 M 12 7.5 L 12 8.5";
+                            active: root.show-about;
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 9;
+                            clicked => {
+                                root.tv-nav-idx = 9;
+                                root.sidebar-expanded = false;
+                                root.show-about = true;
+                            }
+                        }
+                        TvNavItem {
+                            label: "Выход";
+                            icon-path: "M 15 3 L 19 3 A 2 2 0 0 1 21 5 L 21 19 A 2 2 0 0 1 19 21 L 15 21 M 10 17 L 15 12 L 10 7 M 15 12 L 3 12";
+                            active: false;
+                            expanded: root.sidebar-expanded;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 10;
+                            clicked => {
+                                root.exit-app();
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Right Content Area
+            VerticalLayout {
+                horizontal-stretch: 1;
+
+                // Top-right bar: Notifications + TS status
+                Rectangle {
+                    height: 44px;
+                    background: #0F1117;
+                    HorizontalLayout {
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        alignment: space-between;
+                        Text {
+                            text: root.cub-profile-name != "" ? "CUB: " + root.cub-profile-name : "";
+                            color: TvTheme.text-muted;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: end;
+                            // Notifications Bell
+                            Rectangle {
+                                width: root.notif-unread > 0 ? 58px : 34px;
+                                height: 32px;
+                                y: 6px;
+                                border-radius: 16px;
+                                background: (root.tv-zone == 2 && root.tv-top-idx == 0) ? TvTheme.accent : (top_notif_ta.has-hover ? TvTheme.surface-hover : TvTheme.surface);
+                                border-width: (root.tv-zone == 2 && root.tv-top-idx == 0) ? 2px : 1px;
+                                border-color: (root.tv-zone == 2 && root.tv-top-idx == 0) ? #FFFFFF : (root.notif-unread > 0 ? TvTheme.accent : TvTheme.border);
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: 5px;
+                                    Rectangle {
+                                        width: 16px;
+                                        height: 16px;
+                                        y: 8px;
+                                        Path {
+                                            width: 16px;
+                                            height: 16px;
+                                            viewbox-width: 24;
+                                            viewbox-height: 24;
+                                            stroke: #FFFFFF;
+                                            stroke-width: 2px;
+                                            fill: transparent;
+                                            commands: "M 18 8 A 6 6 0 0 0 6 8 C 6 15 3 17 3 17 L 21 17 C 21 17 18 15 18 8 M 13.73 21 A 2 2 0 0 1 10.27 21";
+                                        }
+                                    }
+                                    if root.notif-unread > 0: Text {
+                                        text: root.notif-unread;
+                                        color: TvTheme.accent;
+                                        font-size: 12px;
+                                        font-weight: 800;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                top_notif_ta := TouchArea {
+                                    clicked => { root.open-notifs(); }
+                                }
+                            }
+                            // Compact TS status badge
+                            Rectangle {
+                                width: 46px;
+                                height: 32px;
+                                y: 6px;
+                                border-radius: 16px;
+                                background: (root.tv-zone == 2 && root.tv-top-idx == 1) ? TvTheme.accent : (top_ts_ta.has-hover ? TvTheme.surface-hover : TvTheme.surface);
+                                border-width: (root.tv-zone == 2 && root.tv-top-idx == 1) ? 2px : 1px;
+                                border-color: (root.tv-zone == 2 && root.tv-top-idx == 1) ? #FFFFFF : (root.torrserve-alive ? #16A34A80 : #DC262680);
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: 5px;
+                                    Text {
+                                        text: "TS";
+                                        color: #FFFFFF;
+                                        font-size: 12px;
+                                        font-weight: 800;
+                                        vertical-alignment: center;
+                                    }
+                                    Rectangle {
+                                        width: 8px;
+                                        height: 8px;
+                                        y: 12px;
+                                        border-radius: 4px;
+                                        background: root.torrserve-alive ? TvTheme.good : TvTheme.bad;
+                                    }
+                                }
+                                top_ts_ta := TouchArea {
+                                    clicked => { root.navigate("settings"); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.status-banner != "": Rectangle {
+                    min-height: 38px;
+                    background: #231810;
+                    border-width: 1px;
+                    border-color: TvTheme.accent;
+                    HorizontalLayout {
+                        padding: 8px;
+                        Text {
+                            text: root.status-banner;
+                            color: #FDBA74;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                // HOME (только Продолжить просмотр — максимум 4 крупные вертикальные карточки без баннера)
+                if root.active-tab == "home": VerticalLayout {
+                    padding-left: 36px;
+                    padding-right: 36px;
+                    spacing: 28px;
+                    alignment: center;
+
+                    Text { text: "Продолжить просмотр"; color: TvTheme.text; font-size: 40px; font-weight: 800; }
+
+                    if root.continue-items.length == 0: Text {
+                        text: "История просмотра пуста. Выберите фильм или сериал в разделах «Фильмы», «Сериалы» или через «Поиск».";
+                        color: TvTheme.text-muted;
+                        font-size: 22px;
+                        wrap: word-wrap;
+                    }
+
+                    if root.continue-items.length > 0: HorizontalLayout {
+                        spacing: 24px;
+                        alignment: start;
+                        for item[cidx] in root.continue-items: VerticalLayout {
+                            width: 240px;
+                            spacing: 12px;
+                            TvPosterCard {
+                                card: item;
+                                is-focused: root.tv-zone == 1 && root.tv-col-idx == cidx && !root.tv-del-focus;
+                                clicked => { root.open-card(item); }
+                            }
+                            Rectangle {
+                                height: 42px;
+                                border-radius: 10px;
+                                background: (root.tv-zone == 1 && root.tv-col-idx == cidx)
+                                    ? (root.tv-del-focus ? TvTheme.bad : #1D2132)
+                                    : transparent;
+                                border-width: (root.tv-zone == 1 && root.tv-col-idx == cidx)
+                                    ? (root.tv-del-focus ? 3px : 1px)
+                                    : 0px;
+                                border-color: root.tv-del-focus ? #FFFFFF : TvTheme.border;
+                                if root.tv-zone == 1 && root.tv-col-idx == cidx: Text {
+                                    text: root.tv-del-focus ? "×  Удалить из истории" : "↓  Удалить";
+                                    color: root.tv-del-focus ? #FFFFFF : TvTheme.text-muted;
+                                    font-size: 16px;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                if root.tv-zone == 1 && root.tv-col-idx == cidx: TouchArea {
+                                    clicked => {
+                                        root.tv-del-focus = false;
+                                        root.remove-from-history(item);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // SEARCH / AI_SEARCH / MOVIES / SERIES / COLLECTIONS / FAVORITES / WATCH_LATER
+                if root.active-tab == "movies" || root.active-tab == "series" || root.active-tab == "collections" || root.active-tab == "favorites" || root.active-tab == "watch_later" || root.active-tab == "search" || root.active-tab == "ai_search": VerticalLayout {
+                    padding-left: 32px;
+                    padding-right: 32px;
+                    padding-top: (root.active-tab == "search" || root.active-tab == "ai_search") ? 24px : 0px;
+                    padding-bottom: (root.active-tab == "search" || root.active-tab == "ai_search") ? 20px : 0px;
+                    spacing: (root.active-tab == "search" || root.active-tab == "ai_search") ? 18px : 28px;
+                    alignment: (root.active-tab == "search" || root.active-tab == "ai_search") ? start : center;
+
+                        if root.active-tab == "search" || root.active-tab == "ai_search": HorizontalLayout {
+                            spacing: 16px;
+                            alignment: stretch;
+                            Rectangle {
+                                width: 58px;
+                                height: 58px;
+                                border-radius: 29px;
+                                background: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 0) ? TvTheme.accent : TvTheme.surface;
+                                border-width: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 0) ? 3px : 1px;
+                                border-color: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 0) ? #FFFFFF : TvTheme.border;
+                                Path {
+                                    width: 24px;
+                                    height: 24px;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    viewbox-width: 24;
+                                    viewbox-height: 24;
+                                    fill: #FFFFFF;
+                                    commands: "M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z";
+                                }
+                                TouchArea {
+                                    clicked => {
+                                        root.tv-search-btn = 0;
+                                        root.start-voice-search();
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 58px;
+                                border-radius: 12px;
+                                background: TvTheme.surface;
+                                border-width: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 1) ? 3px : 1px;
+                                border-color: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 1) ? TvTheme.accent : TvTheme.border;
+                                HorizontalLayout {
+                                    padding-left: 18px;
+                                    padding-right: 18px;
+                                    Text {
+                                        text: root.active-tab == "ai_search"
+                                            ? (root.ai-query == "" ? "Опишите фильм своими словами (микрофон или ОК)..." : root.ai-query)
+                                            : (root.search-query == "" ? "Нажмите ОК для ввода названия (клавиатура Android)..." : root.search-query);
+                                        color: (root.active-tab == "ai_search" ? root.ai-query == "" : root.search-query == "") ? TvTheme.text-muted : TvTheme.text;
+                                        font-size: 20px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                TouchArea {
+                                    clicked => {
+                                        root.tv-search-btn = 1;
+                                        root.open-native-search(root.active-tab == "ai_search" ? root.ai-query : root.search-query);
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.active-tab == "ai_search" && root.cub-email == "": Text {
+                            text: "Для работы AI-поиска подключите аккаунт CUB в разделе «Настройки».";
+                            color: TvTheme.accent;
+                            font-size: 20px;
+                            wrap: word-wrap;
+                        }
+                        if root.active-tab == "ai_search" && root.ai-loading: Text {
+                            text: "AI подбирает фильмы...";
+                            color: TvTheme.text-muted;
+                            font-size: 22px;
+                        }
+                        if root.active-tab == "ai_search" && root.ai-error != "": Text {
+                            text: root.ai-error;
+                            color: #FCA5A5;
+                            font-size: 20px;
+                            wrap: word-wrap;
+                        }
+
+                        Text { text: root.grid-title; color: TvTheme.text; font-size: (root.active-tab == "search" || root.active-tab == "ai_search") ? 28px : 40px; font-weight: 800; }
+
+                        if root.active-tab == "favorites" && root.grid-items.length == 0: Text {
+                            text: "Список избранного пуст. Добавьте фильмы или сериалы через кнопку «☆ В избранное» в карточке.";
+                            color: TvTheme.text-muted;
+                            font-size: 22px;
+                            wrap: word-wrap;
+                        }
+
+                        if root.active-tab == "watch_later" && root.grid-items.length == 0: Text {
+                            text: "Список «Смотреть позже» пуст. Добавьте фильмы или сериалы через кнопку «Смотреть позже» в карточке.";
+                            color: TvTheme.text-muted;
+                            font-size: 22px;
+                            wrap: word-wrap;
+                        }
+
+                        if (root.active-tab != "favorites" && root.active-tab != "watch_later") || root.grid-items.length > 0: HorizontalLayout {
+                            height: (root.active-tab == "favorites" || root.active-tab == "watch_later") ? 544px : 492px;
+                            spacing: 18px;
+                            alignment: start;
+
+                            for item[gidx] in root.grid-items: VerticalLayout {
+                                width: 240px;
+                                spacing: 12px;
+                                TvPosterCard {
+                                    card: item;
+                                    is-focused: root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == gidx && !((root.active-tab == "favorites" || root.active-tab == "watch_later") && root.tv-del-focus);
+                                    clicked => { root.open-card(item); }
+                                }
+                                if root.active-tab == "favorites" || root.active-tab == "watch_later": Rectangle {
+                                    height: 42px;
+                                    border-radius: 10px;
+                                    background: (root.tv-zone == 1 && root.tv-grid-idx == gidx)
+                                        ? (root.tv-del-focus ? TvTheme.bad : #1D2132)
+                                        : transparent;
+                                    border-width: (root.tv-zone == 1 && root.tv-grid-idx == gidx)
+                                        ? (root.tv-del-focus ? 3px : 1px)
+                                        : 0px;
+                                    border-color: root.tv-del-focus ? #FFFFFF : TvTheme.border;
+                                    if root.tv-zone == 1 && root.tv-grid-idx == gidx: Text {
+                                        text: root.tv-del-focus ? "×  Удалить" : "↓  Удалить";
+                                        color: root.tv-del-focus ? #FFFFFF : TvTheme.text-muted;
+                                        font-size: 16px;
+                                        font-weight: 700;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                    if root.tv-zone == 1 && root.tv-grid-idx == gidx: TouchArea {
+                                        clicked => {
+                                            root.tv-del-focus = false;
+                                            if (root.active-tab == "favorites") {
+                                                root.remove-from-favorites(item);
+                                            } else {
+                                                root.remove-from-watch-later(item);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if root.grid-has-next: Rectangle {
+                                width: 76px;
+                                height: 486px;
+                                border-radius: 14px;
+                                background: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length)
+                                    ? TvTheme.accent
+                                    : #141722;
+                                border-width: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length) ? 3px : 1px;
+                                border-color: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length) ? #FFFFFF : TvTheme.border;
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 8px;
+                                    Text {
+                                        text: "›";
+                                        color: #FFFFFF;
+                                        font-size: 54px;
+                                        font-weight: 800;
+                                        horizontal-alignment: center;
+                                    }
+                                    Text {
+                                        text: "Далее";
+                                        color: #FFFFFF;
+                                        font-size: 14px;
+                                        font-weight: 700;
+                                        horizontal-alignment: center;
+                                    }
+                                }
+                                TouchArea {
+                                    clicked => { root.grid-next-page(); }
+                                }
+                            }
+                        }
+                }
+
+                // DETAILS (Kinopoisk TV style)
+                if root.active-tab == "details": Rectangle {
+                    background: #000000;
+                    clip: true;
+
+                    // Full-bleed right backdrop with smooth black gradient
+                    Image {
+                        x: 220px;
+                        width: parent.width - 220px;
+                        height: 100%;
+                        source: root.detail-card.backdrop.width > 0 ? root.detail-card.backdrop : root.hero-backdrop;
+                        image-fit: cover;
+                    }
+                    Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        background: @linear-gradient(90deg, #000000 0%, #000000 30%, #000000D8 52%, #00000044 76%, #00000011 100%);
+                    }
+
+                    // Top bar: centered tabs (О фильме / Сезоны и серии / Детали) + close X
+                    HorizontalLayout {
+                        x: 0;
+                        y: 20px;
+                        width: parent.width;
+                        height: 44px;
+                        padding-left: 36px;
+                        padding-right: 32px;
+                        alignment: space-between;
+
+                        Rectangle { width: 44px; }
+
+                        HorizontalLayout {
+                            spacing: 12px;
+                            TvButton {
+                                text: root.detail-card.media-type == "tv" ? "О сериале" : "О фильме";
+                                height: 46px;
+                                border-radius: 23px;
+                                font-size: 18px;
+                                active: root.detail-tab == 0;
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 0;
+                                clicked => { root.detail-tab = 0; root.tv-detail-zone = 0; }
+                            }
+                            if root.detail-seasons.length > 0: TvButton {
+                                text: "Сезоны и серии";
+                                height: 46px;
+                                border-radius: 23px;
+                                font-size: 18px;
+                                active: root.detail-tab == 1;
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 1;
+                                clicked => { root.detail-tab = 1; root.tv-detail-zone = 1; }
+                            }
+                            TvButton {
+                                text: "Детали";
+                                height: 46px;
+                                border-radius: 23px;
+                                font-size: 18px;
+                                active: root.detail-tab == 2;
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 2;
+                                clicked => { root.detail-tab = 2; }
+                            }
+                            TvButton {
+                                text: "Похожие";
+                                height: 46px;
+                                border-radius: 23px;
+                                font-size: 18px;
+                                active: root.detail-tab == 3;
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 3;
+                                clicked => { root.detail-tab = 3; root.load-ai-recommend(); }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 46px;
+                            height: 46px;
+                            border-radius: 23px;
+                            background: (root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 4) || close_det_ta.has-hover
+                                ? TvTheme.surface-hover : TvTheme.surface;
+                            border-width: (root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 4) ? 3px : 1px;
+                            border-color: (root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 4) ? #FFFFFF : TvTheme.border;
+                            Path {
+                                width: 20px;
+                                height: 20px;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                stroke: #FFFFFF;
+                                stroke-width: 2.6px;
+                                fill: transparent;
+                                commands: "M 5 5 L 19 19 M 19 5 L 5 19";
+                            }
+                            close_det_ta := TouchArea {
+                                clicked => {
+                                    root.go-back();
+                                }
+                            }
+                        }
+                    }
+
+                    // Tab 0: О фильме / О сериале (3 строки крупным шрифтом + кнопки сразу под текстом)
+                    if root.detail-tab == 0: VerticalLayout {
+                        x: 44px;
+                        y: 118px;
+                        width: 720px;
+                        spacing: 20px;
+                        alignment: start;
+
+                        Text {
+                            text: root.detail-card.title;
+                            color: #FFFFFF;
+                            font-size: 56px;
+                            font-weight: 800;
+                            wrap: word-wrap;
+                            max-height: 132px;
+                            overflow: elide;
+                        }
+                        HorizontalLayout {
+                            spacing: 14px;
+                            alignment: start;
+                            if root.detail-card.rating != "": Text { text: "★ " + root.detail-card.rating; color: TvTheme.good; font-size: 22px; font-weight: 800; }
+                            if root.detail-kp-rating != "": Text { text: "КП " + root.detail-kp-rating; color: TvTheme.accent; font-size: 22px; font-weight: 800; }
+                            Text {
+                                text: root.detail-card.year + (root.detail-runtime != "" ? "  •  " + root.detail-runtime : "") + (root.detail-genres != "" ? "  •  " + root.detail-genres : "");
+                                color: #CBD5E1;
+                                font-size: 22px;
+                                overflow: elide;
+                            }
+                        }
+                        Text {
+                            text: root.detail-short-overview;
+                            color: #F8FAFC;
+                            font-size: 28px;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            padding-top: 14px;
+                            spacing: 16px;
+                            alignment: start;
+                            TvButton {
+                                text: root.detail-watch-label;
+                                accent: true;
+                                height: 64px;
+                                min-width: 250px;
+                                border-radius: 32px;
+                                font-size: 21px;
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 0 && root.tv-detail-idx == 0;
+                                clicked => { root.quick-watch(); }
+                            }
+                            TvButton {
+                                text: "Выбрать";
+                                height: 64px;
+                                min-width: 180px;
+                                border-radius: 32px;
+                                font-size: 21px;
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 0 && root.tv-detail-idx == 1;
+                                clicked => { root.open-torrent-picker(); }
+                            }
+                            TvButton {
+                                text: root.detail-is-fav ? "★ В избранном" : "☆ В избранное";
+                                active: root.detail-is-fav;
+                                height: 64px;
+                                min-width: 210px;
+                                border-radius: 32px;
+                                font-size: 20px;
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 0 && root.tv-detail-idx == 2;
+                                clicked => { root.toggle-favorite(); }
+                            }
+                            TvButton {
+                                text: root.detail-is-wath ? "✓ Позже" : "+ Позже";
+                                active: root.detail-is-wath;
+                                height: 64px;
+                                min-width: 170px;
+                                border-radius: 32px;
+                                font-size: 20px;
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 0 && root.tv-detail-idx == 3;
+                                clicked => { root.toggle-watch-later(); }
+                            }
+                        }
+                    }
+
+                    // Tab 1: Сезоны и серии
+                    if root.detail-tab == 1: VerticalLayout {
+                        x: 40px;
+                        y: 88px;
+                        width: parent.width - 80px;
+                        height: parent.height - 110px;
+                        spacing: 16px;
+
+                        Text { text: root.detail-card.title + " — Сезоны и серии"; color: #FFFFFF; font-size: 30px; font-weight: 800; }
+                        VerticalLayout {
+                            spacing: 8px;
+                            for row-idx in [0, 1, 2, 3, 4, 5, 6]: VerticalLayout {
+                                if row-idx * 9 < root.detail-seasons.length: HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    for col-idx in [0, 1, 2, 3, 4, 5, 6, 7, 8]: VerticalLayout {
+                                        if row-idx * 9 + col-idx < root.detail-seasons.length: TvButton {
+                                            text: "Сезон " + root.detail-seasons[row-idx * 9 + col-idx];
+                                            border-radius: 22px;
+                                            active: root.detail-active-season == root.detail-seasons[row-idx * 9 + col-idx];
+                                            is-focused: root.tv-zone == 1 && root.tv-detail-zone == 1 && root.tv-season-idx == row-idx * 9 + col-idx;
+                                            clicked => {
+                                                root.tv-season-idx = row-idx * 9 + col-idx;
+                                                root.select-season(root.detail-seasons[row-idx * 9 + col-idx]);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            clip: true;
+                            VerticalLayout {
+                                x: 0;
+                                width: parent.width;
+                                y: -max(0px, min((root.tv-ep-idx - 4) * 52px, self.preferred-height - parent.height));
+                                animate y { duration: 140ms; easing: ease-out; }
+                                spacing: 8px;
+                                for ep[eidx] in root.detail-episodes: TvButton {
+                                    height: 44px;
+                                    text: "Серия " + ep.episode + " — " + ep.title + (ep.watched ? " ✓" : "");
+                                    active: ep.current;
+                                    is-focused: root.tv-zone == 1 && root.tv-detail-zone == 2 && root.tv-ep-idx == eidx;
+                                    clicked => {
+                                        root.tv-ep-idx = eidx;
+                                        root.select-episode(ep.season, ep.episode);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Tab 2: Детали
+                    if root.detail-tab == 2: VerticalLayout {
+                        x: 40px;
+                        y: 88px;
+                        width: 760px;
+                        height: parent.height - 120px;
+                        spacing: 16px;
+
+                        Text { text: root.detail-card.title; color: #FFFFFF; font-size: 46px; font-weight: 800; wrap: word-wrap; }
+                        if root.detail-card.original-title != "": Text {
+                            text: "Оригинальное название: " + root.detail-card.original-title;
+                            color: #CBD5E1;
+                            font-size: 22px;
+                        }
+                        Text {
+                            text: "Год: " + root.detail-card.year + (root.detail-runtime != "" ? "   •   Длительность: " + root.detail-runtime : "");
+                            color: #CBD5E1;
+                            font-size: 22px;
+                        }
+                        if root.detail-genres != "": Text {
+                            text: "Жанры: " + root.detail-genres;
+                            color: #CBD5E1;
+                            font-size: 22px;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 20px;
+                            if root.detail-card.rating != "": Text { text: "Рейтинг TMDB: " + root.detail-card.rating; color: TvTheme.good; font-size: 24px; font-weight: 800; }
+                            if root.detail-kp-rating != "": Text { text: "Рейтинг Кинопоиска: " + root.detail-kp-rating; color: TvTheme.accent; font-size: 24px; font-weight: 800; }
+                        }
+                        Flickable {
+                            vertical-stretch: 1;
+                            content-width: self.width;
+                            content-height: det_ov.preferred-height;
+                            det_ov := Text {
+                                x: 0;
+                                y: 0;
+                                width: parent.width - 8px;
+                                text: root.detail-card.overview;
+                                color: #F1F5F9;
+                                font-size: 24px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    // Tab 3: Похожие (AI-рекомендации CUB)
+                    if root.detail-tab == 3: VerticalLayout {
+                        x: 32px;
+                        y: 92px;
+                        width: parent.width - 64px;
+                        height: parent.height - 110px;
+                        spacing: 20px;
+                        alignment: start;
+
+                        Text { text: "AI-рекомендации: похожие на «" + root.detail-card.title + "»"; color: #FFFFFF; font-size: 28px; font-weight: 800; overflow: elide; }
+
+                        if root.detail-rec-loading: Text {
+                            text: "AI подбирает похожие фильмы...";
+                            color: TvTheme.text-muted;
+                            font-size: 22px;
+                        }
+                        if !root.detail-rec-loading && root.detail-rec-error != "": Text {
+                            text: root.detail-rec-error;
+                            color: TvTheme.accent;
+                            font-size: 22px;
+                            wrap: word-wrap;
+                        }
+                        if !root.detail-rec-loading && root.detail-rec-items.length > 0: HorizontalLayout {
+                            height: 492px;
+                            spacing: 18px;
+                            alignment: start;
+
+                            for item[ridx] in root.detail-rec-items: TvPosterCard {
+                                card: item;
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == ridx;
+                                clicked => { root.open-card(item); }
+                            }
+
+                            if root.detail-rec-has-next: Rectangle {
+                                width: 76px;
+                                height: 486px;
+                                border-radius: 14px;
+                                background: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length)
+                                    ? TvTheme.accent
+                                    : #141722;
+                                border-width: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length) ? 3px : 1px;
+                                border-color: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length) ? #FFFFFF : TvTheme.border;
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 8px;
+                                    Text { text: "›"; color: #FFFFFF; font-size: 54px; font-weight: 800; horizontal-alignment: center; }
+                                    Text { text: "Далее"; color: #FFFFFF; font-size: 14px; font-weight: 700; horizontal-alignment: center; }
+                                }
+                                TouchArea {
+                                    clicked => { root.rec-next-page(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // SETTINGS (TV)
+                if root.active-tab == "settings": Rectangle {
+                    clip: true;
+                    property <int> settings-row: root.tv-settings-idx <= 2 ? 0 : (root.tv-settings-idx == 3 ? 1 : (root.tv-settings-idx == 4 ? 2 : (root.tv-settings-idx <= 10 ? 3 : (root.tv-settings-idx <= 12 ? 4 : (root.tv-settings-idx <= 16 ? 5 : 6)))));
+                    VerticalLayout {
+                        x: 0;
+                        width: min(920px, parent.width);
+                        y: -max(0px, min(max(0px, (settings-row - 2) * 90px), max(0px, self.preferred-height - parent.height)));
+                        animate y { duration: 140ms; easing: ease-out; }
+                        padding: 32px;
+                        spacing: 14px;
+
+                        Text { text: "Настройки Kinolampa TV"; color: TvTheme.text; font-size: 26px; font-weight: 800; }
+
+                        Text { text: "TorrServe MatriX: " + root.cfg-torrserve-url; color: TvTheme.text-muted; font-size: 16px; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            TvButton {
+                                text: "127.0.0.1:8090";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 0;
+                                clicked => {
+                                    root.cfg-torrserve-url = "http://127.0.0.1:8090";
+                                    root.check-torrserve();
+                                }
+                            }
+                            TvButton {
+                                text: "Изменить адрес";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 1;
+                                clicked => { root.open-settings-input("torrserve", "Адрес TorrServe", root.cfg-torrserve-url); }
+                            }
+                            TvButton {
+                                text: "Проверить";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 2;
+                                clicked => { root.check-torrserve(); }
+                            }
+                        }
+
+                        Text { text: "Ключ Кинопоиска: " + (root.cfg-kp-key == "" ? "(не задан)" : root.cfg-kp-key); color: TvTheme.text-muted; font-size: 16px; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            TvButton {
+                                text: "Ввести ключ КП";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 3;
+                                clicked => { root.open-settings-input("kp", "Ключ Кинопоиска", root.cfg-kp-key); }
+                            }
+                        }
+
+                        Text { text: "Серверы JacRed: " + root.cfg-jacred-urls; color: TvTheme.text-muted; font-size: 16px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            TvButton {
+                                text: "Добавить / изменить JacRed";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 4;
+                                clicked => { root.open-settings-input("jacred", "Серверы JacRed (через запятую)", root.cfg-jacred-urls); }
+                            }
+                        }
+
+                        Text { text: "Плеер по умолчанию (запускается сразу без выбора):"; color: TvTheme.text-muted; font-size: 16px; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            TvButton {
+                                text: "Спрашивать";
+                                active: root.cfg-player-pkg == "";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 5;
+                                clicked => { root.cfg-player-pkg = ""; }
+                            }
+                            TvButton {
+                                text: "Just Player";
+                                active: root.cfg-player-pkg == "com.brouken.player";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 6;
+                                clicked => { root.cfg-player-pkg = "com.brouken.player"; }
+                            }
+                            TvButton {
+                                text: "VLC";
+                                active: root.cfg-player-pkg == "org.videolan.vlc";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 7;
+                                clicked => { root.cfg-player-pkg = "org.videolan.vlc"; }
+                            }
+                            TvButton {
+                                text: "Vimu";
+                                active: root.cfg-player-pkg == "net.gtvbox.videoplayer";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 8;
+                                clicked => { root.cfg-player-pkg = "net.gtvbox.videoplayer"; }
+                            }
+                            TvButton {
+                                text: "MX Player";
+                                active: root.cfg-player-pkg == "com.mxtech.videoplayer.ad";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 9;
+                                clicked => { root.cfg-player-pkg = "com.mxtech.videoplayer.ad"; }
+                            }
+                            TvButton {
+                                text: "Kodi";
+                                active: root.cfg-player-pkg == "org.xbmc.kodi";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 10;
+                                clicked => { root.cfg-player-pkg = "org.xbmc.kodi"; }
+                            }
+                        }
+
+                        Text { text: "Аккаунт CUB (AI-поиск, закладки, профили): " + (root.cub-email == "" ? "не подключён" : root.cub-email + (root.cub-profile-name != "" ? " [" + root.cub-profile-name + "]" : "") + " ✓"); color: root.cub-email == "" ? TvTheme.text-muted : TvTheme.good; font-size: 16px; }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            TvButton {
+                                text: root.cub-email == "" ? "Войти в CUB по коду" : "Выйти из CUB";
+                                active: root.cub-email != "";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 11;
+                                clicked => {
+                                    if (root.cub-email != "") {
+                                        root.cub-logout();
+                                    } else {
+                                        root.cub-start-device-login();
+                                    }
+                                }
+                            }
+                            if root.cub-email != "": TvButton {
+                                text: root.cub-profile-name != "" ? "Профиль: " + root.cub-profile-name : "Сменить профиль";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 12;
+                                clicked => { root.open-cub-profiles(); }
+                            }
+                        }
+                        if root.cub-user-code != "": Rectangle {
+                            border-radius: 12px;
+                            background: #1B1F30;
+                            border-width: 2px;
+                            border-color: TvTheme.accent;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 8px;
+                                Text {
+                                    text: "Откройте на телефоне: " + root.cub-verify-url + "  и введите код:";
+                                    color: TvTheme.text;
+                                    font-size: 18px;
+                                    wrap: word-wrap;
+                                }
+                                Text {
+                                    text: root.cub-user-code;
+                                    color: TvTheme.accent;
+                                    font-size: 38px;
+                                    font-weight: 800;
+                                    letter-spacing: 4px;
+                                }
+                                if root.cub-auth-status != "": Text {
+                                    text: root.cub-auth-status;
+                                    color: TvTheme.text-muted;
+                                    font-size: 15px;
+                                }
+                            }
+                        }
+
+                        Text { text: "Установка компонентов и ссылки (GitHub Releases / API):"; color: TvTheme.text-muted; font-size: 16px; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            TvButton {
+                                text: "Установить TorrServe";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 13;
+                                clicked => { root.install-app("torrserve"); }
+                            }
+                            TvButton {
+                                text: "Установить Just Player";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 14;
+                                clicked => { root.install-app("justplayer"); }
+                            }
+                            TvButton {
+                                text: "Кинопоиск API ↗";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 15;
+                                clicked => { root.open-url("https://kinopoiskapiunofficial.tech"); }
+                            }
+                            TvButton {
+                                text: "Регистрация CUB ↗";
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 16;
+                                clicked => { root.open-url("https://cub.red"); }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            padding-top: 8px;
+                            alignment: start;
+                            TvButton {
+                                text: "Сохранить настройки";
+                                accent: true;
+                                height: 50px;
+                                min-width: 240px;
+                                is-focused: root.tv-zone == 1 && root.tv-settings-idx == 17;
+                                clicked => { root.save-settings(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // TORRENT PICKER MODAL
+        if root.show-torrents: Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #000000CC;
+
+            Rectangle {
+                width: min(860px, parent.width - 64px);
+                height: min(600px, parent.height - 64px);
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 16px;
+                background: #14161F;
+                border-width: 2px;
+                border-color: TvTheme.border;
+
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 14px;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: "Выбор раздачи — " + root.detail-card.title; color: TvTheme.text; font-size: 20px; font-weight: 700; }
+                        TvButton {
+                            text: "Закрыть";
+                            is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 4;
+                            clicked => { root.show-torrents = false; }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        for q[qidx] in ["all", "4k", "1080p", "720p"]: TvButton {
+                            text: q == "all" ? "Все" : q;
+                            active: root.torrent-filter == q;
+                            is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == qidx;
+                            clicked => {
+                                root.tv-tor-top-idx = qidx;
+                                root.filter-torrents(q);
+                            }
+                        }
+                    }
+
+                    if root.torrents-loading: Text {
+                        text: "Поиск раздач через JacRed...";
+                        color: TvTheme.text-muted;
+                        font-size: 16px;
+                    }
+
+                    if !root.torrents-loading: Rectangle {
+                        vertical-stretch: 1;
+                        clip: true;
+                        VerticalLayout {
+                            x: 0;
+                            width: parent.width;
+                            y: -max(0px, min((root.tv-tor-idx - 3) * 56px, self.preferred-height - parent.height));
+                            animate y { duration: 140ms; easing: ease-out; }
+                            spacing: 8px;
+                            for tor[tidx] in root.torrents: Rectangle {
+                                height: 48px;
+                                border-radius: 10px;
+                                background: (root.tv-tor-zone == 1 && root.tv-tor-idx == tidx) || tor_ta.has-hover
+                                    ? TvTheme.surface-hover : TvTheme.surface;
+                                border-width: (root.tv-tor-zone == 1 && root.tv-tor-idx == tidx) ? 3px : 1px;
+                                border-color: (root.tv-tor-zone == 1 && root.tv-tor-idx == tidx) ? #FFFFFF : TvTheme.border;
+                                HorizontalLayout {
+                                    padding-left: 14px;
+                                    padding-right: 14px;
+                                    spacing: 12px;
+                                    Text {
+                                        text: "[" + tor.quality + "] " + tor.size + " • " + tor.seeders + "/" + tor.peers + "  —  " + tor.title;
+                                        color: (root.tv-tor-zone == 1 && root.tv-tor-idx == tidx) ? #FFFFFF : TvTheme.text;
+                                        font-size: 16px;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                }
+                                tor_ta := TouchArea {
+                                    clicked => { root.play-torrent(tor); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // STARTUP ABOUT MODAL
+        if root.show-about: Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #000000DD;
+
+            Rectangle {
+                width: min(860px, parent.width - 80px);
+                height: min(630px, parent.height - 56px);
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 22px;
+                background: #11131B;
+                border-width: 2px;
+                border-color: #2A3147;
+
+                VerticalLayout {
+                    padding: 28px;
+                    spacing: 14px;
+                    alignment: center;
+
+                    HorizontalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("../../../assets/about_emblem.png");
+                            width: 250px;
+                            height: 145px;
+                            image-fit: contain;
+                        }
+                    }
+
+                    Text {
+                        text: "Kinolampa TV  •  0.5.4  •  Автор: npantyukhin@gmail.com  •  Лицензия: MIT";
+                        color: TvTheme.text-muted;
+                        font-size: 18px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                    }
+
+                    Text {
+                        text: "Сделано с любовью, для Леночки и Карамбольки,\nна больничном с переломом лодыжки в декабре 2026 года.";
+                        color: #FDBA74;
+                        font-size: 24px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: #232838;
+                    }
+
+                    VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: "Технологии и библиотеки:";
+                            color: #FFFFFF;
+                            font-size: 17px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "Язык и интерфейс: Rust  •  Slint (SoftwareRenderer, armeabi-v7a)";
+                            color: #CBD5E1;
+                            font-size: 15px;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "Сеть и данные: Tokio  •  Reqwest  •  Serde  •  Image";
+                            color: #CBD5E1;
+                            font-size: 15px;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "Каталоги и метаданные: CUB (cub.black)  •  TMDB  •  Кинопоиск API";
+                            color: #CBD5E1;
+                            font-size: 15px;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "Торренты и плеер: JacRed  •  TorrServe MatriX  •  VLC / Vimu / MX / Kodi";
+                            color: #CBD5E1;
+                            font-size: 15px;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "Android TV: Android NDK (android-activity, jni)  •  клавиатура и голосовой ввод";
+                            color: #CBD5E1;
+                            font-size: 15px;
+                            horizontal-alignment: center;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        padding-top: 8px;
+                        alignment: center;
+                        TvButton {
+                            text: "Продолжить";
+                            accent: true;
+                            height: 52px;
+                            min-width: 240px;
+                            border-radius: 26px;
+                            font-size: 20px;
+                            is-focused: true;
+                            clicked => { root.show-about = false; }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Launch / TorrServe Loading Overlay with blinking lamp
+        if root.launch-status != "": Rectangle {
+            background: #000000CC;
+            TouchArea {}
+            Rectangle {
+                width: min(620px, parent.width - 80px);
+                height: 224px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 18px;
+                background: #141722;
+                border-width: 2px;
+                border-color: TvTheme.accent;
+
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 16px;
+                    alignment: center;
+
+                    HorizontalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("../../../assets/lamp_loader.png");
+                            width: 68px;
+                            height: 90px;
+                            image-fit: contain;
+                            opacity: 0.2 + 0.8 * abs(sin(animation-tick() * 180deg / 1s));
+                        }
+                    }
+
+                    Text {
+                        text: root.launch-status;
+                        color: #FFFFFF;
+                        font-size: 22px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+
+        // CUB Profiles Modal (switch profile or pick profile for "Смотреть позже")
+        if root.show-cub-profiles: Rectangle {
+            background: #000000CC;
+            TouchArea {}
+            Rectangle {
+                width: min(560px, parent.width - 80px);
+                height: min(520px, parent.height - 80px);
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 18px;
+                background: #141722;
+                border-width: 2px;
+                border-color: TvTheme.accent;
+
+                VerticalLayout {
+                    padding: 26px;
+                    spacing: 14px;
+                    Text {
+                        text: root.cub-picker-for-bookmark ? "Добавить в профиль CUB" : "Профили CUB";
+                        color: #FFFFFF;
+                        font-size: 26px;
+                        font-weight: 800;
+                    }
+                    if root.cub-profiles.length == 0: Text {
+                        text: "Профили не найдены.";
+                        color: TvTheme.text-muted;
+                        font-size: 18px;
+                    }
+                    VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 10px;
+                        for prof[pidx] in root.cub-profiles: TvButton {
+                            text: prof.name + (prof.active ? "  ✓" : "");
+                            active: prof.active;
+                            height: 52px;
+                            font-size: 19px;
+                            is-focused: root.tv-profile-idx == pidx;
+                            clicked => {
+                                if (root.cub-picker-for-bookmark) {
+                                    root.add-bookmark-to-profile(prof.id);
+                                } else {
+                                    root.select-cub-profile(prof.id);
+                                }
+                            }
+                        }
+                    }
+                    TvButton {
+                        text: "Закрыть";
+                        height: 48px;
+                        is-focused: root.tv-profile-idx == root.cub-profiles.length;
+                        clicked => { root.show-cub-profiles = false; }
+                    }
+                }
+            }
+        }
+
+        // Notifications Modal ("Новые серии")
+        if root.show-notifs: Rectangle {
+            background: #000000CC;
+            TouchArea {}
+            Rectangle {
+                width: min(760px, parent.width - 80px);
+                height: min(600px, parent.height - 80px);
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 18px;
+                background: #141722;
+                border-width: 2px;
+                border-color: TvTheme.accent;
+
+                VerticalLayout {
+                    padding: 26px;
+                    spacing: 14px;
+
+                    Text {
+                        text: "Новые серии";
+                        color: #FFFFFF;
+                        font-size: 28px;
+                        font-weight: 800;
+                    }
+                    if root.notif-loading: Text {
+                        text: "Проверка новых серий сериалов...";
+                        color: TvTheme.text-muted;
+                        font-size: 19px;
+                    }
+                    if !root.notif-loading && root.notif-items.length == 0: Text {
+                        text: "Нет сериалов для отслеживания в Избранном, «Смотреть позже» или Истории.";
+                        color: TvTheme.text-muted;
+                        font-size: 18px;
+                        wrap: word-wrap;
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        clip: true;
+                        VerticalLayout {
+                            x: 0;
+                            width: parent.width;
+                            y: -max(0px, min((root.tv-notif-idx - 3) * 62px, self.preferred-height - parent.height));
+                            animate y { duration: 140ms; easing: ease-out; }
+                            spacing: 8px;
+                            for n[nidx] in root.notif-items: Rectangle {
+                                height: 54px;
+                                border-radius: 10px;
+                                background: root.tv-notif-idx == nidx ? TvTheme.surface-hover : (n.seen ? #0E1018 : #1D2132);
+                                border-width: root.tv-notif-idx == nidx ? 3px : 1px;
+                                border-color: root.tv-notif-idx == nidx ? #FFFFFF : (n.seen ? TvTheme.border : TvTheme.accent);
+                                HorizontalLayout {
+                                    padding-left: 14px;
+                                    padding-right: 14px;
+                                    spacing: 12px;
+                                    Text {
+                                        text: n.title;
+                                        color: #FFFFFF;
+                                        font-size: 18px;
+                                        font-weight: 700;
+                                        horizontal-stretch: 1;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: n.episode-label + (n.air-date != "" ? "  •  " + n.air-date : "") + (n.ended ? " (завершён)" : "");
+                                        color: n.seen ? TvTheme.text-muted : TvTheme.accent;
+                                        font-size: 16px;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                TouchArea {
+                                    clicked => {
+                                        root.show-notifs = false;
+                                        root.open-notif-series(n.id);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 14px;
+                        alignment: end;
+                        TvButton {
+                            text: "Отметить все прочитанными";
+                            accent: root.notif-unread > 0;
+                            height: 48px;
+                            is-focused: root.tv-notif-idx == root.notif-items.length;
+                            clicked => { root.mark-notifs-read(); }
+                        }
+                        TvButton {
+                            text: "Закрыть";
+                            height: 48px;
+                            is-focused: root.tv-notif-idx == root.notif-items.length + 1;
+                            clicked => { root.show-notifs = false; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

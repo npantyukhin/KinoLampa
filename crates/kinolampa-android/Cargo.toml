@@ -1,0 +1,30 @@
+[package]
+name = "kinolampa-android"
+version = "0.5.4"
+edition = "2021"
+authors = ["npantyukhin@gmail.com"]
+license = "MIT"
+description = "Kinolampa Android TV & Mobile client (Slint + kinolampa-core + TorrServe MatriX + External Player)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[workspace]
+
+[dependencies]
+kinolampa-core = { path = "../kinolampa-core" }
+slint = { version = "1.19.1", default-features = false, features = ["std", "renderer-software", "image-default-formats", "compat-1-2"] }
+i-slint-core = { version = "=1.19.1", features = ["image-decoders"] }
+android-activity = { version = "0.6", features = ["native-activity"] }
+ndk = "0.9"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+jni = "0.21"
+ndk-context = "0.1"
+android_logger = "0.14"
+log = "0.4"
+
+[build-dependencies]
+slint-build = "1.19.1"

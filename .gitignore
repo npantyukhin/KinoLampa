@@ -1,0 +1,23 @@
+# Build artifacts
+/target/
+/target_android/
+/crates/*/target/
+/android/.gradle/
+/android/app/build/
+/android/app/src/main/jniLibs/
+/android/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Local runtime config, keys, cache & binaries
+config.json
+cache.json
+*.log
+/data/
+/cache/
+/bin/
+/releases/
+/NEXT_BUILD_PLAN.md
+CHANGELOG.local.md

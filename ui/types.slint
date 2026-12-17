@@ -1,0 +1,84 @@
+export global Theme {
+    out property <color> bg: #1d1f20;
+    out property <color> bg-elevated: #232527;
+    out property <color> surface: #282a2d;
+    out property <color> surface-hover: #34373b;
+    out property <color> border: #3b3e42;
+    out property <color> border-subtle: #2e3135;
+    out property <color> accent: #FF6B00;
+    out property <color> accent-hover: #FF8524;
+    out property <color> accent-soft: #FF6B0024;
+    out property <color> white-pill: #FFFFFF;
+    out property <color> text: #F8FAFC;
+    out property <color> text-secondary: #CBD5E1;
+    out property <color> text-muted: #9E9E9E;
+    out property <color> rating-good: #16A34A;
+    out property <color> rating-mid: #64748B;
+    out property <color> rating-bad: #DC2626;
+}
+
+export struct CardData {
+    id: int,
+    media-type: string,
+    title: string,
+    original-title: string,
+    year: string,
+    rating: string,
+    rating-color: color,
+    poster: image,
+    overview: string,
+    progress-label: string,
+    progress-pct: float,
+}
+
+export struct RowData {
+    title: string,
+    items: [CardData],
+}
+
+export struct TorrentData {
+    title: string,
+    magnet: string,
+    quality: string,
+    size: string,
+    seeders: int,
+    tracker: string,
+    voices: string,
+}
+
+export struct EpisodeData {
+    season: int,
+    episode: int,
+    title: string,
+    air-date: string,
+    watched: bool,
+    current: bool,
+}
+
+export struct TrackData {
+    id: int,
+    label: string,
+}
+
+export struct PersonData {
+    id: int,
+    name: string,
+    role: string,
+    photo: image,
+}
+
+export struct CubProfileData {
+    id: int,
+    name: string,
+    icon: string,
+    main: bool,
+}
+
+export struct EpisodeNotifData {
+    id: int,
+    title: string,
+    episode-label: string,
+    air-date: string,
+    ep-key: string,
+    unread: bool,
+}

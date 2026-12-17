@@ -46,6 +46,13 @@ export struct TorrentData {
     voices: string,
 }
 
+export struct JacredServerData {
+    url: string,
+    label: string,
+    alive: bool,
+    count: int,
+}
+
 export struct EpisodeData {
     season: int,
     episode: int,
@@ -81,4 +88,12 @@ export struct EpisodeNotifData {
     air-date: string,
     ep-key: string,
     unread: bool,
+}
+
+export struct CacheItemData {
+    key: string,
+    hash: string,
+    title: string,
+    subtitle: string,
+    size-label: string,
 }

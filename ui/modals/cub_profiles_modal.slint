@@ -1,0 +1,131 @@
+import { ScrollView } from "std-widgets.slint";
+import { CubProfileData } from "../types.slint";
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+import { BaseModal } from "../widgets/base_modal.slint";
+import { AccentButton, GhostButton } from "../widgets/buttons.slint";
+
+export component CubProfilesModal inherits BaseModal {
+    in property <string> pick-mode: "";
+    in property <string> cub-email: "";
+    in property <bool> loading: false;
+    in property <string> error-text: "";
+    in property <[CubProfileData]> profiles: [];
+    in property <int> active-profile-id: 0;
+    callback add-bookmark(string, int);
+    callback select-profile(int);
+    callback open-settings();
+
+    title: root.pick-mode == "book" ? "Добавить в избранное" : (root.pick-mode == "wath" ? "Смотреть позже" : "Профили CUB");
+    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.4, 340px, 460px);
+    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.62, 360px, 480px);
+
+    if root.pick-mode != "": Text {
+        text: "Выберите профиль для отправки";
+        color: Theme.text-muted;
+        font-size: 12px;
+    }
+    if root.pick-mode == "" && root.cub-email != "": Text {
+        text: root.cub-email;
+        color: Theme.text-muted;
+        font-size: 12px;
+    }
+
+    if root.loading: Text {
+        text: "Загрузка профилей...";
+        color: Theme.text-secondary;
+        font-size: 14px;
+        horizontal-alignment: center;
+    }
+
+    if root.error-text != "": Text {
+        text: root.error-text;
+        color: Theme.rating-bad;
+        font-size: 13px;
+        wrap: word-wrap;
+    }
+
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 8px;
+            for prof in root.profiles: Rectangle {
+                height: 50px;
+                border-radius: 10px;
+                background: (root.active-profile-id > 0 ? prof.id == root.active-profile-id : prof.main) ? #FF6B0028 : (prof_ta.has-hover ? Theme.surface-hover : Theme.surface);
+                border-width: 1px;
+                border-color: (root.active-profile-id > 0 ? prof.id == root.active-profile-id : prof.main) ? Theme.accent : Theme.border-subtle;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 12px;
+                    alignment: space-between;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Rectangle {
+                            width: 30px;
+                            height: 30px;
+                            y: 10px;
+                            border-radius: 15px;
+                            background: (root.active-profile-id > 0 ? prof.id == root.active-profile-id : prof.main) ? Theme.accent : #34373B;
+                            Path {
+                                width: 16px;
+                                height: 16px;
+                                x: 7px;
+                                y: 7px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                fill: #FFFFFF;
+                                commands: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z";
+                            }
+                        }
+                        Text {
+                            text: prof.name;
+                            color: Theme.text;
+                            font-size: 15px;
+                            font-weight: (root.active-profile-id > 0 ? prof.id == root.active-profile-id : prof.main) ? 700 : 500;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    if (root.active-profile-id > 0 ? prof.id == root.active-profile-id : prof.main): Text {
+                        text: "Активный";
+                        color: Theme.accent;
+                        font-size: 12px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+                prof_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if (root.pick-mode != "") {
+                            root.add-bookmark(root.pick-mode, prof.id);
+                        } else {
+                            root.select-profile(prof.id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: AdaptiveMetrics.gap;
+        GhostButton {
+            text: "Настройки CUB";
+            horizontal-stretch: 1;
+            height: AdaptiveMetrics.btn-h-sm;
+            clicked => {
+                root.close();
+                root.open-settings();
+            }
+        }
+        AccentButton {
+            text: "Закрыть";
+            horizontal-stretch: 1;
+            height: AdaptiveMetrics.btn-h-sm;
+            clicked => { root.close(); }
+        }
+    }
+}

@@ -1,0 +1,87 @@
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+
+export component VectorCloseButton inherits Rectangle {
+    in property <bool> is-focused: false;
+    callback clicked();
+
+    width: AdaptiveMetrics.btn-h-sm;
+    height: AdaptiveMetrics.btn-h-sm;
+    border-radius: self.height * 0.3;
+    border-width: root.is-focused ? 2px : 1px;
+    border-color: root.is-focused ? #FFFFFF : Theme.border;
+    background: ta.has-hover ? Theme.surface-hover : Theme.surface;
+
+    Path {
+        width: parent.width * 0.36;
+        height: parent.height * 0.36;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        stroke: Theme.text;
+        stroke-width: 2px;
+        MoveTo { x: 0; y: 0; }
+        LineTo { x: 12; y: 12; }
+        MoveTo { x: 12; y: 0; }
+        LineTo { x: 0; y: 12; }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component BaseModal inherits Rectangle {
+    in property <string> title: "";
+    in property <length> modal-max-width: AdaptiveMetrics.window-width * 0.72;
+    in property <length> modal-max-height: AdaptiveMetrics.window-height * 0.82;
+    in property <length> modal-padding: AdaptiveMetrics.page-padding;
+    in property <bool> close-focused: false;
+    callback close();
+
+    width: 100%;
+    height: 100%;
+    background: #000000B8;
+
+    TouchArea {
+        clicked => { root.close(); }
+    }
+
+    Rectangle {
+        width: min(root.modal-max-width, parent.width - AdaptiveMetrics.modal-margin);
+        height: min(root.modal-max-height, parent.height - AdaptiveMetrics.modal-margin);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 14px;
+        background: #14161F;
+        border-width: 1px;
+        border-color: Theme.border;
+        clip: true;
+
+        TouchArea {} // absorb clicks inside modal
+
+        VerticalLayout {
+            padding: root.modal-padding;
+            spacing: AdaptiveMetrics.gap;
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: AdaptiveMetrics.gap;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.title;
+                    color: Theme.text;
+                    font-size: clamp(parent.width * 0.024, 15px, 19px);
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                VectorCloseButton {
+                    is-focused: root.close-focused;
+                    clicked => { root.close(); }
+                }
+            }
+
+            @children
+        }
+    }
+}

@@ -1,0 +1,94 @@
+import { ScrollView } from "std-widgets.slint";
+import { CardData } from "../types.slint";
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+import { FilterChip } from "../widgets/buttons.slint";
+import { PosterCard, CinemaRow } from "../components.slint";
+
+export component HomeView inherits ScrollView {
+    in property <[CardData]> continue-items: [];
+    in property <[CardData]> home-favorites: [];
+    in property <int> grid-cols: 4;
+    in property <length> card-width: 196px;
+    in property <length> card-height: 346px;
+    in-out property <length> scroll-y <=> self.content-y;
+
+    callback navigate(string);
+    callback open-card(CardData);
+    callback remove-from-history(CardData);
+
+    width: 100%;
+    height: 100%;
+    horizontal-scrollbar-policy: always-off;
+    vertical-scrollbar-policy: always-on;
+
+    VerticalLayout {
+        width: root.visible-width;
+        padding-top: AdaptiveMetrics.page-padding * 0.8;
+        padding-bottom: AdaptiveMetrics.page-padding * 1.2;
+        spacing: AdaptiveMetrics.page-padding;
+
+        if root.continue-items.length > 0: VerticalLayout {
+            padding-left: AdaptiveMetrics.page-padding;
+            padding-right: AdaptiveMetrics.page-padding;
+            spacing: AdaptiveMetrics.gap;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "Продолжить просмотр";
+                    color: Theme.text;
+                    font-size: AdaptiveMetrics.font-title * 0.86;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                FilterChip {
+                    text: "Ещё";
+                    clicked => { root.navigate("history"); }
+                }
+            }
+
+            CinemaRow {
+                items: root.continue-items;
+                show-remove: true;
+                card-clicked(item) => { root.open-card(item); }
+                remove-clicked(item) => { root.remove-from-history(item); }
+            }
+        }
+
+        if root.home-favorites.length > 0: VerticalLayout {
+            padding-left: AdaptiveMetrics.page-padding;
+            padding-right: AdaptiveMetrics.page-padding;
+            spacing: AdaptiveMetrics.gap;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "Избранное";
+                    color: Theme.text;
+                    font-size: AdaptiveMetrics.font-title * 0.86;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                FilterChip {
+                    text: "Ещё";
+                    clicked => { root.navigate("favorites"); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: AdaptiveMetrics.gap;
+                alignment: start;
+                for col in root.grid-cols: Rectangle {
+                    visible: col < root.home-favorites.length;
+                    width: col < root.home-favorites.length ? root.card-width : 0px;
+                    height: col < root.home-favorites.length ? root.card-height : 0px;
+                    if col < root.home-favorites.length: PosterCard {
+                        card-width: root.card-width;
+                        card: root.home-favorites[col];
+                        clicked => { root.open-card(root.home-favorites[col]); }
+                    }
+                }
+            }
+        }
+    }
+}

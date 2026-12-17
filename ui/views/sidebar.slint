@@ -1,0 +1,358 @@
+import { CardData } from "../types.slint";
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+
+export component Sidebar inherits Rectangle {
+    in property <string> active-tab: "home";
+    in property <bool> expanded: false;
+    in property <[CardData]> continue-items: [];
+    in property <CardData> sidebar-rec-card;
+    in property <string> cache-summary: "Кэш: пусто";
+
+    callback navigate(string);
+    callback open-card(CardData);
+    callback open-cache();
+    callback open-settings();
+    callback open-about();
+
+    width: root.expanded ? AdaptiveMetrics.sidebar-expanded-w : AdaptiveMetrics.sidebar-collapsed-w;
+    animate width { duration: 150ms; easing: ease-out; }
+    background: #171819;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    VerticalLayout {
+        padding: root.expanded ? 12px : 10px;
+        spacing: 4px;
+        alignment: space-between;
+
+        VerticalLayout {
+            spacing: 4px;
+            for item in [
+                { id: "home", label: "Главная", icon: "M 3 11 L 12 3 L 21 11 L 21 21 L 15 21 L 15 14 L 9 14 L 9 21 L 3 21 Z" },
+                { id: "movies", label: "Фильмы", icon: "M 3 5 L 21 5 L 21 19 L 3 19 Z M 7 5 L 7 19 M 17 5 L 17 19 M 3 9 L 7 9 M 3 15 L 7 15 M 17 9 L 21 9 M 17 15 L 21 15" },
+                { id: "series", label: "Сериалы", icon: "M 2 7 L 22 7 L 22 19 L 2 19 Z M 8 22 L 16 22 M 8 3 L 12 7 L 16 3" },
+                { id: "collections", label: "Коллекции", icon: "M 4 6 L 20 6 L 20 10 L 4 10 Z M 4 13 L 11 13 L 11 20 L 4 20 Z M 13 13 L 20 13 L 20 20 L 13 20 Z" },
+                { id: "favorites", label: "Избранное", icon: "M 12 2 L 15 8.5 L 22 9.5 L 17 14.5 L 18.2 21.5 L 12 18 L 5.8 21.5 L 7 14.5 L 2 9.5 L 9 8.5 Z" },
+                { id: "watch_later", label: "Смотреть позже", icon: "M 6 3 L 18 3 L 18 21 L 12 16.5 L 6 21 Z" },
+                { id: "history", label: "История", icon: "M 12 4 A 8 8 0 1 0 12 20 A 8 8 0 1 0 12 4 M 12 7 L 12 12 L 16 14" },
+                { id: "search", label: "Поиск", icon: "M 10.5 3 A 7.5 7.5 0 1 0 10.5 18 A 7.5 7.5 0 1 0 10.5 3 M 16 16 L 21 21" },
+            ]: Rectangle {
+                height: AdaptiveMetrics.nav-h;
+                border-radius: self.height / 2;
+                background: root.active-tab == item.id ? #FFFFFF : (nav_ta.has-hover ? Theme.surface-hover : transparent);
+                HorizontalLayout {
+                    padding-left: root.expanded ? 16px : 13px;
+                    padding-right: root.expanded ? 16px : 13px;
+                    spacing: 12px;
+                    Rectangle {
+                        width: 20px;
+                        height: 20px;
+                        y: 11px;
+                        Path {
+                            width: 20px;
+                            height: 20px;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            stroke: root.active-tab == item.id ? #141517 : Theme.text-muted;
+                            stroke-width: 2px;
+                            fill: transparent;
+                            commands: item.icon;
+                        }
+                    }
+                    if root.expanded: Text {
+                        text: item.label;
+                        color: root.active-tab == item.id ? #141517 : Theme.text;
+                        font-size: AdaptiveMetrics.font-body;
+                        font-weight: root.active-tab == item.id ? 700 : 500;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+                nav_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.navigate(item.id); }
+                }
+            }
+
+            if root.expanded && root.continue-items.length > 0: Rectangle {
+                height: 80px;
+                border-radius: 12px;
+                background: last_ta.has-hover ? Theme.surface-hover : Theme.surface;
+                border-width: 1px;
+                border-color: last_ta.has-hover ? #FFFFFF : Theme.border-subtle;
+                HorizontalLayout {
+                    padding: 8px;
+                    spacing: 10px;
+                    Rectangle {
+                        width: 44px;
+                        height: 64px;
+                        border-radius: 6px;
+                        clip: true;
+                        background: #141517;
+                        Image {
+                            source: root.continue-items[0].poster;
+                            width: 100%;
+                            height: 100%;
+                            image-fit: cover;
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 3px;
+                        Text {
+                            text: "Недавний";
+                            color: Theme.text-muted;
+                            font-size: 10px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: root.continue-items[0].title;
+                            color: #FFFFFF;
+                            font-size: 12px;
+                            font-weight: 700;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.continue-items[0].progress-label != "" ? root.continue-items[0].progress-label : root.continue-items[0].year;
+                            color: Theme.accent;
+                            font-size: 11px;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                    }
+                }
+                last_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-card(root.continue-items[0]); }
+                }
+            }
+
+            if root.expanded && root.sidebar-rec-card.title != "": Rectangle {
+                height: 80px;
+                border-radius: 12px;
+                background: rec_sb_ta.has-hover ? Theme.surface-hover : Theme.surface;
+                border-width: 1px;
+                border-color: rec_sb_ta.has-hover ? #FFFFFF : Theme.border-subtle;
+                HorizontalLayout {
+                    padding: 8px;
+                    spacing: 10px;
+                    Rectangle {
+                        width: 44px;
+                        height: 64px;
+                        border-radius: 6px;
+                        clip: true;
+                        background: #141517;
+                        Image {
+                            source: root.sidebar-rec-card.poster;
+                            width: 100%;
+                            height: 100%;
+                            image-fit: cover;
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 3px;
+                        Text {
+                            text: "Советуем";
+                            color: Theme.rating-good;
+                            font-size: 10px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: root.sidebar-rec-card.title;
+                            color: #FFFFFF;
+                            font-size: 12px;
+                            font-weight: 700;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.sidebar-rec-card.rating != "" ? "★ " + root.sidebar-rec-card.rating + " • " + root.sidebar-rec-card.year : root.sidebar-rec-card.year;
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                    }
+                }
+                rec_sb_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-card(root.sidebar-rec-card); }
+                }
+            }
+
+            Rectangle {
+                height: 34px;
+                border-radius: 10px;
+                background: cache_sb_ta.has-hover ? #282B30 : #202225;
+                border-width: 1px;
+                border-color: cache_sb_ta.has-hover ? Theme.accent : Theme.border-subtle;
+
+                HorizontalLayout {
+                    padding-left: root.expanded ? 10px : 15px;
+                    padding-right: root.expanded ? 10px : 15px;
+                    spacing: 8px;
+                    Path {
+                        width: 14px;
+                        height: 14px;
+                        y: 10px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        stroke: Theme.accent;
+                        stroke-width: 2px;
+                        fill: transparent;
+                        commands: "M 4 6 C 4 4.3 7.6 3 12 3 C 16.4 3 20 4.3 20 6 L 20 18 C 20 19.7 16.4 21 12 21 C 7.6 21 4 19.7 4 18 Z M 4 12 C 4 13.7 7.6 15 12 15 C 16.4 15 20 13.7 20 12 M 4 6 C 4 7.7 7.6 9 12 9 C 16.4 9 20 7.7 20 6";
+                    }
+                    if root.expanded: Text {
+                        text: root.cache-summary;
+                        color: #E2E8F0;
+                        font-size: 11px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+                cache_sb_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-cache(); }
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 4px;
+            Rectangle { height: 1px; background: Theme.border-subtle; }
+            Rectangle { height: 4px; }
+            Rectangle {
+                height: 42px;
+                border-radius: 21px;
+                background: root.active-tab == "settings" ? #FFFFFF : (nav_set_ta.has-hover ? Theme.surface-hover : transparent);
+                HorizontalLayout {
+                    padding-left: root.expanded ? 16px : 13px;
+                    padding-right: root.expanded ? 16px : 13px;
+                    spacing: 12px;
+                    Rectangle {
+                        width: 20px;
+                        height: 20px;
+                        y: 11px;
+                        Path {
+                            width: 20px;
+                            height: 20px;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            fill: root.active-tab == "settings" ? #141517 : Theme.text-muted;
+                            commands: "M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z";
+                        }
+                    }
+                    if root.expanded: Text {
+                        text: "Настройки";
+                        color: root.active-tab == "settings" ? #141517 : Theme.text;
+                        font-size: 14px;
+                        font-weight: root.active-tab == "settings" ? 700 : 500;
+                        vertical-alignment: center;
+                    }
+                }
+                nav_set_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-settings(); }
+                }
+            }
+            Rectangle {
+                height: 42px;
+                border-radius: 21px;
+                background: nav_ab_ta.has-hover ? Theme.surface-hover : transparent;
+                HorizontalLayout {
+                    padding-left: root.expanded ? 16px : 13px;
+                    padding-right: root.expanded ? 16px : 13px;
+                    spacing: 12px;
+                    Rectangle {
+                        width: 20px;
+                        height: 20px;
+                        y: 11px;
+                        Path {
+                            width: 20px;
+                            height: 20px;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            stroke: Theme.text-muted;
+                            stroke-width: 2px;
+                            fill: transparent;
+                            commands: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 M 12 11 L 12 16 M 12 7.5 L 12 8.5";
+                        }
+                    }
+                    if root.expanded: Text {
+                        text: "О программе";
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+                }
+                nav_ab_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-about(); }
+                }
+            }
+        }
+    }
+}
+
+export component BottomNav inherits Rectangle {
+    in property <string> active-tab: "home";
+    callback navigate(string);
+
+    height: AdaptiveMetrics.bottom-nav-h;
+    background: #171819;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 2px;
+
+        for item in [
+            { id: "home", label: "Главная", icon: "M 3 11 L 12 3 L 21 11 L 21 21 L 15 21 L 15 14 L 9 14 L 9 21 L 3 21 Z" },
+            { id: "movies", label: "Фильмы", icon: "M 3 5 L 21 5 L 21 19 L 3 19 Z M 7 5 L 7 19 M 17 5 L 17 19 M 3 9 L 7 9 M 3 15 L 7 15 M 17 9 L 21 9 M 17 15 L 21 15" },
+            { id: "series", label: "Сериалы", icon: "M 2 7 L 22 7 L 22 19 L 2 19 Z M 8 22 L 16 22 M 8 3 L 12 7 L 16 3" },
+            { id: "collections", label: "Коллекции", icon: "M 4 6 L 20 6 L 20 10 L 4 10 Z M 4 13 L 11 13 L 11 20 L 4 20 Z M 13 13 L 20 13 L 20 20 L 13 20 Z" },
+            { id: "favorites", label: "Избранное", icon: "M 12 2 L 15 8.5 L 22 9.5 L 17 14.5 L 18.2 21.5 L 12 18 L 5.8 21.5 L 7 14.5 L 2 9.5 L 9 8.5 Z" },
+            { id: "watch_later", label: "Позже", icon: "M 6 3 L 18 3 L 18 21 L 12 16.5 L 6 21 Z" },
+        ]: Rectangle {
+            horizontal-stretch: 1;
+            background: bnav_ta.has-hover ? Theme.surface-hover : transparent;
+            border-radius: 10px;
+            VerticalLayout {
+                alignment: center;
+                spacing: 3px;
+                HorizontalLayout {
+                    alignment: center;
+                    Path {
+                        width: 18px;
+                        height: 18px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        stroke: root.active-tab == item.id ? Theme.accent : Theme.text-muted;
+                        stroke-width: 2px;
+                        fill: transparent;
+                        commands: item.icon;
+                    }
+                }
+                Text {
+                    text: item.label;
+                    color: root.active-tab == item.id ? Theme.accent : Theme.text-muted;
+                    font-size: 10px;
+                    font-weight: root.active-tab == item.id ? 700 : 500;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+            }
+            bnav_ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.navigate(item.id); }
+            }
+        }
+    }
+}

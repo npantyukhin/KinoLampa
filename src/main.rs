@@ -2822,51 +2822,120 @@ fn main() {
         });
     }
 
-    // Open Torrent Picker
+    // Open Torrent Picker & JacRed controls
+    fn run_torrent_search_async(
+        w: &MainWindow,
+        state: &Arc<Mutex<AppState>>,
+        server_filter: String,
+        custom_query: String,
+    ) {
+        w.set_torrents_loading(true);
+        w.set_torrents(ModelRc::default());
+
+        let card = w.get_detail_card();
+        let title = card.title.to_string();
+        let orig = card.original_title.to_string();
+        let year = card.year.to_string();
+        let mtype = card.media_type.to_string();
+
+        let weak2 = w.as_weak();
+        let st2 = Arc::clone(state);
+        let (rt_handle, client_c, cfg_c, season) = {
+            let st = state.lock().unwrap();
+            (st.rt.handle().clone(), st.client.clone(), st.cfg.clone(), st.selected_season)
+        };
+        let def_q = w.get_torrent_filter().to_string();
+        let srv_f = server_filter.clone();
+        rt_handle.spawn(async move {
+            let res = api::jacred::search_torrents_with_opts(
+                &client_c,
+                &cfg_c,
+                &title,
+                &orig,
+                &year,
+                &mtype,
+                season,
+                &srv_f,
+                &custom_query,
+            )
+            .await;
+            let mut items = res.items;
+            if cfg_c.hide_zero_seeds {
+                items.retain(|t| t.seeders > 0);
+            }
+            {
+                let mut st = st2.lock().unwrap();
+                st.current_torrents = items;
+            }
+            let srv_ui: Vec<JacredServerData> = cfg_c
+                .jacred_urls
+                .iter()
+                .map(|u| {
+                    let st_opt = res.server_statuses.iter().find(|(su, _, _)| su == u);
+                    let label = u
+                        .trim_start_matches("https://")
+                        .trim_start_matches("http://")
+                        .trim_end_matches('/')
+                        .to_string();
+                    let (alive, count) = st_opt
+                        .map(|(_, ok, cnt)| (*ok, *cnt as i32))
+                        .unwrap_or((false, 0));
+                    JacredServerData {
+                        url: SharedString::from(u.as_str()),
+                        label: SharedString::from(label.as_str()),
+                        alive,
+                        count,
+                    }
+                })
+                .collect();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(w2) = weak2.upgrade() {
+                    w2.set_torrents_loading(false);
+                    if srv_f == "all" || w2.get_jacred_servers().row_count() == 0 {
+                        w2.set_jacred_servers(ModelRc::new(VecModel::from(srv_ui)));
+                    }
+                    w2.invoke_filter_torrents(SharedString::from(def_q.as_str()));
+                }
+            });
+        });
+    }
+
     {
         let weak = win.as_weak();
         let st_arc = Arc::clone(&state);
         win.on_open_torrent_picker(move || {
             let Some(w) = weak.upgrade() else { return };
+            let def_q = st_arc.lock().unwrap().cfg.default_quality.clone();
             w.set_show_torrents(true);
-            w.set_torrents_loading(true);
-            w.set_torrent_filter(SharedString::from("all"));
-            w.set_torrents(ModelRc::default());
-
-            let card = w.get_detail_card();
-            let title = card.title.to_string();
-            let orig = card.original_title.to_string();
-            let year = card.year.to_string();
-            let mtype = card.media_type.to_string();
-
-            let weak2 = weak.clone();
-            let st2 = Arc::clone(&st_arc);
-            let (rt_handle, client_c, cfg_c) = {
-                let st = st_arc.lock().unwrap();
-                (st.rt.handle().clone(), st.client.clone(), st.cfg.clone())
-            };
-            let def_q = cfg_c.default_quality.clone();
             w.set_torrent_filter(SharedString::from(def_q.as_str()));
-            rt_handle.spawn(async move {
-                let mut items = api::jacred::search_torrents(&client_c, &cfg_c, &title, &orig, &year, &mtype).await;
-                if cfg_c.hide_zero_seeds {
-                    items.retain(|t| t.seeders > 0);
-                }
-                {
-                    let mut st = st2.lock().unwrap();
-                    st.current_torrents = items.clone();
-                }
-                let _ = slint::invoke_from_event_loop(move || {
-                    if let Some(w2) = weak2.upgrade() {
-                        w2.set_torrents_loading(false);
-                        w2.invoke_filter_torrents(SharedString::from(def_q.as_str()));
-                    }
-                });
-            });
+            w.set_torrent_text_filter(SharedString::from(""));
+            w.set_active_jacred_server(SharedString::from("all"));
+            run_torrent_search_async(&w, &st_arc, "all".to_string(), String::new());
         });
     }
 
-    // Filter Torrents
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_select_jacred_server(move |srv| {
+            let Some(w) = weak.upgrade() else { return };
+            w.set_active_jacred_server(srv.clone());
+            let cq = w.get_torrent_text_filter().to_string();
+            run_torrent_search_async(&w, &st_arc, srv.to_string(), cq);
+        });
+    }
+
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_search_torrents_query(move |q| {
+            let Some(w) = weak.upgrade() else { return };
+            let srv = w.get_active_jacred_server().to_string();
+            run_torrent_search_async(&w, &st_arc, srv, q.to_string());
+        });
+    }
+
+    // Filter Torrents (quality + text)
     {
         let weak = win.as_weak();
         let st_arc = Arc::clone(&state);
@@ -2874,10 +2943,19 @@ fn main() {
             let Some(w) = weak.upgrade() else { return };
             w.set_torrent_filter(flt.clone());
             let f = flt.to_string();
+            let tf = w.get_torrent_text_filter().to_string().to_lowercase();
+            let words: Vec<&str> = tf.split_whitespace().collect();
             let items = st_arc.lock().unwrap().current_torrents.clone();
             let list: Vec<TorrentData> = items
                 .iter()
                 .filter(|t| f == "all" || t.quality == f)
+                .filter(|t| {
+                    if words.is_empty() {
+                        return true;
+                    }
+                    let hay = format!("{} {} {}", t.title, t.voices, t.tracker).to_lowercase();
+                    words.iter().all(|w| hay.contains(w))
+                })
                 .map(|t| TorrentData {
                     title: SharedString::from(t.title.as_str()),
                     magnet: SharedString::from(t.magnet.as_str()),
@@ -2889,6 +2967,16 @@ fn main() {
                 })
                 .collect();
             w.set_torrents(ModelRc::new(VecModel::from(list)));
+        });
+    }
+
+    {
+        let weak = win.as_weak();
+        win.on_filter_torrents_text(move |_txt| {
+            if let Some(w) = weak.upgrade() {
+                let q = w.get_torrent_filter();
+                w.invoke_filter_torrents(q);
+            }
         });
     }
 
@@ -2940,12 +3028,24 @@ fn main() {
             let mtype = card.media_type.to_string();
 
             let weak2 = weak.clone();
-            let (rt_handle, client_c, cfg_c) = {
+            let (rt_handle, client_c, cfg_c, sel_s) = {
                 let st = st_arc.lock().unwrap();
-                (st.rt.handle().clone(), st.client.clone(), st.cfg.clone())
+                (st.rt.handle().clone(), st.client.clone(), st.cfg.clone(), st.selected_season)
             };
             rt_handle.spawn(async move {
-                let items = api::jacred::search_torrents(&client_c, &cfg_c, &title, &orig, &year, &mtype).await;
+                let items = api::jacred::search_torrents_with_opts(
+                    &client_c,
+                    &cfg_c,
+                    &title,
+                    &orig,
+                    &year,
+                    &mtype,
+                    sel_s,
+                    "all",
+                    "",
+                )
+                .await
+                .items;
                 let best = items
                     .iter()
                     .find(|t| t.quality == "1080p" && t.seeders > 0)

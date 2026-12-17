@@ -1,0 +1,27 @@
+export { Theme } from "types.slint";
+
+export global AdaptiveMetrics {
+    in-out property <length> window-width: 1280px;
+    in-out property <length> window-height: 760px;
+
+    out property <float> ui-scale: clamp(min(window-width / 1280px, window-height / 760px), 0.78, 1.15);
+    out property <bool> is-compact: window-width < 700px || window-height < 520px;
+
+    out property <length> page-padding: clamp(window-width * 0.02, 10px, 28px);
+    out property <length> gap: clamp(window-width * 0.01, 6px, 12px);
+    out property <length> modal-margin: clamp(window-width * 0.03, 12px, 32px);
+
+    out property <length> sidebar-collapsed-w: clamp(window-width * 0.055, 56px, 68px);
+    out property <length> sidebar-expanded-w: clamp(window-width * 0.18, 196px, 240px);
+
+    out property <length> font-small: clamp(window-width * 0.0095, 11px, 12px);
+    out property <length> font-body: clamp(window-width * 0.011, 12px, 14px);
+    out property <length> font-subtitle: clamp(window-width * 0.014, 14px, 18px);
+    out property <length> font-title: clamp(window-width * 0.02, 18px, 24px);
+
+    out property <length> btn-h: 40px * ui-scale;
+    out property <length> btn-h-sm: 32px * ui-scale;
+    out property <length> row-h: 54px * ui-scale;
+    out property <length> nav-h: 40px * ui-scale;
+    out property <length> bottom-nav-h: 56px * ui-scale;
+}

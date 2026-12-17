@@ -1,0 +1,951 @@
+import { ScrollView } from "std-widgets.slint";
+import { TrackData } from "../types.slint";
+import { Theme } from "../theme.slint";
+import { GhostButton } from "../widgets/buttons.slint";
+
+export component PlayerView inherits Rectangle {
+    in property <image> player-frame;
+    in property <string> player-title: "";
+    in-out property <bool> player-paused: false;
+    in property <float> player-pos: 0.0;
+    in property <float> player-dur: 1.0;
+    in property <string> player-time-text: "00:00 / 00:00";
+    in-out property <int> player-volume: 100;
+    in-out property <int> player-prev-volume: 100;
+    in-out property <bool> player-vol-open: false;
+    in-out property <bool> player-audio-open: false;
+    in-out property <bool> player-sub-open: false;
+    in property <[TrackData]> player-audio-tracks: [];
+    in property <[TrackData]> player-sub-tracks: [];
+    in-out property <int> player-active-audio-id: 0;
+    in-out property <int> player-active-sub-id: 0;
+    in-out property <string> player-warning: "";
+    in property <string> player-status: "";
+    in property <bool> player-loading: false;
+    in-out property <bool> player-log-open: false;
+    in property <[string]> player-log-lines: [];
+    in-out property <bool> player-info-open: false;
+    in property <string> player-info-text: "";
+    in property <[float]> player-bitrate-bars: [];
+    in property <string> player-graph-label: "";
+    in property <bool> player-hud-visible: true;
+    in property <bool> show-next-episode: false;
+    in-out property <bool> full-screen: false;
+
+    callback player-toggle-pause();
+    callback player-seek-abs(float);
+    callback player-set-volume(int);
+    callback player-select-audio(int);
+    callback player-select-sub(int);
+    callback player-next-episode();
+    callback player-open-vlc();
+    callback player-close();
+    callback player-activity();
+    callback focus-root();
+
+    background: #000000;
+    vertical-stretch: 1;
+
+    Image {
+        source: root.player-frame;
+        width: 100%;
+        height: 100%;
+        image-fit: contain;
+    }
+
+    TouchArea {
+        width: 100%;
+        height: 100%;
+        pointer-event(ev) => {
+            root.player-activity();
+        }
+        clicked => {
+            root.focus-root();
+            root.player-activity();
+            root.player-vol-open = false;
+            root.player-audio-open = false;
+            root.player-sub-open = false;
+            root.player-toggle-pause();
+        }
+    }
+
+    if root.player-loading: VerticalLayout {
+        width: 100%;
+        height: 100%;
+        spacing: 18px;
+        alignment: center;
+
+        HorizontalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("../../assets/lamp_loader.png");
+                width: 68px;
+                height: 90px;
+                image-fit: contain;
+                opacity: 0.2 + 0.8 * abs(sin(animation-tick() * 180deg / 1s));
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            Text {
+                width: min(640px, root.width - 48px);
+                text: root.player-status == "" ? "Загрузка..." : root.player-status;
+                color: #F8FAFC;
+                font-size: 16px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    if root.player-warning != "": Rectangle {
+        y: 78px;
+        x: (parent.width - self.width) / 2;
+        width: min(640px, parent.width - 64px);
+        height: 48px;
+        border-radius: 10px;
+        background: #2B180CE8;
+        border-width: 1px;
+        border-color: Theme.accent;
+
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 12px;
+            spacing: 10px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.player-warning;
+                color: #FDBA74;
+                font-size: 13px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Rectangle {
+                width: 26px;
+                height: 26px;
+                y: 11px;
+                border-radius: 6px;
+                background: pw_close_ta.has-hover ? #FFFFFF22 : transparent;
+                Path {
+                    width: 10px;
+                    height: 10px;
+                    x: 8px;
+                    y: 8px;
+                    stroke: #FDBA74;
+                    stroke-width: 1.6px;
+                    commands: "M 0 0 L 10 10 M 10 0 L 0 10";
+                }
+                pw_close_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.player-warning = ""; }
+                }
+            }
+        }
+    }
+
+    // Top Player Bar
+    Rectangle {
+        y: 0px;
+        height: 68px;
+        width: 100%;
+        opacity: (root.player-hud-visible || root.player-paused) ? 1.0 : 0.0;
+        visible: self.opacity > 0.01;
+        animate opacity { duration: 250ms; }
+        background: @linear-gradient(180deg, #000000CC 0%, #00000000 100%);
+
+        HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 16px;
+                Rectangle {
+                    width: 38px;
+                    height: 38px;
+                    y: 15px;
+                    border-radius: 19px;
+                    background: close_ta.has-hover ? #FFFFFF22 : transparent;
+                    Path {
+                        width: 14px;
+                        height: 14px;
+                        x: 12px;
+                        y: 12px;
+                        stroke: #FFFFFF;
+                        stroke-width: 2px;
+                        MoveTo { x: 0; y: 0; }
+                        LineTo { x: 14; y: 14; }
+                        MoveTo { x: 14; y: 0; }
+                        LineTo { x: 0; y: 14; }
+                    }
+                    close_ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.player-close(); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: root.player-title;
+                        color: #FFFFFFE6;
+                        font-size: 16px;
+                        font-weight: 700;
+                        overflow: elide;
+                    }
+                    if root.player-status != "": Text {
+                        text: root.player-status;
+                        color: #FDBA74;
+                        font-size: 12px;
+                        font-weight: 500;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+    }
+
+    // Bottom Player Controls (Kinopoisk minimalist style)
+    Rectangle {
+        y: parent.height - 92px;
+        height: 92px;
+        width: 100%;
+        opacity: (root.player-hud-visible || root.player-paused) ? 1.0 : 0.0;
+        visible: self.opacity > 0.01;
+        animate opacity { duration: 250ms; }
+        background: @linear-gradient(0deg, #000000EB 0%, #00000088 55%, #00000000 100%);
+
+        VerticalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-bottom: 14px;
+            spacing: 12px;
+
+            // Sleek progress bar + time on right
+            HorizontalLayout {
+                spacing: 14px;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 18px;
+                    background: transparent;
+
+                    // Track
+                    Rectangle {
+                        y: 7px;
+                        height: 4px;
+                        width: 100%;
+                        border-radius: 2px;
+                        background: #FFFFFF38;
+                    }
+
+                    // Filled bar
+                    Rectangle {
+                        x: 0px;
+                        y: 7px;
+                        height: 4px;
+                        width: root.player-dur > 0 ? parent.width * Math.clamp(root.player-pos / root.player-dur, 0.0, 1.0) : 0px;
+                        border-radius: 2px;
+                        background: Theme.accent;
+                    }
+
+                    // Glowing orange thumb dot
+                    Rectangle {
+                        x: root.player-dur > 0 ? (parent.width * Math.clamp(root.player-pos / root.player-dur, 0.0, 1.0)) - 7px : -7px;
+                        y: 2px;
+                        width: 14px;
+                        height: 14px;
+                        border-radius: 7px;
+                        background: Theme.accent;
+                        drop-shadow-blur: 8px;
+                        drop-shadow-color: #FF6B00AA;
+                    }
+
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            if (root.player-dur > 0) {
+                                root.player-seek-abs((self.mouse-x / self.width) * root.player-dur);
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: root.player-time-text;
+                    color: #E2E8F0;
+                    font-size: 13px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+            }
+
+            HorizontalLayout {
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 16px;
+
+                    // Play / Pause vector icon
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 18px;
+                        background: p_ta.has-hover ? #FFFFFF22 : transparent;
+                        if root.player-paused: Path {
+                            width: 14px;
+                            height: 16px;
+                            x: 12px;
+                            y: 10px;
+                            fill: #FFFFFF;
+                            MoveTo { x: 0; y: 0; }
+                            LineTo { x: 14; y: 8; }
+                            LineTo { x: 0; y: 16; }
+                            Close {}
+                        }
+                        if !root.player-paused: Path {
+                            width: 12px;
+                            height: 14px;
+                            x: 12px;
+                            y: 11px;
+                            fill: #FFFFFF;
+                            MoveTo { x: 0; y: 0; }
+                            LineTo { x: 4; y: 0; }
+                            LineTo { x: 4; y: 14; }
+                            LineTo { x: 0; y: 14; }
+                            Close {}
+                            MoveTo { x: 8; y: 0; }
+                            LineTo { x: 12; y: 0; }
+                            LineTo { x: 12; y: 14; }
+                            LineTo { x: 8; y: 14; }
+                            Close {}
+                        }
+                        p_ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.player-toggle-pause(); }
+                        }
+                    }
+
+                    // Volume
+                    Rectangle {
+                        min-width: 74px;
+                        height: 36px;
+                        border-radius: 8px;
+                        background: vol_ta.has-hover ? #FFFFFF22 : transparent;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 6px;
+                            Path {
+                                width: 14px;
+                                height: 14px;
+                                y: 11px;
+                                fill: root.player-volume == 0 ? #94A3B8 : #FFFFFF;
+                                MoveTo { x: 0; y: 4; }
+                                LineTo { x: 5; y: 4; }
+                                LineTo { x: 10; y: 0; }
+                                LineTo { x: 10; y: 14; }
+                                LineTo { x: 5; y: 10; }
+                                LineTo { x: 0; y: 10; }
+                                Close {}
+                            }
+                            Text {
+                                text: root.player-volume + "%";
+                                color: #FFFFFF;
+                                font-size: 13px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                        vol_ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.focus-root();
+                                root.player-activity();
+                                root.player-vol-open = !root.player-vol-open;
+                            }
+                            scroll-event(ev) => {
+                                root.player-activity();
+                                if (ev.delta-y > 0px) {
+                                    root.player-set-volume(min(100, root.player-volume + 5));
+                                } else if (ev.delta-y < 0px) {
+                                    root.player-set-volume(max(0, root.player-volume - 5));
+                                }
+                                return accept;
+                            }
+                        }
+
+                        // Vertical volume slider popup
+                        if root.player-vol-open: Rectangle {
+                            x: 17px;
+                            y: -156px;
+                            width: 40px;
+                            height: 148px;
+                            border-radius: 10px;
+                            background: #161924EE;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            Rectangle {
+                                x: 18px;
+                                y: 16px;
+                                width: 4px;
+                                height: 116px;
+                                border-radius: 2px;
+                                background: #FFFFFF38;
+
+                                Rectangle {
+                                    x: 0px;
+                                    y: parent.height * (1.0 - clamp(root.player-volume / 100.0, 0.0, 1.0));
+                                    width: 4px;
+                                    height: parent.height * clamp(root.player-volume / 100.0, 0.0, 1.0);
+                                    border-radius: 2px;
+                                    background: Theme.accent;
+                                }
+
+                                Rectangle {
+                                    x: -4px;
+                                    y: (parent.height * (1.0 - clamp(root.player-volume / 100.0, 0.0, 1.0))) - 6px;
+                                    width: 12px;
+                                    height: 12px;
+                                    border-radius: 6px;
+                                    background: Theme.accent;
+                                }
+                            }
+
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                moved => {
+                                    if (self.pressed) {
+                                        root.player-activity();
+                                        root.player-set-volume(Math.round(clamp(1.0 - (self.mouse-y - 16px) / 116px, 0.0, 1.0) * 100.0));
+                                    }
+                                }
+                                clicked => {
+                                    root.focus-root();
+                                    root.player-activity();
+                                    root.player-set-volume(Math.round(clamp(1.0 - (self.mouse-y - 16px) / 116px, 0.0, 1.0) * 100.0));
+                                }
+                                scroll-event(ev) => {
+                                    root.player-activity();
+                                    if (ev.delta-y > 0px) {
+                                        root.player-set-volume(min(100, root.player-volume + 5));
+                                    } else if (ev.delta-y < 0px) {
+                                        root.player-set-volume(max(0, root.player-volume - 5));
+                                    }
+                                    return accept;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+
+                    Rectangle {
+                        width: 36px;
+                        height: 32px;
+                        border-radius: 8px;
+                        background: aud_ta.has-hover || root.player-audio-open ? #FFFFFF22 : transparent;
+                        border-width: root.player-audio-open ? 1px : 0px;
+                        border-color: Theme.accent;
+                        Path {
+                            width: 18px;
+                            height: 18px;
+                            x: 9px;
+                            y: 7px;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            stroke: root.player-audio-open ? Theme.accent : #E2E8F0;
+                            stroke-width: 2px;
+                            fill: transparent;
+                            commands: "M 9 18 L 9 5 L 21 3 L 21 16 M 6 21 A 3 3 0 1 0 6 15 A 3 3 0 1 0 6 21 M 18 19 A 3 3 0 1 0 18 13 A 3 3 0 1 0 18 19";
+                        }
+                        aud_ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.player-activity();
+                                root.player-sub-open = false;
+                                root.player-vol-open = false;
+                                root.player-audio-open = !root.player-audio-open;
+                            }
+                        }
+
+                        if root.player-audio-open: Rectangle {
+                            x: -140px;
+                            y: -max(44px, min(220px, root.player-audio-tracks.length * 36px + 12px)) - 8px;
+                            width: 240px;
+                            height: max(44px, min(220px, root.player-audio-tracks.length * 36px + 12px));
+                            border-radius: 10px;
+                            background: #161924F5;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            if root.player-audio-tracks.length == 0: Text {
+                                text: "Дорожка по умолчанию";
+                                color: Theme.text-muted;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            if root.player-audio-tracks.length > 0: ScrollView {
+                                VerticalLayout {
+                                    padding: 6px;
+                                    spacing: 2px;
+                                    for tr in root.player-audio-tracks: Rectangle {
+                                        height: 34px;
+                                        border-radius: 6px;
+                                        background: tr.id == root.player-active-audio-id
+                                            ? #FF6B0028
+                                            : (tr_a_ta.has-hover ? Theme.surface-hover : transparent);
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            spacing: 6px;
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                text: tr.label;
+                                                color: tr.id == root.player-active-audio-id ? Theme.accent : Theme.text;
+                                                font-weight: tr.id == root.player-active-audio-id ? 700 : 400;
+                                                font-size: 12px;
+                                                overflow: elide;
+                                                vertical-alignment: center;
+                                            }
+                                            if tr.id == root.player-active-audio-id: Path {
+                                                width: 12px;
+                                                height: 12px;
+                                                y: 11px;
+                                                stroke: Theme.accent;
+                                                stroke-width: 2px;
+                                                commands: "M 1 6 L 4.5 9.5 L 11 2.5";
+                                            }
+                                        }
+                                        tr_a_ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.player-activity();
+                                                root.player-warning = "";
+                                                root.player-active-audio-id = tr.id;
+                                                root.player-select-audio(tr.id);
+                                                root.player-audio-open = false;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 36px;
+                        height: 32px;
+                        border-radius: 8px;
+                        background: sub_ta.has-hover || root.player-sub-open ? #FFFFFF22 : transparent;
+                        border-width: root.player-sub-open ? 1px : 0px;
+                        border-color: Theme.accent;
+                        Rectangle {
+                            width: 24px;
+                            height: 18px;
+                            x: 6px;
+                            y: 7px;
+                            border-radius: 4px;
+                            border-width: 1.6px;
+                            border-color: root.player-sub-open ? Theme.accent : #E2E8F0;
+                            Text {
+                                text: "CC";
+                                color: root.player-sub-open ? Theme.accent : #E2E8F0;
+                                font-size: 10px;
+                                font-weight: 800;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        sub_ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.player-activity();
+                                root.player-audio-open = false;
+                                root.player-vol-open = false;
+                                root.player-sub-open = !root.player-sub-open;
+                            }
+                        }
+
+                        if root.player-sub-open: Rectangle {
+                            x: -140px;
+                            y: -max(44px, min(220px, (root.player-sub-tracks.length + 1) * 36px + 12px)) - 8px;
+                            width: 240px;
+                            height: max(44px, min(220px, (root.player-sub-tracks.length + 1) * 36px + 12px));
+                            border-radius: 10px;
+                            background: #161924F5;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            ScrollView {
+                                VerticalLayout {
+                                    padding: 6px;
+                                    spacing: 2px;
+                                    Rectangle {
+                                        height: 34px;
+                                        border-radius: 6px;
+                                        background: (root.player-sub-tracks.length > 0 && root.player-active-sub-id == 0)
+                                            ? #FF6B0028
+                                            : (sub_off_ta.has-hover ? Theme.surface-hover : transparent);
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            spacing: 6px;
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                text: root.player-sub-tracks.length == 0 ? "Нет субтитров" : "Выкл";
+                                                color: (root.player-sub-tracks.length > 0 && root.player-active-sub-id == 0) ? Theme.accent : Theme.text-muted;
+                                                font-weight: (root.player-sub-tracks.length > 0 && root.player-active-sub-id == 0) ? 700 : 400;
+                                                font-size: 12px;
+                                                vertical-alignment: center;
+                                            }
+                                            if (root.player-sub-tracks.length > 0 && root.player-active-sub-id == 0): Path {
+                                                width: 12px;
+                                                height: 12px;
+                                                y: 11px;
+                                                stroke: Theme.accent;
+                                                stroke-width: 2px;
+                                                commands: "M 1 6 L 4.5 9.5 L 11 2.5";
+                                            }
+                                        }
+                                        sub_off_ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.player-activity();
+                                                root.player-warning = "";
+                                                root.player-active-sub-id = 0;
+                                                root.player-select-sub(0);
+                                                root.player-sub-open = false;
+                                            }
+                                        }
+                                    }
+                                    for tr in root.player-sub-tracks: Rectangle {
+                                        height: 34px;
+                                        border-radius: 6px;
+                                        background: tr.id == root.player-active-sub-id
+                                            ? #FF6B0028
+                                            : (tr_s_ta.has-hover ? Theme.surface-hover : transparent);
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            spacing: 6px;
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                text: tr.label;
+                                                color: tr.id == root.player-active-sub-id ? Theme.accent : Theme.text;
+                                                font-weight: tr.id == root.player-active-sub-id ? 700 : 400;
+                                                font-size: 12px;
+                                                overflow: elide;
+                                                vertical-alignment: center;
+                                            }
+                                            if tr.id == root.player-active-sub-id: Path {
+                                                width: 12px;
+                                                height: 12px;
+                                                y: 11px;
+                                                stroke: Theme.accent;
+                                                stroke-width: 2px;
+                                                commands: "M 1 6 L 4.5 9.5 L 11 2.5";
+                                            }
+                                        }
+                                        tr_s_ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.player-activity();
+                                                root.player-warning = "";
+                                                root.player-active-sub-id = tr.id;
+                                                root.player-select-sub(tr.id);
+                                                root.player-sub-open = false;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Info ("i") button
+                    Rectangle {
+                        width: 32px;
+                        height: 32px;
+                        border-radius: 8px;
+                        background: info_btn_ta.has-hover || root.player-info-open ? #FFFFFF22 : transparent;
+                        border-width: root.player-info-open ? 1px : 0px;
+                        border-color: Theme.accent;
+                        Text {
+                            text: "i";
+                            color: root.player-info-open ? Theme.accent : #E2E8F0;
+                            font-size: 14px;
+                            font-weight: 800;
+                            font-italic: true;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        info_btn_ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.player-activity();
+                                root.player-audio-open = false;
+                                root.player-sub-open = false;
+                                root.player-vol-open = false;
+                                root.player-log-open = false;
+                                root.player-info-open = !root.player-info-open;
+                            }
+                        }
+                    }
+
+                    // LOG button
+                    Rectangle {
+                        height: 32px;
+                        border-radius: 8px;
+                        background: log_btn_ta.has-hover || root.player-log-open ? #FFFFFF22 : transparent;
+                        border-width: root.player-log-open ? 1px : 0px;
+                        border-color: Theme.accent;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            Text {
+                                text: "LOG";
+                                color: root.player-log-open ? Theme.accent : #E2E8F0;
+                                font-size: 12px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+                        log_btn_ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.player-activity();
+                                root.player-audio-open = false;
+                                root.player-sub-open = false;
+                                root.player-vol-open = false;
+                                root.player-info-open = false;
+                                root.player-log-open = !root.player-log-open;
+                            }
+                        }
+                    }
+
+                    if root.show-next-episode: Rectangle {
+                        height: 32px;
+                        border-radius: 8px;
+                        background: nxt_ta.has-hover ? Theme.accent-hover : Theme.accent;
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            Text {
+                                text: "След. серия →";
+                                color: #FFFFFF;
+                                font-size: 12px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+                        nxt_ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.player-activity();
+                                root.player-next-episode();
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 36px;
+                        height: 32px;
+                        border-radius: 8px;
+                        background: fs_ta.has-hover ? #FFFFFF22 : transparent;
+                        Path {
+                            width: 14px;
+                            height: 14px;
+                            x: 11px;
+                            y: 9px;
+                            stroke: #FFFFFF;
+                            stroke-width: 1.8px;
+                            MoveTo { x: 0; y: 4; }
+                            LineTo { x: 0; y: 0; }
+                            LineTo { x: 4; y: 0; }
+                            MoveTo { x: 10; y: 0; }
+                            LineTo { x: 14; y: 0; }
+                            LineTo { x: 14; y: 4; }
+                            MoveTo { x: 14; y: 10; }
+                            LineTo { x: 14; y: 14; }
+                            LineTo { x: 10; y: 14; }
+                            MoveTo { x: 4; y: 14; }
+                            LineTo { x: 0; y: 14; }
+                            LineTo { x: 0; y: 10; }
+                        }
+                        fs_ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.full-screen = !root.full-screen; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Player File Info Overlay ("i")
+    if root.player-info-open: Rectangle {
+        x: parent.width - self.width - 24px;
+        y: 74px;
+        width: min(540px, parent.width - 48px);
+        height: min(390px, info_vl.preferred-height);
+        border-radius: 12px;
+        background: #0D0F16F0;
+        border-width: 1px;
+        border-color: Theme.border;
+        TouchArea {}
+
+        info_vl := VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+            alignment: start;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "Информация о медиафайле";
+                    color: #FFFFFF;
+                    font-size: 15px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 6px;
+                    background: inf_cls_ta.has-hover ? #FFFFFF22 : transparent;
+                    Path {
+                        width: 10px;
+                        height: 10px;
+                        x: 8px;
+                        y: 8px;
+                        stroke: #CBD5E1;
+                        stroke-width: 1.8px;
+                        commands: "M 0 0 L 10 10 M 10 0 L 0 10";
+                    }
+                    inf_cls_ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.player-info-open = false; }
+                    }
+                }
+            }
+
+            Text {
+                width: parent.width - 28px;
+                text: root.player-info-text == "" ? "Загрузка информации о потоке..." : root.player-info-text;
+                color: #E2E8F0;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+
+            Rectangle {
+                height: 86px;
+                border-radius: 8px;
+                background: #07090E;
+                border-width: 1px;
+                border-color: #1E2433;
+                VerticalLayout {
+                    padding: 8px;
+                    spacing: 6px;
+                    Text {
+                        text: root.player-graph-label == "" ? "График потока (40 с)..." : root.player-graph-label;
+                        color: #FDBA74;
+                        font-size: 11px;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                    HorizontalLayout {
+                        height: 52px;
+                        spacing: 3px;
+                        alignment: start;
+                        for bar in root.player-bitrate-bars: Rectangle {
+                            width: 8px;
+                            height: max(3px, bar * 50px);
+                            y: 52px - self.height;
+                            border-radius: 2px;
+                            background: bar > 0.75 ? Theme.accent : #F59E0B;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Player LOG Overlay
+    if root.player-log-open: Rectangle {
+        x: 24px;
+        y: 74px;
+        width: min(680px, parent.width - 48px);
+        height: min(360px, parent.height - 170px);
+        border-radius: 12px;
+        background: #0D0F16EC;
+        border-width: 1px;
+        border-color: Theme.border;
+        TouchArea {}
+
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "Лог TorrServe и плеера";
+                    color: #FFFFFF;
+                    font-size: 14px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 6px;
+                    background: log_cls_ta.has-hover ? #FFFFFF22 : transparent;
+                    Path {
+                        width: 10px;
+                        height: 10px;
+                        x: 8px;
+                        y: 8px;
+                        stroke: #CBD5E1;
+                        stroke-width: 1.8px;
+                        commands: "M 0 0 L 10 10 M 10 0 L 0 10";
+                    }
+                    log_cls_ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.player-log-open = false; }
+                    }
+                }
+            }
+
+            if root.player-status != "": Text {
+                text: "Текущий статус: " + root.player-status;
+                color: #FDBA74;
+                font-size: 12px;
+                font-weight: 600;
+                overflow: elide;
+            }
+
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    for line in root.player-log-lines: Text {
+                        text: line;
+                        color: #CBD5E1;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}

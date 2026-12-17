@@ -1,0 +1,154 @@
+import { ScrollView } from "std-widgets.slint";
+import { CardData } from "../types.slint";
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+import { FilterChip, GhostButton } from "../widgets/buttons.slint";
+import { PosterCard } from "../components.slint";
+
+export component GridView inherits ScrollView {
+    in property <string> active-tab: "movies";
+    in property <string> grid-title: "Фильмы";
+    in property <[CardData]> items: [];
+    in property <bool> is-loading: false;
+    in property <bool> can-load-more: false;
+    in property <string> catalog-sort: "popularity.desc";
+    in property <string> catalog-origin: "";
+    in property <string> catalog-genre: "";
+    in property <int> grid-cols: 4;
+    in property <length> card-width: 196px;
+    in property <length> card-height: 346px;
+    in-out property <length> scroll-y <=> self.content-y;
+
+    callback load-catalog(string, string, string, string, int);
+    callback open-card(CardData);
+    callback remove-from-favorites(CardData);
+    callback remove-from-watch-later(CardData);
+    callback remove-from-history(CardData);
+    callback load-more();
+
+    property <length> avail-w: max(220px, root.visible-width - AdaptiveMetrics.page-padding * 2);
+    property <length> chip-gap: AdaptiveMetrics.gap;
+    property <length> chip-min-w: clamp(avail-w * 0.115, 108px, 132px);
+    property <int> chip-cols: max(2, min(8, floor((avail-w + chip-gap) / (chip-min-w + chip-gap))));
+    property <length> chip-w: (avail-w - (chip-cols - 1) * chip-gap) / chip-cols;
+
+    property <[{ sort: string, genre: string, origin: string, label: string, active: bool }]> filters: [
+        {
+            sort: "popularity.desc", genre: "", origin: "", label: "Популярные",
+            active: root.catalog-sort == "popularity.desc" && root.catalog-origin == "" && root.catalog-genre == ""
+        },
+        { sort: "newest", genre: "", origin: "", label: "Новинки", active: root.catalog-sort == "newest" },
+        { sort: "kp_top250", genre: "", origin: "", label: "ТОП 250 КП", active: root.catalog-sort == "kp_top250" },
+        { sort: "vote_average.desc", genre: "", origin: "", label: "По рейтингу", active: root.catalog-sort == "vote_average.desc" },
+        { sort: "popularity.desc", genre: "", origin: "RU", label: "Российские", active: root.catalog-origin == "RU" },
+        {
+            sort: "popularity.desc",
+            genre: root.active-tab == "movies" ? "28" : "10759",
+            origin: "",
+            label: "Боевики",
+            active: root.catalog-genre == "28" || root.catalog-genre == "10759"
+        },
+        {
+            sort: "popularity.desc",
+            genre: root.active-tab == "movies" ? "878" : "10765",
+            origin: "",
+            label: "Фантастика",
+            active: root.catalog-genre == "878" || root.catalog-genre == "10765"
+        },
+        { sort: "popularity.desc", genre: "35", origin: "", label: "Комедии", active: root.catalog-genre == "35" },
+    ];
+
+    width: 100%;
+    height: 100%;
+    vertical-scrollbar-policy: always-on;
+
+    VerticalLayout {
+        padding: AdaptiveMetrics.page-padding;
+        spacing: AdaptiveMetrics.gap * 1.4;
+
+        Text {
+            text: root.grid-title;
+            color: Theme.text;
+            font-size: AdaptiveMetrics.font-title;
+            font-weight: 700;
+        }
+
+        if root.active-tab == "movies" || root.active-tab == "series": VerticalLayout {
+            spacing: 0px;
+            for ridx in 4: HorizontalLayout {
+                visible: ridx * root.chip-cols < root.filters.length;
+                height: ridx * root.chip-cols < root.filters.length ? (34px + root.chip-gap) : 0px;
+                padding-bottom: ridx * root.chip-cols < root.filters.length ? root.chip-gap : 0px;
+                spacing: root.chip-gap;
+                alignment: start;
+                for col in root.chip-cols: Rectangle {
+                    visible: (ridx * root.chip-cols + col) < root.filters.length;
+                    width: (ridx * root.chip-cols + col) < root.filters.length ? root.chip-w : 0px;
+                    height: (ridx * root.chip-cols + col) < root.filters.length ? 34px : 0px;
+                    if (ridx * root.chip-cols + col) < root.filters.length: FilterChip {
+                        width: 100%;
+                        text: root.filters[ridx * root.chip-cols + col].label;
+                        active: root.filters[ridx * root.chip-cols + col].active;
+                        clicked => {
+                            root.load-catalog(
+                                root.active-tab == "movies" ? "movie" : "tv",
+                                root.filters[ridx * root.chip-cols + col].sort,
+                                root.filters[ridx * root.chip-cols + col].genre,
+                                root.filters[ridx * root.chip-cols + col].origin,
+                                1
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        if !root.is-loading && root.items.length == 0: Text {
+            text: "Список пока пуст.";
+            color: Theme.text-muted;
+            font-size: 15px;
+        }
+
+        // Responsive fluid grid rows
+        VerticalLayout {
+            spacing: 0px;
+            for ridx in 40: HorizontalLayout {
+                visible: ridx * root.grid-cols < root.items.length;
+                height: ridx * root.grid-cols < root.items.length ? (root.card-height + AdaptiveMetrics.gap * 1.2) : 0px;
+                padding-bottom: ridx * root.grid-cols < root.items.length ? AdaptiveMetrics.gap * 1.2 : 0px;
+                spacing: AdaptiveMetrics.gap;
+                alignment: start;
+                for col in root.grid-cols: Rectangle {
+                    visible: (ridx * root.grid-cols + col) < root.items.length;
+                    width: (ridx * root.grid-cols + col) < root.items.length ? root.card-width : 0px;
+                    height: (ridx * root.grid-cols + col) < root.items.length ? root.card-height : 0px;
+                    if (ridx * root.grid-cols + col) < root.items.length: PosterCard {
+                        card-width: root.card-width;
+                        card: root.items[ridx * root.grid-cols + col];
+                        show-remove: root.active-tab == "favorites" || root.active-tab == "watch_later" || root.active-tab == "history";
+                        clicked => { root.open-card(root.items[ridx * root.grid-cols + col]); }
+                        remove-clicked => {
+                            if (root.active-tab == "favorites") {
+                                root.remove-from-favorites(root.items[ridx * root.grid-cols + col]);
+                            } else if (root.active-tab == "watch_later") {
+                                root.remove-from-watch-later(root.items[ridx * root.grid-cols + col]);
+                            } else {
+                                root.remove-from-history(root.items[ridx * root.grid-cols + col]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.can-load-more && !root.is-loading: HorizontalLayout {
+            alignment: center;
+            padding-top: 10px;
+            padding-bottom: 16px;
+            GhostButton {
+                text: "Загрузить ещё";
+                min-width: 200px;
+                clicked => { root.load-more(); }
+            }
+        }
+    }
+}

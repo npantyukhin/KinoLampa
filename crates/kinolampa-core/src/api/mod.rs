@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
+#[cfg(windows)]
+use std::process::Command;
 
 fn detect_windows_proxy() -> Option<String> {
     #[cfg(windows)]

@@ -1,0 +1,194 @@
+import { ScrollView } from "std-widgets.slint";
+import { CardData } from "../types.slint";
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+import { PosterCard } from "../components.slint";
+
+export component PersonView inherits ScrollView {
+    in property <image> person-photo;
+    in property <string> person-name: "";
+    in property <string> person-birthday: "";
+    in property <string> person-place: "";
+    in property <string> person-bio: "";
+    in property <[CardData]> person-movies: [];
+    in property <[CardData]> person-series: [];
+    in property <int> grid-cols: 4;
+    in property <length> card-width: 196px;
+    in property <length> card-height: 346px;
+    in-out property <length> scroll-y <=> self.content-y;
+
+    callback open-card(CardData);
+
+    property <length> pad: AdaptiveMetrics.page-padding;
+    property <length> gap: AdaptiveMetrics.gap;
+    property <length> avail-w: max(220px, root.visible-width - pad * 2);
+    property <length> photo-w: AdaptiveMetrics.is-compact
+        ? clamp(avail-w * 0.44, 130px, 190px)
+        : clamp(avail-w * 0.18, 160px, 220px);
+    property <length> photo-h: photo-w * 1.36;
+
+    width: 100%;
+    height: 100%;
+    horizontal-scrollbar-policy: always-off;
+    vertical-scrollbar-policy: always-on;
+
+    VerticalLayout {
+        width: root.visible-width;
+        padding: pad;
+        spacing: pad * 0.9;
+
+        if !AdaptiveMetrics.is-compact: HorizontalLayout {
+            spacing: pad;
+            alignment: start;
+
+            Rectangle {
+                width: root.photo-w;
+                height: root.photo-h;
+                border-radius: 14px;
+                clip: true;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                Image {
+                    source: root.person-photo;
+                    width: 100%;
+                    height: 100%;
+                    image-fit: cover;
+                }
+            }
+
+            VerticalLayout {
+                spacing: gap;
+                horizontal-stretch: 1;
+
+                Text {
+                    text: root.person-name;
+                    color: #FFFFFF;
+                    font-size: clamp(avail-w * 0.032, 22px, 36px);
+                    font-weight: 800;
+                    wrap: word-wrap;
+                }
+
+                if root.person-birthday != "" || root.person-place != "": Text {
+                    text: root.person-birthday + (root.person-birthday != "" && root.person-place != "" ? "  •  " : "") + root.person-place;
+                    color: Theme.text-muted;
+                    font-size: AdaptiveMetrics.font-body;
+                    wrap: word-wrap;
+                }
+
+                if root.person-bio != "": Text {
+                    text: root.person-bio;
+                    color: #E2E8F0;
+                    font-size: AdaptiveMetrics.font-body;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        if AdaptiveMetrics.is-compact: VerticalLayout {
+            spacing: gap;
+
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: root.photo-w;
+                    height: root.photo-h;
+                    border-radius: 14px;
+                    clip: true;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    Image {
+                        source: root.person-photo;
+                        width: 100%;
+                        height: 100%;
+                        image-fit: cover;
+                    }
+                }
+            }
+
+            Text {
+                text: root.person-name;
+                color: #FFFFFF;
+                font-size: clamp(avail-w * 0.052, 20px, 28px);
+                font-weight: 800;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+
+            if root.person-birthday != "" || root.person-place != "": Text {
+                text: root.person-birthday + (root.person-birthday != "" && root.person-place != "" ? "  •  " : "") + root.person-place;
+                color: Theme.text-muted;
+                font-size: AdaptiveMetrics.font-small;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+
+            if root.person-bio != "": Text {
+                text: root.person-bio;
+                color: #E2E8F0;
+                font-size: AdaptiveMetrics.font-body;
+                wrap: word-wrap;
+            }
+        }
+
+        if root.person-movies.length > 0: VerticalLayout {
+            spacing: gap;
+            Text {
+                text: "Фильмы (" + root.person-movies.length + ")";
+                color: Theme.text;
+                font-size: AdaptiveMetrics.font-title * 0.85;
+                font-weight: 700;
+            }
+            VerticalLayout {
+                spacing: 0px;
+                for ridx in 15: HorizontalLayout {
+                    visible: ridx * root.grid-cols < root.person-movies.length;
+                    height: ridx * root.grid-cols < root.person-movies.length ? (root.card-height + gap) : 0px;
+                    padding-bottom: ridx * root.grid-cols < root.person-movies.length ? gap : 0px;
+                    spacing: gap;
+                    alignment: start;
+                    for col in root.grid-cols: Rectangle {
+                        visible: (ridx * root.grid-cols + col) < root.person-movies.length;
+                        width: (ridx * root.grid-cols + col) < root.person-movies.length ? root.card-width : 0px;
+                        height: (ridx * root.grid-cols + col) < root.person-movies.length ? root.card-height : 0px;
+                        if (ridx * root.grid-cols + col) < root.person-movies.length: PosterCard {
+                            card-width: root.card-width;
+                            card: root.person-movies[ridx * root.grid-cols + col];
+                            clicked => { root.open-card(root.person-movies[ridx * root.grid-cols + col]); }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.person-series.length > 0: VerticalLayout {
+            spacing: gap;
+            Text {
+                text: "Сериалы (" + root.person-series.length + ")";
+                color: Theme.text;
+                font-size: AdaptiveMetrics.font-title * 0.85;
+                font-weight: 700;
+            }
+            VerticalLayout {
+                spacing: 0px;
+                for ridx in 15: HorizontalLayout {
+                    visible: ridx * root.grid-cols < root.person-series.length;
+                    height: ridx * root.grid-cols < root.person-series.length ? (root.card-height + gap) : 0px;
+                    padding-bottom: ridx * root.grid-cols < root.person-series.length ? gap : 0px;
+                    spacing: gap;
+                    alignment: start;
+                    for col in root.grid-cols: Rectangle {
+                        visible: (ridx * root.grid-cols + col) < root.person-series.length;
+                        width: (ridx * root.grid-cols + col) < root.person-series.length ? root.card-width : 0px;
+                        height: (ridx * root.grid-cols + col) < root.person-series.length ? root.card-height : 0px;
+                        if (ridx * root.grid-cols + col) < root.person-series.length: PosterCard {
+                            card-width: root.card-width;
+                            card: root.person-series[ridx * root.grid-cols + col];
+                            clicked => { root.open-card(root.person-series[ridx * root.grid-cols + col]); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

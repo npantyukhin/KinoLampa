@@ -1,0 +1,104 @@
+import { ScrollView } from "std-widgets.slint";
+import { EpisodeNotifData } from "../types.slint";
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+import { BaseModal } from "../widgets/base_modal.slint";
+import { AccentButton, GhostButton } from "../widgets/buttons.slint";
+
+export component NotificationsModal inherits BaseModal {
+    in property <bool> loading: false;
+    in property <[EpisodeNotifData]> items: [];
+    callback open-series(int, string);
+    callback mark-read();
+
+    title: "Новые серии";
+    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.45, 340px, 540px);
+    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.66, 360px, 520px);
+
+    if root.loading: Text {
+        text: "Проверка новых серий...";
+        color: Theme.text-secondary;
+        font-size: 14px;
+        horizontal-alignment: center;
+    }
+
+    if !root.loading && root.items.length == 0: VerticalLayout {
+        vertical-stretch: 1;
+        alignment: center;
+        Text {
+            text: "Новых серий за последние 30 дней не найдено.";
+            color: Theme.text-muted;
+            font-size: 14px;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+    }
+
+    if root.items.length > 0: ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 8px;
+            for n in root.items: Rectangle {
+                height: 58px;
+                border-radius: 10px;
+                background: n.unread ? #FF6B0020 : (nt_ta.has-hover ? Theme.surface-hover : Theme.surface);
+                border-width: 1px;
+                border-color: n.unread ? Theme.accent : Theme.border-subtle;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 12px;
+                    alignment: space-between;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 3px;
+                        Text {
+                            text: n.title;
+                            color: Theme.text;
+                            font-size: 15px;
+                            font-weight: n.unread ? 700 : 500;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: n.episode-label;
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                            overflow: elide;
+                        }
+                    }
+                    Text {
+                        text: n.air-date;
+                        color: n.unread ? Theme.accent : Theme.text-muted;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+                nt_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.close();
+                        root.open-series(n.id, n.title);
+                    }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: AdaptiveMetrics.gap;
+        GhostButton {
+            text: "Прочитано";
+            horizontal-stretch: 1;
+            height: AdaptiveMetrics.btn-h-sm;
+            clicked => { root.mark-read(); }
+        }
+        AccentButton {
+            text: "Закрыть";
+            horizontal-stretch: 1;
+            height: AdaptiveMetrics.btn-h-sm;
+            clicked => { root.close(); }
+        }
+    }
+}

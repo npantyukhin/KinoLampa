@@ -1,0 +1,73 @@
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+import { BaseModal } from "../widgets/base_modal.slint";
+import { AccentButton, GhostButton } from "../widgets/buttons.slint";
+
+export component AboutModal inherits BaseModal {
+    callback open-setup();
+
+    title: "О программе";
+    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.44, 340px, 520px);
+    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.7, 420px, 560px);
+
+    VerticalLayout {
+        vertical-stretch: 1;
+        spacing: AdaptiveMetrics.gap;
+        alignment: center;
+
+        HorizontalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("../../assets/about_emblem.png");
+                height: clamp(AdaptiveMetrics.window-height * 0.24, 130px, 210px);
+                width: self.height * 1.42;
+                image-fit: contain;
+            }
+        }
+
+        Text {
+            text: "Kinolampa";
+            color: Theme.text;
+            font-size: AdaptiveMetrics.font-title;
+            font-weight: 800;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: "Версия 0.6.0  •  Автор: npantyukhin@gmail.com  •  Лицензия: MIT";
+            color: Theme.accent;
+            font-size: AdaptiveMetrics.font-body;
+            font-weight: 600;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: "Нативный Windows-кинотеатр на Rust + Slint + libmpv + TorrServer.\nКаталоги TMDB и Кинопоиск, поиск раздач через публичный JacRed.";
+            color: Theme.text-muted;
+            font-size: AdaptiveMetrics.font-small;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+
+        HorizontalLayout {
+            padding-top: AdaptiveMetrics.gap * 0.7;
+            spacing: AdaptiveMetrics.gap;
+            alignment: center;
+            GhostButton {
+                text: AdaptiveMetrics.is-compact ? "Компоненты" : "Компоненты и настройка";
+                horizontal-stretch: 1;
+                height: AdaptiveMetrics.btn-h-sm;
+                clicked => {
+                    root.close();
+                    root.open-setup();
+                }
+            }
+            AccentButton {
+                text: "Закрыть";
+                horizontal-stretch: 1;
+                height: AdaptiveMetrics.btn-h-sm;
+                clicked => { root.close(); }
+            }
+        }
+    }
+}

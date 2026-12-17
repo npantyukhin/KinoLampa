@@ -1,0 +1,815 @@
+import { ScrollView } from "std-widgets.slint";
+import { CardData, PersonData, EpisodeData } from "../types.slint";
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+import { GhostButton, FilterChip } from "../widgets/buttons.slint";
+import { CinemaRow, PersonCard } from "../components.slint";
+
+export component DetailView inherits ScrollView {
+    in property <CardData> detail-card;
+    in property <image> detail-backdrop;
+    in property <string> detail-genres: "";
+    in property <string> detail-runtime: "";
+    in property <string> detail-director: "";
+    in property <string> detail-kp-rating: "";
+    in property <string> detail-age-limit: "";
+    in property <string> detail-countries: "";
+    in property <string> detail-slogan: "";
+    in property <string> detail-release-date: "";
+    in property <string> detail-budget: "";
+    in property <[PersonData]> detail-crew: [];
+    in property <[PersonData]> detail-cast-people: [];
+    in property <string> detail-collection-title: "Сиквелы и части по порядку";
+    in property <[CardData]> detail-similars: [];
+    in property <[CardData]> detail-ai-recs: [];
+    in property <bool> detail-ai-recs-loading: false;
+    in property <string> detail-ai-recs-error: "";
+    in property <string> detail-resume-label: "";
+    in property <bool> detail-is-fav: false;
+    in property <bool> detail-is-wath: false;
+    in property <[int]> detail-seasons: [];
+    in property <int> detail-active-season: 1;
+    in property <[EpisodeData]> detail-episodes: [];
+    in property <bool> is-loading: false;
+    in-out property <bool> cast-expanded: false;
+    in-out property <length> scroll-y <=> self.content-y;
+
+    callback resume-watch();
+    callback quick-watch();
+    callback open-torrent-picker();
+    callback toggle-favorite();
+    callback toggle-watch-later();
+    callback load-ai-recommend();
+    callback open-card(CardData);
+    callback open-person(PersonData);
+    callback select-season(int);
+    callback select-episode(int, int);
+    callback toggle-episode-watched(int, int);
+
+    property <length> pad: AdaptiveMetrics.page-padding;
+    property <length> gap: AdaptiveMetrics.gap;
+    property <length> avail-w: max(220px, root.visible-width - pad * 2);
+
+    property <length> poster-w: AdaptiveMetrics.is-compact
+        ? clamp(avail-w * 0.48, 150px, 230px)
+        : clamp(avail-w * 0.25, 200px, 340px);
+    property <length> poster-h: poster-w * 1.48;
+
+    property <int> person-cols: max(2, floor((avail-w + gap) / (112px + gap)));
+    property <length> season-min-w: clamp(avail-w * 0.14, 96px, 128px);
+    property <int> season-cols: max(2, min(max(1, root.detail-seasons.length), floor((avail-w + gap) / (season-min-w + gap))));
+    property <length> season-w: (avail-w - (season-cols - 1) * gap) / season-cols;
+
+    width: 100%;
+    height: 100%;
+    vertical-scrollbar-policy: always-on;
+
+    VerticalLayout {
+        spacing: gap * 1.8;
+        padding-bottom: pad * 1.2;
+
+        // Hero + Info block
+        Rectangle {
+            height: max(360px, details-content.preferred-height);
+            background: Theme.bg;
+
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                clip: true;
+
+                Image {
+                    source: root.detail-backdrop;
+                    width: 100%;
+                    height: 100%;
+                    image-fit: cover;
+                }
+
+                Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    background: AdaptiveMetrics.is-compact
+                        ? @linear-gradient(180deg, #1d1f2088 0%, #1d1f20CC 60%, #1d1f20FF 100%)
+                        : @linear-gradient(90deg, #1d1f20B8 0%, #1d1f2066 40%, #1d1f2000 72%);
+                }
+
+                Rectangle {
+                    y: parent.height - 120px;
+                    width: 100%;
+                    height: 120px;
+                    background: @linear-gradient(180deg, #1d1f2000 0%, #1d1f20FF 100%);
+                }
+            }
+
+            details-content := VerticalLayout {
+                padding: pad;
+                spacing: gap * 1.4;
+
+                // Wide: Poster left + info right
+                if !AdaptiveMetrics.is-compact: HorizontalLayout {
+                    spacing: pad;
+                    alignment: start;
+
+                    Rectangle {
+                        width: root.poster-w;
+                        height: root.poster-h;
+                        border-radius: 16px;
+                        clip: true;
+                        background: Theme.surface;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        drop-shadow-blur: 24px;
+                        drop-shadow-color: #000000AA;
+                        drop-shadow-offset-y: 10px;
+
+                        Image {
+                            source: root.detail-card.poster;
+                            width: 100%;
+                            height: 100%;
+                            image-fit: cover;
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: gap;
+                        horizontal-stretch: 1;
+
+                        if root.detail-card.year != "" || root.detail-countries != "": Text {
+                            text: root.detail-card.year + (root.detail-countries != "" ? ",  " + root.detail-countries : "");
+                            color: Theme.text-secondary;
+                            font-size: clamp(avail-w * 0.015, 13px, 17px);
+                            font-weight: 500;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: root.detail-card.title;
+                            color: #FFFFFF;
+                            font-size: clamp(avail-w * 0.036, 24px, 40px);
+                            font-weight: 800;
+                            wrap: word-wrap;
+                        }
+
+                        if root.detail-slogan != "": Text {
+                            text: "«" + root.detail-slogan + "»";
+                            color: Theme.text-secondary;
+                            font-size: clamp(avail-w * 0.015, 13px, 17px);
+                            wrap: word-wrap;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            if root.detail-card.rating != "": Rectangle {
+                                height: 34px;
+                                border-radius: 8px;
+                                background: #00000080;
+                                border-width: 1px;
+                                border-color: #FFFFFF66;
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    spacing: 7px;
+                                    Text { text: root.detail-card.rating; color: #FFFFFF; font-size: 15px; font-weight: 800; vertical-alignment: center; }
+                                    Text { text: "TMDB"; color: #CBD5E1; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                                }
+                            }
+                            if root.detail-kp-rating != "": Rectangle {
+                                height: 34px;
+                                border-radius: 8px;
+                                background: #00000080;
+                                border-width: 1.5px;
+                                border-color: Theme.accent;
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    spacing: 7px;
+                                    Text { text: root.detail-kp-rating; color: Theme.accent; font-size: 15px; font-weight: 800; vertical-alignment: center; }
+                                    Text { text: "КП"; color: #CBD5E1; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                                }
+                            }
+                            if root.detail-age-limit != "": Rectangle {
+                                height: 34px;
+                                border-radius: 8px;
+                                background: #00000080;
+                                border-width: 1px;
+                                border-color: #FFFFFF66;
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    Text { text: root.detail-age-limit; color: #FFFFFF; font-size: 14px; font-weight: 700; vertical-alignment: center; }
+                                }
+                            }
+                        }
+
+                        if root.detail-runtime != "" || root.detail-genres != "": Text {
+                            text: root.detail-runtime + (root.detail-runtime != "" && root.detail-genres != "" ? "  •  " : "") + root.detail-genres;
+                            color: Theme.text-secondary;
+                            font-size: clamp(avail-w * 0.014, 13px, 16px);
+                            wrap: word-wrap;
+                        }
+
+                        if root.detail-card.overview != "": Rectangle {
+                            border-radius: 12px;
+                            background: #00000075;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 6px;
+                                Text { text: "Подробно"; color: #FFFFFF; font-size: 18px; font-weight: 700; }
+                                Text {
+                                    text: root.detail-card.overview;
+                                    color: #F1F5F9;
+                                    font-size: clamp(avail-w * 0.014, 13px, 16px);
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: pad;
+                            padding-top: 4px;
+                            alignment: start;
+                            if root.detail-release-date != "": VerticalLayout {
+                                spacing: 3px;
+                                Text { text: "Дата релиза"; color: Theme.text-muted; font-size: 12px; }
+                                Text { text: root.detail-release-date; color: #FFFFFF; font-size: 14px; font-weight: 600; }
+                            }
+                            if root.detail-budget != "": VerticalLayout {
+                                spacing: 3px;
+                                Text { text: "Бюджет"; color: Theme.text-muted; font-size: 12px; }
+                                Text { text: root.detail-budget; color: #FFFFFF; font-size: 14px; font-weight: 600; }
+                            }
+                            if root.detail-director != "": VerticalLayout {
+                                spacing: 3px;
+                                Text { text: "Режиссёр"; color: Theme.text-muted; font-size: 12px; }
+                                Text { text: root.detail-director; color: #FFFFFF; font-size: 14px; font-weight: 600; }
+                            }
+                        }
+                    }
+                }
+
+                // Compact (narrow/phone): Poster centered on top, info full-width below
+                if AdaptiveMetrics.is-compact: VerticalLayout {
+                    spacing: gap;
+
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: root.poster-w;
+                            height: root.poster-h;
+                            border-radius: 14px;
+                            clip: true;
+                            background: Theme.surface;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            drop-shadow-blur: 18px;
+                            drop-shadow-color: #000000AA;
+
+                            Image {
+                                source: root.detail-card.poster;
+                                width: 100%;
+                                height: 100%;
+                                image-fit: cover;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: root.detail-card.title;
+                        color: #FFFFFF;
+                        font-size: clamp(avail-w * 0.052, 20px, 28px);
+                        font-weight: 800;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+
+                    if root.detail-card.year != "" || root.detail-countries != "": Text {
+                        text: root.detail-card.year + (root.detail-countries != "" ? ",  " + root.detail-countries : "");
+                        color: Theme.text-secondary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: center;
+                        if root.detail-card.rating != "": Rectangle {
+                            height: 30px;
+                            border-radius: 8px;
+                            background: #00000080;
+                            border-width: 1px;
+                            border-color: #FFFFFF66;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 6px;
+                                Text { text: root.detail-card.rating; color: #FFFFFF; font-size: 14px; font-weight: 800; vertical-alignment: center; }
+                                Text { text: "TMDB"; color: #CBD5E1; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                            }
+                        }
+                        if root.detail-kp-rating != "": Rectangle {
+                            height: 30px;
+                            border-radius: 8px;
+                            background: #00000080;
+                            border-width: 1.5px;
+                            border-color: Theme.accent;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 6px;
+                                Text { text: root.detail-kp-rating; color: Theme.accent; font-size: 14px; font-weight: 800; vertical-alignment: center; }
+                                Text { text: "КП"; color: #CBD5E1; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                            }
+                        }
+                        if root.detail-age-limit != "": Rectangle {
+                            height: 30px;
+                            border-radius: 8px;
+                            background: #00000080;
+                            border-width: 1px;
+                            border-color: #FFFFFF66;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                Text { text: root.detail-age-limit; color: #FFFFFF; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                            }
+                        }
+                    }
+
+                    if root.detail-runtime != "" || root.detail-genres != "": Text {
+                        text: root.detail-runtime + (root.detail-runtime != "" && root.detail-genres != "" ? "  •  " : "") + root.detail-genres;
+                        color: Theme.text-secondary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+
+                    if root.detail-card.overview != "": Rectangle {
+                        border-radius: 12px;
+                        background: #00000075;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 6px;
+                            Text { text: "Подробно"; color: #FFFFFF; font-size: 16px; font-weight: 700; }
+                            Text {
+                                text: root.detail-card.overview;
+                                color: #F1F5F9;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                // Action buttons (wide: 1 row, compact: 2 full-width rows)
+                if !AdaptiveMetrics.is-compact: HorizontalLayout {
+                    spacing: gap;
+                    padding-top: 4px;
+                    alignment: start;
+
+                    Rectangle {
+                        height: AdaptiveMetrics.btn-h;
+                        width: watch_hl.preferred-width + AdaptiveMetrics.gap;
+                        border-radius: self.height / 2;
+                        background: watch_ta.has-hover ? #E5E7EB : #FFFFFF;
+                        watch_hl := HorizontalLayout {
+                            padding-left: AdaptiveMetrics.gap * 1.6;
+                            padding-right: AdaptiveMetrics.gap * 1.8;
+                            spacing: AdaptiveMetrics.gap * 0.8;
+                            alignment: center;
+                            Rectangle {
+                                width: 12px;
+                                height: 14px;
+                                y: (parent.height - self.height) / 2;
+                                Path {
+                                    width: 12px;
+                                    height: 14px;
+                                    fill: #141517;
+                                    MoveTo { x: 0; y: 0; }
+                                    LineTo { x: 12; y: 7; }
+                                    LineTo { x: 0; y: 14; }
+                                    Close {}
+                                }
+                            }
+                            Text {
+                                text: root.detail-resume-label != "" ? "Продолжить (" + root.detail-resume-label + ")" : "Смотреть";
+                                color: #141517;
+                                font-size: AdaptiveMetrics.font-body;
+                                font-weight: 800;
+                                vertical-alignment: center;
+                            }
+                        }
+                        watch_ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                if (root.detail-resume-label != "") {
+                                    root.resume-watch();
+                                } else {
+                                    root.quick-watch();
+                                }
+                            }
+                        }
+                    }
+
+                    if root.detail-resume-label != "": GhostButton {
+                        text: "Сначала";
+                        height: AdaptiveMetrics.btn-h;
+                        border-radius: self.height / 2;
+                        clicked => { root.quick-watch(); }
+                    }
+                    GhostButton {
+                        text: "Выбрать раздачу";
+                        height: AdaptiveMetrics.btn-h;
+                        border-radius: self.height / 2;
+                        clicked => { root.open-torrent-picker(); }
+                    }
+                    GhostButton {
+                        text: root.detail-is-fav ? "В избранном ★" : "В избранное";
+                        active: root.detail-is-fav;
+                        height: AdaptiveMetrics.btn-h;
+                        border-radius: self.height / 2;
+                        clicked => { root.toggle-favorite(); }
+                    }
+                    GhostButton {
+                        text: root.detail-is-wath ? "В списке позже" : "Смотреть позже";
+                        active: root.detail-is-wath;
+                        height: AdaptiveMetrics.btn-h;
+                        border-radius: self.height / 2;
+                        clicked => { root.toggle-watch-later(); }
+                    }
+                    GhostButton {
+                        text: root.detail-ai-recs-loading ? "Подбор..." : "Похожие";
+                        active: root.detail-ai-recs.length > 0;
+                        height: AdaptiveMetrics.btn-h;
+                        border-radius: self.height / 2;
+                        clicked => { root.load-ai-recommend(); }
+                    }
+                }
+
+                if AdaptiveMetrics.is-compact: VerticalLayout {
+                    spacing: gap;
+                    HorizontalLayout {
+                        spacing: gap;
+                        Rectangle {
+                            height: 42px;
+                            horizontal-stretch: 1;
+                            border-radius: 21px;
+                            background: cwatch_ta.has-hover ? #E5E7EB : #FFFFFF;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 8px;
+                                alignment: center;
+                                Rectangle {
+                                    width: 11px;
+                                    height: 13px;
+                                    y: 14px;
+                                    Path {
+                                        width: 11px;
+                                        height: 13px;
+                                        fill: #141517;
+                                        MoveTo { x: 0; y: 0; }
+                                        LineTo { x: 11; y: 6.5; }
+                                        LineTo { x: 0; y: 13; }
+                                        Close {}
+                                    }
+                                }
+                                Text {
+                                    text: root.detail-resume-label != "" ? "Продолжить (" + root.detail-resume-label + ")" : "Смотреть";
+                                    color: #141517;
+                                    font-size: 14px;
+                                    font-weight: 800;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                            cwatch_ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    if (root.detail-resume-label != "") {
+                                        root.resume-watch();
+                                    } else {
+                                        root.quick-watch();
+                                    }
+                                }
+                            }
+                        }
+                        if root.detail-resume-label != "": GhostButton {
+                            text: "Сначала";
+                            height: 42px;
+                            border-radius: 21px;
+                            min-width: 90px;
+                            clicked => { root.quick-watch(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: gap;
+                        GhostButton {
+                            text: "Раздачи";
+                            height: 40px;
+                            border-radius: 20px;
+                            horizontal-stretch: 1;
+                            clicked => { root.open-torrent-picker(); }
+                        }
+                        GhostButton {
+                            text: root.detail-is-fav ? "В избр. ★" : "Избранное";
+                            active: root.detail-is-fav;
+                            height: AdaptiveMetrics.btn-h;
+                            border-radius: self.height / 2;
+                            horizontal-stretch: 1;
+                            clicked => { root.toggle-favorite(); }
+                        }
+                        GhostButton {
+                            text: root.detail-is-wath ? "Позже ✓" : "Позже";
+                            active: root.detail-is-wath;
+                            height: AdaptiveMetrics.btn-h;
+                            border-radius: self.height / 2;
+                            horizontal-stretch: 1;
+                            clicked => { root.toggle-watch-later(); }
+                        }
+                        GhostButton {
+                            text: root.detail-ai-recs-loading ? "..." : "Похожие";
+                            active: root.detail-ai-recs.length > 0;
+                            height: AdaptiveMetrics.btn-h;
+                            border-radius: self.height / 2;
+                            horizontal-stretch: 1;
+                            clicked => { root.load-ai-recommend(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Loading indicator
+        if root.is-loading: HorizontalLayout {
+            alignment: center;
+            padding: gap;
+            spacing: 12px;
+            Image {
+                source: @image-url("../../assets/lamp_loader.png");
+                width: 40px;
+                height: 52px;
+                image-fit: contain;
+                opacity: 0.2 + 0.8 * abs(sin(animation-tick() * 180deg / 1s));
+            }
+            Text {
+                text: "Загрузка информации...";
+                color: Theme.text-secondary;
+                font-size: 15px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+
+        // AI Recommendations ("Похожие")
+        if root.detail-ai-recs-loading || root.detail-ai-recs-error != "" || root.detail-ai-recs.length > 0: VerticalLayout {
+            padding-left: pad;
+            padding-right: pad;
+            spacing: gap;
+
+            Text {
+                text: "Похожие фильмы (AI-рекомендации CUB)";
+                color: Theme.text;
+                font-size: AdaptiveMetrics.font-title * 0.82;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            if root.detail-ai-recs-loading: Text {
+                text: "AI подбирает похожие фильмы...";
+                color: Theme.text-muted;
+                font-size: 14px;
+            }
+            if root.detail-ai-recs-error != "": Text {
+                text: root.detail-ai-recs-error;
+                color: Theme.accent;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            if root.detail-ai-recs.length > 0: CinemaRow {
+                items: root.detail-ai-recs;
+                card-clicked(rec) => { root.open-card(rec); }
+            }
+        }
+
+        // Spoiler: Creators & Cast ("Создатели и актёры")
+        if root.detail-crew.length > 0 || root.detail-cast-people.length > 0: VerticalLayout {
+            padding-left: pad;
+            padding-right: pad;
+            spacing: gap;
+
+            Rectangle {
+                height: 44px;
+                border-radius: 10px;
+                background: cast_hdr_ta.has-hover ? Theme.surface-hover : Theme.surface;
+                border-width: 1px;
+                border-color: root.cast-expanded ? Theme.accent : Theme.border;
+
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 10px;
+                    alignment: space-between;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: "Создатели и актёры (" + (root.detail-crew.length + root.detail-cast-people.length) + ")";
+                        color: Theme.text;
+                        font-size: 15px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    Rectangle {
+                        width: 14px;
+                        height: 14px;
+                        y: 15px;
+                        Path {
+                            width: 10px;
+                            height: 10px;
+                            x: 2px;
+                            y: 2px;
+                            viewbox-width: 10;
+                            viewbox-height: 10;
+                            stroke: Theme.text-muted;
+                            stroke-width: 1.8px;
+                            fill: transparent;
+                            commands: root.cast-expanded ? "M 1 3 L 5 7 L 9 3" : "M 3 1 L 7 5 L 3 9";
+                        }
+                    }
+                }
+
+                cast_hdr_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.cast-expanded = !root.cast-expanded; }
+                }
+            }
+
+            if root.cast-expanded && root.detail-crew.length > 0: VerticalLayout {
+                spacing: gap;
+                Text { text: "Создатели"; color: Theme.text-secondary; font-size: 15px; font-weight: 700; }
+                VerticalLayout {
+                    spacing: gap;
+                    for ridx in 4: HorizontalLayout {
+                        visible: ridx * root.person-cols < root.detail-crew.length;
+                        height: ridx * root.person-cols < root.detail-crew.length ? 162px : 0px;
+                        spacing: gap;
+                        alignment: start;
+                        for col in root.person-cols: Rectangle {
+                            visible: (ridx * root.person-cols + col) < root.detail-crew.length;
+                            width: (ridx * root.person-cols + col) < root.detail-crew.length ? 112px : 0px;
+                            height: (ridx * root.person-cols + col) < root.detail-crew.length ? 162px : 0px;
+                            if (ridx * root.person-cols + col) < root.detail-crew.length: PersonCard {
+                                person: root.detail-crew[ridx * root.person-cols + col];
+                                clicked => { root.open-person(root.detail-crew[ridx * root.person-cols + col]); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.cast-expanded && root.detail-cast-people.length > 0: VerticalLayout {
+                spacing: gap;
+                Text { text: "Актёры"; color: Theme.text-secondary; font-size: 15px; font-weight: 700; }
+                VerticalLayout {
+                    spacing: gap;
+                    for ridx in 6: HorizontalLayout {
+                        visible: ridx * root.person-cols < root.detail-cast-people.length;
+                        height: ridx * root.person-cols < root.detail-cast-people.length ? 162px : 0px;
+                        spacing: gap;
+                        alignment: start;
+                        for col in root.person-cols: Rectangle {
+                            visible: (ridx * root.person-cols + col) < root.detail-cast-people.length;
+                            width: (ridx * root.person-cols + col) < root.detail-cast-people.length ? 112px : 0px;
+                            height: (ridx * root.person-cols + col) < root.detail-cast-people.length ? 162px : 0px;
+                            if (ridx * root.person-cols + col) < root.detail-cast-people.length: PersonCard {
+                                person: root.detail-cast-people[ridx * root.person-cols + col];
+                                clicked => { root.open-person(root.detail-cast-people[ridx * root.person-cols + col]); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Seasons & Episodes (calculated grid for seasons)
+        if root.detail-card.media-type == "tv" && root.detail-seasons.length > 0: VerticalLayout {
+            padding-left: pad;
+            padding-right: pad;
+            spacing: gap;
+
+            Text {
+                text: "Сезоны и серии";
+                color: Theme.text;
+                font-size: AdaptiveMetrics.font-title * 0.82;
+                font-weight: 700;
+            }
+
+            VerticalLayout {
+                spacing: 0px;
+                for ridx in 10: HorizontalLayout {
+                    visible: ridx * root.season-cols < root.detail-seasons.length;
+                    height: ridx * root.season-cols < root.detail-seasons.length ? (34px + gap) : 0px;
+                    padding-bottom: ridx * root.season-cols < root.detail-seasons.length ? gap : 0px;
+                    spacing: gap;
+                    alignment: start;
+                    for col in root.season-cols: Rectangle {
+                        visible: (ridx * root.season-cols + col) < root.detail-seasons.length;
+                        width: (ridx * root.season-cols + col) < root.detail-seasons.length ? root.season-w : 0px;
+                        height: (ridx * root.season-cols + col) < root.detail-seasons.length ? 34px : 0px;
+                        if (ridx * root.season-cols + col) < root.detail-seasons.length: FilterChip {
+                            width: 100%;
+                            text: "Сезон " + root.detail-seasons[ridx * root.season-cols + col];
+                            active: root.detail-active-season == root.detail-seasons[ridx * root.season-cols + col];
+                            clicked => { root.select-season(root.detail-seasons[ridx * root.season-cols + col]); }
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: gap;
+                for ep in root.detail-episodes: Rectangle {
+                    height: 50px;
+                    border-radius: 10px;
+                    background: ep.current ? #FF6B001C : (ep_ta.has-hover ? Theme.surface-hover : Theme.surface);
+                    border-width: 1px;
+                    border-color: ep.current ? Theme.accent : Theme.border;
+                    ep_ta := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        mouse-cursor: pointer;
+                        clicked => { root.select-episode(ep.season, ep.episode); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 12px;
+                        alignment: space-between;
+
+                        Text {
+                            horizontal-stretch: 1;
+                            text: ep.episode + ". " + ep.title;
+                            color: ep.watched ? Theme.text-muted : Theme.text;
+                            font-size: 14px;
+                            font-weight: ep.current ? 700 : 500;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            if !AdaptiveMetrics.is-compact: Text {
+                                text: ep.air-date;
+                                color: Theme.text-muted;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                width: 28px;
+                                height: 28px;
+                                y: 11px;
+                                border-radius: 14px;
+                                background: ep.watched ? Theme.rating-good : (chk_ta.has-hover ? #FFFFFF22 : #FFFFFF10);
+                                Path {
+                                    width: 12px;
+                                    height: 10px;
+                                    x: 8px;
+                                    y: 9px;
+                                    stroke: ep.watched ? #FFFFFF : Theme.text-muted;
+                                    stroke-width: 2px;
+                                    MoveTo { x: 1; y: 5; }
+                                    LineTo { x: 4.5; y: 8.5; }
+                                    LineTo { x: 11; y: 1.5; }
+                                }
+                                chk_ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.toggle-episode-watched(ep.season, ep.episode); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Collection sequels & parts
+        if root.detail-similars.length > 0: VerticalLayout {
+            padding-left: pad;
+            padding-right: pad;
+            spacing: gap;
+
+            Text {
+                text: root.detail-collection-title;
+                color: Theme.text;
+                font-size: AdaptiveMetrics.font-title * 0.82;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+
+            CinemaRow {
+                items: root.detail-similars;
+                card-clicked(sim) => { root.open-card(sim); }
+            }
+        }
+    }
+}

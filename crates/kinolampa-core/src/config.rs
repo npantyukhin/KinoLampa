@@ -42,8 +42,11 @@ impl Default for AppConfig {
             cub_profile_id: 0,
             language: "ru-RU".to_string(),
             jacred_urls: vec![
-                "https://jacred.su".to_string(),
                 "https://jr.maxvol.pro".to_string(),
+                "https://jacred.su".to_string(),
+                "https://jac.black".to_string(),
+                "https://ru.jac.black".to_string(),
+                "https://jac.red".to_string(),
             ],
             torrserve_url: "http://127.0.0.1:8090".to_string(),
             torrserve_cache_mb: 384,

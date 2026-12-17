@@ -1,0 +1,335 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+import { BaseModal } from "../widgets/base_modal.slint";
+import { AccentButton, GhostButton, DarkInput } from "../widgets/buttons.slint";
+
+export component SetupModal inherits BaseModal {
+    in property <bool> has-torrserver: false;
+    in property <bool> has-libmpv: false;
+    in property <bool> use-external-player: false;
+    in property <bool> setup-busy: false;
+    in property <string> setup-status: "";
+    in-out property <string> cfg-vlc-path: "";
+    in-out property <bool> cfg-torrserve-use-disk: false;
+    in-out property <bool> cfg-torrserve-remove-on-drop: true;
+    in-out property <string> cfg-kp-key: "";
+
+    callback download-torrserver();
+    callback download-libmpv();
+    callback choose-external-player();
+    callback open-url(string);
+    callback finish-setup();
+
+    title: "Настройка Kinolampa";
+    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.62, 420px, 740px);
+    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.88, 500px, 780px);
+
+    Text {
+        text: "Скачайте необходимые компоненты в один клик (или выберите внешний плеер) и задайте режим кэширования торрентов.";
+        color: Theme.text-muted;
+        font-size: 13px;
+        wrap: word-wrap;
+    }
+
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 12px;
+
+            // 1. TorrServer block
+            Rectangle {
+                border-radius: 10px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 14px;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        Text {
+                            text: "1. TorrServer — " + (root.has-torrserver ? "Установлен ✓" : "Не найден");
+                            color: root.has-torrserver ? Theme.rating-good : Theme.text;
+                            font-size: 14px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Движок потокового воспроизведения торрентов (1080p и 4K Remux).";
+                            color: Theme.text-muted;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    if !root.has-torrserver: AccentButton {
+                        text: "Скачать";
+                        enabled: !root.setup-busy;
+                        min-width: 110px;
+                        clicked => { root.download-torrserver(); }
+                    }
+                }
+            }
+
+            // 2. libmpv / External player block
+            Rectangle {
+                border-radius: 10px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+
+                    Text {
+                        text: "2. Видеоплеер — " + (root.has-libmpv && !root.use-external-player ? "Встроенный libmpv установлен ✓" : (root.use-external-player ? "Выбран внешний плеер ✓" : "libmpv-2.dll не найден"));
+                        color: (root.has-libmpv || root.use-external-player) ? Theme.rating-good : Theme.text;
+                        font-size: 14px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+
+                    Text {
+                        text: "Скачайте libmpv-2.dll для встроенного плеера или выберите внешний плеер (VLC, MPC-HC, PotPlayer).";
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    if !AdaptiveMetrics.is-compact: HorizontalLayout {
+                        spacing: 8px;
+                        if !root.has-libmpv: AccentButton {
+                            text: "Скачать libmpv";
+                            enabled: !root.setup-busy;
+                            height: 32px;
+                            min-width: 136px;
+                            clicked => { root.download-libmpv(); }
+                        }
+                        GhostButton {
+                            text: "Внешний плеер";
+                            active: root.use-external-player;
+                            height: 32px;
+                            min-width: 140px;
+                            clicked => { root.choose-external-player(); }
+                        }
+                        GhostButton {
+                            text: "VLC";
+                            height: 32px;
+                            min-width: 60px;
+                            clicked => {
+                                root.cfg-vlc-path = "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe";
+                                root.choose-external-player();
+                            }
+                        }
+                        GhostButton {
+                            text: "MPC-HC";
+                            height: 32px;
+                            min-width: 74px;
+                            clicked => {
+                                root.cfg-vlc-path = "C:\\Program Files\\MPC-HC\\mpc-hc64.exe";
+                                root.choose-external-player();
+                            }
+                        }
+                        GhostButton {
+                            text: "PotPlayer";
+                            height: 32px;
+                            min-width: 82px;
+                            clicked => {
+                                root.cfg-vlc-path = "C:\\Program Files\\DAUM\\PotPlayer\\PotPlayerMini64.exe";
+                                root.choose-external-player();
+                            }
+                        }
+                    }
+
+                    if AdaptiveMetrics.is-compact: VerticalLayout {
+                        spacing: 6px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            if !root.has-libmpv: AccentButton {
+                                text: "Скачать libmpv";
+                                enabled: !root.setup-busy;
+                                height: 32px;
+                                horizontal-stretch: 1;
+                                clicked => { root.download-libmpv(); }
+                            }
+                            GhostButton {
+                                text: "Внешний плеер";
+                                active: root.use-external-player;
+                                height: 32px;
+                                horizontal-stretch: 1;
+                                clicked => { root.choose-external-player(); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            GhostButton {
+                                text: "VLC";
+                                height: 32px;
+                                horizontal-stretch: 1;
+                                clicked => {
+                                    root.cfg-vlc-path = "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe";
+                                    root.choose-external-player();
+                                }
+                            }
+                            GhostButton {
+                                text: "MPC-HC";
+                                height: 32px;
+                                horizontal-stretch: 1;
+                                clicked => {
+                                    root.cfg-vlc-path = "C:\\Program Files\\MPC-HC\\mpc-hc64.exe";
+                                    root.choose-external-player();
+                                }
+                            }
+                            GhostButton {
+                                text: "PotPlayer";
+                                height: 32px;
+                                horizontal-stretch: 1;
+                                clicked => {
+                                    root.cfg-vlc-path = "C:\\Program Files\\DAUM\\PotPlayer\\PotPlayerMini64.exe";
+                                    root.choose-external-player();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Cache mode block
+            Rectangle {
+                border-radius: 10px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+
+                    Text {
+                        text: "3. Где хранить кэш фильма во время просмотра?";
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        GhostButton {
+                            text: AdaptiveMetrics.is-compact ? "RAM" : "В памяти (RAM)";
+                            active: !root.cfg-torrserve-use-disk;
+                            height: 34px;
+                            horizontal-stretch: 1;
+                            clicked => {
+                                root.cfg-torrserve-use-disk = false;
+                                root.cfg-torrserve-remove-on-drop = true;
+                            }
+                        }
+                        GhostButton {
+                            text: AdaptiveMetrics.is-compact ? "Диск (удалять)" : "На диск и удалять";
+                            active: root.cfg-torrserve-use-disk && root.cfg-torrserve-remove-on-drop;
+                            height: 34px;
+                            horizontal-stretch: 1;
+                            clicked => {
+                                root.cfg-torrserve-use-disk = true;
+                                root.cfg-torrserve-remove-on-drop = true;
+                            }
+                        }
+                        GhostButton {
+                            text: AdaptiveMetrics.is-compact ? "Диск (сохр.)" : "На диск и сохранять";
+                            active: root.cfg-torrserve-use-disk && !root.cfg-torrserve-remove-on-drop;
+                            height: 34px;
+                            horizontal-stretch: 1;
+                            clicked => {
+                                root.cfg-torrserve-use-disk = true;
+                                root.cfg-torrserve-remove-on-drop = false;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: !root.cfg-torrserve-use-disk
+                            ? "Рекомендуется: буфер в оперативной памяти (не изнашивает SSD)."
+                            : (root.cfg-torrserve-remove-on-drop
+                                ? "Фильм временно кэшируется на диск и удаляется после просмотра."
+                                : "Фильм скачивается на диск и остаётся в папке кэша.");
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // 4. Kinopoisk API Key block
+            Rectangle {
+                border-radius: 10px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 6px;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: "4. Личный ключ Кинопоиска";
+                            color: Theme.text;
+                            font-size: 14px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        GhostButton {
+                            text: "kinopoiskapiunofficial.tech ↗";
+                            height: 26px;
+                            clicked => { root.open-url("https://kinopoiskapiunofficial.tech"); }
+                        }
+                    }
+                    Text {
+                        text: "Без ключа не будут работать рейтинг «КП» и подборка «Топ-250».";
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                    DarkInput {
+                        text <=> root.cfg-kp-key;
+                        placeholder: "Вставьте ключ Кинопоиска или оставьте пустым";
+                    }
+                }
+            }
+        }
+    }
+
+    if root.setup-status != "": Text {
+        text: root.setup-status;
+        color: Theme.accent;
+        font-size: 13px;
+        wrap: word-wrap;
+    }
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: AdaptiveMetrics.gap;
+        GhostButton {
+            text: "Позже";
+            horizontal-stretch: 1;
+            height: AdaptiveMetrics.btn-h-sm;
+            clicked => { root.close(); }
+        }
+        AccentButton {
+            text: "Готово";
+            horizontal-stretch: 1;
+            height: AdaptiveMetrics.btn-h-sm;
+            clicked => { root.finish-setup(); }
+        }
+    }
+}

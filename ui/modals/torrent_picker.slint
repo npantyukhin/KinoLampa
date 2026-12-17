@@ -1,0 +1,296 @@
+import { ScrollView } from "std-widgets.slint";
+import { TorrentData, JacredServerData } from "../types.slint";
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+import { BaseModal } from "../widgets/base_modal.slint";
+import { GhostButton, FilterChip, DarkInput } from "../widgets/buttons.slint";
+import { StatusDropdownButton } from "../widgets/dropdown.slint";
+
+export component TorrentPickerModal inherits Rectangle {
+    in property <string> media-title: "";
+    in property <bool> loading: false;
+    in property <string> torrent-filter: "all";
+    in-out property <string> torrent-text-filter: "";
+    in-out property <string> active-jacred-server: "all";
+    in-out property <string> active-jacred-label: "Все серверы";
+    in-out property <bool> active-jacred-alive: true;
+    in-out property <bool> dropdown-open: false;
+    in property <[JacredServerData]> jacred-servers: [];
+    in property <[TorrentData]> torrents: [];
+
+    callback filter-quality(string);
+    callback filter-text(string);
+    callback search-query(string);
+    callback select-server(string);
+    callback play-torrent(TorrentData, bool);
+    callback close();
+
+    width: 100%;
+    height: 100%;
+
+    BaseModal {
+        title: "Выбор раздачи — " + root.media-title;
+        modal-max-width: clamp(AdaptiveMetrics.window-width * 0.78, 440px, 980px);
+        modal-max-height: clamp(AdaptiveMetrics.window-height * 0.84, 480px, 720px);
+        close => { root.close(); }
+
+    // Quality + Server selector (2 lines in compact mode)
+    if !AdaptiveMetrics.is-compact: HorizontalLayout {
+        spacing: 8px;
+        alignment: space-between;
+        HorizontalLayout {
+            spacing: 8px;
+            for q in ["all", "4K", "1080p", "720p"]: FilterChip {
+                text: q == "all" ? "Все" : q;
+                active: root.torrent-filter == q;
+                clicked => { root.filter-quality(q); }
+            }
+        }
+        StatusDropdownButton {
+            width: clamp(AdaptiveMetrics.window-width * 0.22, 180px, 280px);
+            label: root.active-jacred-label;
+            open: root.dropdown-open;
+            is-all: root.active-jacred-server == "all";
+            alive: root.active-jacred-alive;
+            clicked => { root.dropdown-open = !root.dropdown-open; }
+        }
+    }
+
+    if AdaptiveMetrics.is-compact: VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 6px;
+            for q in ["all", "4K", "1080p", "720p"]: FilterChip {
+                horizontal-stretch: 1;
+                text: q == "all" ? "Все" : q;
+                active: root.torrent-filter == q;
+                clicked => { root.filter-quality(q); }
+            }
+        }
+        StatusDropdownButton {
+            width: 100%;
+            label: root.active-jacred-label;
+            open: root.dropdown-open;
+            is-all: root.active-jacred-server == "all";
+            alive: root.active-jacred-alive;
+            clicked => { root.dropdown-open = !root.dropdown-open; }
+        }
+    }
+
+    // Filter & custom JacRed search bar
+    HorizontalLayout {
+        spacing: 8px;
+        DarkInput {
+            horizontal-stretch: 1;
+            text <=> root.torrent-text-filter;
+            placeholder: AdaptiveMetrics.is-compact ? "Фильтр или запрос JacRed" : "Фильтр (год 2007, озвучка...) или свой запрос для JacRed";
+            edited(t) => { root.filter-text(t); }
+            accepted(t) => { root.search-query(t); }
+        }
+        GhostButton {
+            text: AdaptiveMetrics.is-compact ? "Искать" : "Искать на JacRed";
+            height: AdaptiveMetrics.btn-h-sm;
+            clicked => { root.search-query(root.torrent-text-filter); }
+        }
+        if root.torrent-text-filter != "": GhostButton {
+            text: "Сброс";
+            height: AdaptiveMetrics.btn-h-sm;
+            clicked => {
+                root.torrent-text-filter = "";
+                root.filter-text("");
+                root.search-query("");
+            }
+        }
+    }
+
+    if root.loading: Text {
+        text: "Поиск раздач на JacRed...";
+        color: Theme.accent;
+        font-size: 14px;
+    }
+
+    if !root.loading && root.torrents.length == 0: Text {
+        text: "Раздачи не найдены.";
+        color: Theme.text-muted;
+        font-size: 14px;
+    }
+
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 8px;
+            for tor in root.torrents: Rectangle {
+                height: 68px;
+                border-radius: 10px;
+                background: tor_ta.has-hover ? Theme.surface-hover : Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                tor_ta := TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    mouse-cursor: pointer;
+                    clicked => { root.play-torrent(tor, false); }
+                }
+
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 12px;
+                    alignment: space-between;
+
+                    Rectangle {
+                        width: 58px;
+                        height: 28px;
+                        y: 8px;
+                        border-radius: 6px;
+                        background: tor.quality == "4K" ? Theme.accent : #2A3042;
+                        Text {
+                            text: tor.quality;
+                            color: #FFFFFF;
+                            font-size: 12px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        Text {
+                            text: tor.title;
+                            color: Theme.text;
+                            font-size: 13px;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: "👤 " + tor.seeders + "   💾 " + tor.size + "   [" + tor.tracker + "]" + (tor.voices != "" ? "   🔊 " + tor.voices : "");
+                            color: Theme.text-muted;
+                            font-size: 12px;
+                            overflow: elide;
+                        }
+                    }
+
+                    GhostButton {
+                        text: "VLC";
+                        height: 32px;
+                        y: 6px;
+                        min-width: 58px;
+                        clicked => { root.play-torrent(tor, true); }
+                    }
+                }
+            }
+        }
+    }
+    }
+
+    // Dropdown overlay (centered in compact mode, top-right on desktop)
+    if root.dropdown-open: TouchArea {
+        clicked => { root.dropdown-open = false; }
+    }
+
+    if root.dropdown-open: Rectangle {
+        property <length> modal-w: min(clamp(AdaptiveMetrics.window-width * 0.78, 440px, 980px), root.width - AdaptiveMetrics.modal-margin);
+        property <length> modal-h: min(clamp(AdaptiveMetrics.window-height * 0.84, 480px, 720px), root.height - AdaptiveMetrics.modal-margin);
+        property <length> modal-x: (root.width - modal-w) / 2;
+        property <length> modal-y: (root.height - modal-h) / 2;
+        width: min(clamp(modal-w * 0.36, 220px, 340px), modal-w - AdaptiveMetrics.page-padding * 2);
+        height: min(AdaptiveMetrics.gap * 2 + (root.jacred-servers.length + 1) * (AdaptiveMetrics.btn-h-sm + 4px), modal-h * 0.55);
+        x: AdaptiveMetrics.is-compact ? (root.width - self.width) / 2 : (modal-x + modal-w - self.width - AdaptiveMetrics.page-padding);
+        y: modal-y + AdaptiveMetrics.page-padding * 2 + AdaptiveMetrics.btn-h-sm * (AdaptiveMetrics.is-compact ? 2.8 : 1.5);
+        border-radius: 12px;
+        background: #1B1E2B;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #00000099;
+
+        TouchArea {}
+
+        ScrollView {
+            width: 100%;
+            height: 100%;
+            VerticalLayout {
+                padding: 6px;
+                spacing: 4px;
+
+                Rectangle {
+                    height: 36px;
+                    border-radius: 8px;
+                    background: root.active-jacred-server == "all" ? #FF6B0028 : (jall_ta.has-hover ? Theme.surface-hover : transparent);
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        Rectangle {
+                            width: 9px;
+                            height: 9px;
+                            y: 13px;
+                            border-radius: 5px;
+                            background: Theme.accent;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: "Все серверы";
+                            color: Theme.text;
+                            font-size: 13px;
+                            font-weight: root.active-jacred-server == "all" ? 700 : 500;
+                            vertical-alignment: center;
+                        }
+                    }
+                    jall_ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.active-jacred-label = "Все серверы";
+                            root.active-jacred-alive = true;
+                            root.dropdown-open = false;
+                            root.select-server("all");
+                        }
+                    }
+                }
+
+                for srv in root.jacred-servers: Rectangle {
+                    height: 36px;
+                    border-radius: 8px;
+                    background: root.active-jacred-server == srv.url ? #FF6B0028 : (jsrv_ta.has-hover ? Theme.surface-hover : transparent);
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        Rectangle {
+                            width: 9px;
+                            height: 9px;
+                            y: 13px;
+                            border-radius: 5px;
+                            background: srv.alive ? #22C55E : #EF4444;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: srv.label;
+                            color: Theme.text;
+                            font-size: 13px;
+                            font-weight: root.active-jacred-server == srv.url ? 700 : 500;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: srv.alive ? (srv.count + "") : "оффлайн";
+                            color: srv.alive ? Theme.text-muted : #EF4444;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                    }
+                    jsrv_ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.active-jacred-label = srv.label + (srv.count > 0 ? " (" + srv.count + ")" : "");
+                            root.active-jacred-alive = srv.alive;
+                            root.dropdown-open = false;
+                            root.select-server(srv.url);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

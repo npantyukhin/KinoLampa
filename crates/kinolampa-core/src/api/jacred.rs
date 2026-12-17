@@ -137,6 +137,198 @@ fn parse_jackett_v2(val: &Value) -> Vec<TorrentItem> {
         .collect()
 }
 
+pub struct JacRedSearchResult {
+    pub items: Vec<TorrentItem>,
+    pub server_statuses: Vec<(String, bool, usize)>,
+}
+
+fn title_exact_rank(tor_title: &str, query_title: &str, orig_title: &str) -> u8 {
+    let t_low = tor_title.trim().to_lowercase();
+    for q in [query_title, orig_title] {
+        let q_low = q.trim().to_lowercase();
+        if q_low.is_empty() {
+            continue;
+        }
+        if let Some(rest) = t_low.strip_prefix(&q_low) {
+            let trimmed = rest.trim_start();
+            if trimmed.is_empty()
+                || trimmed.starts_with('(')
+                || trimmed.starts_with('[')
+                || trimmed.starts_with('/')
+                || trimmed.starts_with('-')
+                || trimmed.starts_with("сезон")
+                || trimmed.starts_with("season")
+                || trimmed.starts_with("s0")
+                || trimmed.starts_with("s1")
+                || trimmed.starts_with("s2")
+            {
+                return 0;
+            }
+            return 1;
+        }
+    }
+    2
+}
+
+fn season_match_rank(tor_title: &str, season: i32) -> u8 {
+    if season <= 0 {
+        return 1;
+    }
+    let low = tor_title.to_lowercase();
+    let s2 = format!("{season:02}");
+    let target_pats = [
+        format!("s{s2}"),
+        format!("s{season}e"),
+        format!("s{season} "),
+        format!("сезон: {season}"),
+        format!("сезон {season}"),
+        format!("{season} сезон"),
+        format!("season {season}"),
+        format!("сезоны: 1-"),
+        format!("сезоны 1-"),
+        "все сезоны".to_string(),
+        "complete".to_string(),
+    ];
+    if target_pats.iter().any(|p| low.contains(p)) {
+        return 0;
+    }
+    // Check if another specific season is mentioned (e.g. "сезон: 2" or "s02")
+    for other in 1..=30 {
+        if other == season {
+            continue;
+        }
+        let o2 = format!("{other:02}");
+        if low.contains(&format!("s{o2}"))
+            || low.contains(&format!("сезон: {other}"))
+            || low.contains(&format!("сезон {other}"))
+            || low.contains(&format!("{other} сезон"))
+            || low.contains(&format!("season {other}"))
+        {
+            return 2;
+        }
+    }
+    1
+}
+
+async fn query_single_jacred(client: &Client, base_url: &str, queries: &[String]) -> (bool, Vec<TorrentItem>) {
+    let base = base_url.trim_end_matches('/');
+    let mut any_ok = false;
+    for q in queries {
+        let url = format!("{base}/api/v1.0/torrents?search={}", urlencoding::encode(q));
+        if let Ok(resp) = client.get(&url).send().await {
+            if resp.status().is_success() {
+                any_ok = true;
+                if let Ok(val) = resp.json::<Value>().await {
+                    if let Some(arr) = val.as_array() {
+                        let parsed = parse_jacred_v1(arr);
+                        if !parsed.is_empty() {
+                            return (true, parsed);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for q in queries {
+        let url = format!("{base}/api/v2.0/indexers/all/results?Query={}", urlencoding::encode(q));
+        if let Ok(resp) = client.get(&url).send().await {
+            if resp.status().is_success() {
+                any_ok = true;
+                if let Ok(val) = resp.json::<Value>().await {
+                    let parsed = parse_jackett_v2(&val);
+                    if !parsed.is_empty() {
+                        return (true, parsed);
+                    }
+                }
+            }
+        }
+    }
+    (any_ok, Vec::new())
+}
+
+pub async fn search_torrents_with_opts(
+    client: &Client,
+    cfg: &AppConfig,
+    title: &str,
+    orig_title: &str,
+    year: &str,
+    media_type: &str,
+    season: i32,
+    server_filter: &str,
+    custom_query: &str,
+) -> JacRedSearchResult {
+    let mut queries = Vec::new();
+    let custom = custom_query.trim();
+    if !custom.is_empty() {
+        queries.push(custom.to_string());
+    } else {
+        if !title.is_empty() && !year.is_empty() && media_type == "movie" {
+            queries.push(format!("{title} {year}"));
+        }
+        if !title.is_empty() {
+            queries.push(title.to_string());
+        }
+        if !orig_title.is_empty() && orig_title.to_lowercase() != title.to_lowercase() {
+            if !year.is_empty() && media_type == "movie" {
+                queries.push(format!("{orig_title} {year}"));
+            } else {
+                queries.push(orig_title.to_string());
+            }
+        }
+    }
+
+    let targets: Vec<String> = if server_filter.is_empty() || server_filter == "all" {
+        cfg.jacred_urls.clone()
+    } else {
+        vec![server_filter.to_string()]
+    };
+
+    let mut handles = Vec::new();
+    for base_url in targets {
+        let c = client.clone();
+        let qs = queries.clone();
+        handles.push(tokio::spawn(async move {
+            let (ok, items) = query_single_jacred(&c, &base_url, &qs).await;
+            (base_url, ok, items)
+        }));
+    }
+
+    let mut found = Vec::new();
+    let mut server_statuses = Vec::new();
+    for h in handles {
+        if let Ok((base_url, ok, items)) = h.await {
+            let cnt = items.len();
+            server_statuses.push((base_url, ok, cnt));
+            found.extend(items);
+        }
+    }
+
+    let mut seen = HashSet::new();
+    found.retain(|item| seen.insert(item.magnet.clone()));
+
+    let sort_title = if !custom.is_empty() { custom } else { title };
+    found.sort_by(|a, b| {
+        let ra = title_exact_rank(&a.title, sort_title, orig_title);
+        let rb = title_exact_rank(&b.title, sort_title, orig_title);
+        ra.cmp(&rb)
+            .then_with(|| {
+                if media_type == "tv" {
+                    season_match_rank(&a.title, season).cmp(&season_match_rank(&b.title, season))
+                } else {
+                    std::cmp::Ordering::Equal
+                }
+            })
+            .then_with(|| b.seeders.cmp(&a.seeders))
+            .then_with(|| b.peers.cmp(&a.peers))
+    });
+    found.truncate(200);
+    crate::logger::log(&format!("JacRed search for '{sort_title}' -> {} torrents", found.len()));
+    JacRedSearchResult {
+        items: found,
+        server_statuses,
+    }
+}
+
 pub async fn search_torrents(
     client: &Client,
     cfg: &AppConfig,
@@ -145,66 +337,7 @@ pub async fn search_torrents(
     year: &str,
     media_type: &str,
 ) -> Vec<TorrentItem> {
-    let mut queries = Vec::new();
-    if !title.is_empty() && !year.is_empty() && media_type == "movie" {
-        queries.push(format!("{title} {year}"));
-    }
-    if !title.is_empty() {
-        queries.push(title.to_string());
-    }
-    if !orig_title.is_empty() && orig_title.to_lowercase() != title.to_lowercase() {
-        if !year.is_empty() && media_type == "movie" {
-            queries.push(format!("{orig_title} {year}"));
-        } else {
-            queries.push(orig_title.to_string());
-        }
-    }
-
-    let mut found = Vec::new();
-    for base_url in &cfg.jacred_urls {
-        let base = base_url.trim_end_matches('/');
-        for q in &queries {
-            let url = format!("{base}/api/v1.0/torrents?search={}", urlencoding::encode(q));
-            if let Ok(resp) = client.get(&url).send().await {
-                if resp.status().is_success() {
-                    if let Ok(val) = resp.json::<Value>().await {
-                        if let Some(arr) = val.as_array() {
-                            let parsed = parse_jacred_v1(arr);
-                            if !parsed.is_empty() {
-                                found = parsed;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if !found.is_empty() {
-            break;
-        }
-        for q in &queries {
-            let url = format!("{base}/api/v2.0/indexers/all/results?Query={}", urlencoding::encode(q));
-            if let Ok(resp) = client.get(&url).send().await {
-                if resp.status().is_success() {
-                    if let Ok(val) = resp.json::<Value>().await {
-                        let parsed = parse_jackett_v2(&val);
-                        if !parsed.is_empty() {
-                            found = parsed;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        if !found.is_empty() {
-            break;
-        }
-    }
-
-    let mut seen = HashSet::new();
-    found.retain(|item| seen.insert(item.magnet.clone()));
-    found.sort_by(|a, b| b.seeders.cmp(&a.seeders));
-    found.truncate(60);
-    crate::logger::log(&format!("JacRed search for '{title}' -> {} torrents", found.len()));
-    found
+    search_torrents_with_opts(client, cfg, title, orig_title, year, media_type, 0, "all", "")
+        .await
+        .items
 }

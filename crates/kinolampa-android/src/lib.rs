@@ -89,6 +89,10 @@ pub extern "system" fn Java_com_kusanagitsurugi_kinolampa_MainActivity_onNativeS
                     "torrserve" => w.set_cfg_torrserve_url(SharedString::from(v.as_str())),
                     "kp" => w.set_cfg_kp_key(SharedString::from(v.as_str())),
                     "jacred" => w.set_cfg_jacred_urls(SharedString::from(v.as_str())),
+                    "torrent_filter" => {
+                        w.set_torrent_text_filter(SharedString::from(v.as_str()));
+                        w.invoke_search_torrents_query(SharedString::from(v.as_str()));
+                    }
                     _ => {}
                 }
             }
@@ -2058,6 +2062,13 @@ pub fn android_main(app: AndroidApp) {
                             if !det.card.title.is_empty() && title.is_empty() {
                                 w2.set_detail_card(to_tv_card(&det.card, Image::default(), Image::default()));
                                 w2.set_detail_short_overview(SharedString::from(short_overview(&det.card.overview)));
+                            } else if !det.card.overview.trim().is_empty() {
+                                let mut cur = w2.get_detail_card();
+                                if cur.overview.trim().is_empty() {
+                                    cur.overview = SharedString::from(det.card.overview.as_str());
+                                    w2.set_detail_card(cur);
+                                    w2.set_detail_short_overview(SharedString::from(short_overview(&det.card.overview)));
+                                }
                             }
                             if let Some(buf) = bd_buf {
                                 w2.set_hero_backdrop(Image::from_rgba8(buf));
@@ -2463,7 +2474,19 @@ pub fn android_main(app: AndroidApp) {
                             w2.set_launch_status(SharedString::from("Поиск лучшей раздачи..."));
                         }
                     });
-                    let items = api::jacred::search_torrents(&client_c, &cfg_c, &title, &orig, &year, &mtype).await;
+                    let res = api::jacred::search_torrents_with_opts(
+                        &client_c,
+                        &cfg_c,
+                        &title,
+                        &orig,
+                        &year,
+                        &mtype,
+                        sel_s,
+                        "all",
+                        "",
+                    )
+                    .await;
+                    let items = res.items;
                     let best = items
                         .iter()
                         .find(|t| t.seeders > 0 && t.quality.eq_ignore_ascii_case("1080p"))
@@ -2539,39 +2562,113 @@ pub fn android_main(app: AndroidApp) {
     }
 
     // Torrent picker & launch External Player
+    fn spawn_tv_torrent_search(
+        w: &TvMainWindow,
+        st_arc: &Arc<Mutex<TvState>>,
+        server_filter: String,
+        custom_query: String,
+    ) {
+        w.set_torrents_loading(true);
+        w.set_torrents(ModelRc::default());
+
+        let card = w.get_detail_card();
+        let title = card.title.to_string();
+        let orig = card.original_title.to_string();
+        let year = card.year.to_string();
+        let mtype = card.media_type.to_string();
+        let weak2 = w.as_weak();
+        let st2 = Arc::clone(st_arc);
+        let (rt_handle, client_c, cfg_c, sel_s) = {
+            let st = st_arc.lock().unwrap();
+            (
+                st.rt.handle().clone(),
+                st.client.clone(),
+                st.cfg.clone(),
+                st.selected_season,
+            )
+        };
+        let update_statuses = server_filter == "all";
+        rt_handle.spawn(async move {
+            let res = api::jacred::search_torrents_with_opts(
+                &client_c,
+                &cfg_c,
+                &title,
+                &orig,
+                &year,
+                &mtype,
+                sel_s,
+                &server_filter,
+                &custom_query,
+            )
+            .await;
+            {
+                st2.lock().unwrap().current_torrents = res.items;
+            }
+            let statuses: Vec<TvJacredServerData> = res
+                .server_statuses
+                .into_iter()
+                .map(|(url, alive, cnt)| {
+                    let label = url
+                        .trim_start_matches("https://")
+                        .trim_start_matches("http://")
+                        .trim_end_matches('/')
+                        .to_string();
+                    TvJacredServerData {
+                        url: SharedString::from(url.as_str()),
+                        label: SharedString::from(label.as_str()),
+                        alive,
+                        count: cnt as i32,
+                    }
+                })
+                .collect();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(w2) = weak2.upgrade() {
+                    w2.set_torrents_loading(false);
+                    if update_statuses {
+                        w2.set_jacred_servers(ModelRc::new(VecModel::from(statuses)));
+                    }
+                    let flt = w2.get_torrent_filter();
+                    w2.invoke_filter_torrents(flt);
+                }
+            });
+        });
+    }
+
     {
         let weak = win.as_weak();
         let st_arc = Arc::clone(&state);
         win.on_open_torrent_picker(move || {
             let Some(w) = weak.upgrade() else { return };
             w.set_show_torrents(true);
-            w.set_torrents_loading(true);
+            w.set_jacred_dropdown_open(false);
             w.set_torrent_filter(SharedString::from("all"));
-            w.set_torrents(ModelRc::default());
+            w.set_torrent_text_filter(SharedString::default());
+            w.set_active_jacred_server(SharedString::from("all"));
+            w.set_active_jacred_label(SharedString::from("Все серверы"));
+            w.set_active_jacred_alive(true);
+            w.set_jacred_servers(ModelRc::default());
+            spawn_tv_torrent_search(&w, &st_arc, "all".to_string(), String::new());
+        });
+    }
 
-            let card = w.get_detail_card();
-            let title = card.title.to_string();
-            let orig = card.original_title.to_string();
-            let year = card.year.to_string();
-            let mtype = card.media_type.to_string();
-            let weak2 = weak.clone();
-            let st2 = Arc::clone(&st_arc);
-            let (rt_handle, client_c, cfg_c) = {
-                let st = st_arc.lock().unwrap();
-                (st.rt.handle().clone(), st.client.clone(), st.cfg.clone())
-            };
-            rt_handle.spawn(async move {
-                let items = api::jacred::search_torrents(&client_c, &cfg_c, &title, &orig, &year, &mtype).await;
-                {
-                    st2.lock().unwrap().current_torrents = items;
-                }
-                let _ = slint::invoke_from_event_loop(move || {
-                    if let Some(w2) = weak2.upgrade() {
-                        w2.set_torrents_loading(false);
-                        w2.invoke_filter_torrents(SharedString::from("all"));
-                    }
-                });
-            });
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_select_jacred_server(move |srv| {
+            let Some(w) = weak.upgrade() else { return };
+            w.set_active_jacred_server(srv.clone());
+            let q = w.get_torrent_text_filter().to_string();
+            spawn_tv_torrent_search(&w, &st_arc, srv.to_string(), q);
+        });
+    }
+
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_search_torrents_query(move |q| {
+            let Some(w) = weak.upgrade() else { return };
+            let srv = w.get_active_jacred_server().to_string();
+            spawn_tv_torrent_search(&w, &st_arc, srv, q.to_string());
         });
     }
 
@@ -2581,10 +2678,19 @@ pub fn android_main(app: AndroidApp) {
         win.on_filter_torrents(move |flt| {
             let Some(w) = weak.upgrade() else { return };
             w.set_torrent_filter(flt.clone());
+            let txt = w.get_torrent_text_filter().to_string().to_lowercase();
+            let words: Vec<&str> = txt.split_whitespace().collect();
             let items = st_arc.lock().unwrap().current_torrents.clone();
             let list: Vec<TvTorrentData> = items
                 .into_iter()
                 .filter(|t| flt == "all" || t.quality.eq_ignore_ascii_case(flt.as_str()))
+                .filter(|t| {
+                    if words.is_empty() {
+                        return true;
+                    }
+                    let hay = format!("{} {} {}", t.title, t.voices, t.tracker).to_lowercase();
+                    words.iter().all(|w| hay.contains(w))
+                })
                 .map(|t| TvTorrentData {
                     title: SharedString::from(t.title.as_str()),
                     magnet: SharedString::from(t.magnet.as_str()),

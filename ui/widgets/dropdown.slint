@@ -1,0 +1,138 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, AdaptiveMetrics } from "../theme.slint";
+
+export struct DropdownItem {
+    value: string,
+    label: string,
+    alive: bool,
+    has-status: bool,
+    badge: string,
+}
+
+export component StatusDropdownButton inherits Rectangle {
+    in property <string> label: "";
+    in property <bool> open: false;
+    in property <bool> is-all: true;
+    in property <bool> alive: true;
+    in property <bool> is-focused: false;
+    callback clicked();
+
+    height: AdaptiveMetrics.btn-h-sm;
+    border-radius: self.height / 2;
+    background: ta.has-hover || root.open ? Theme.surface-hover : Theme.surface;
+    border-width: root.is-focused ? 2px : 1px;
+    border-color: root.is-focused ? #FFFFFF : (root.open ? Theme.accent : Theme.border);
+
+    HorizontalLayout {
+        padding-left: AdaptiveMetrics.gap;
+        padding-right: AdaptiveMetrics.gap;
+        spacing: AdaptiveMetrics.gap * 0.7;
+        Rectangle {
+            width: 8px * AdaptiveMetrics.ui-scale;
+            height: 8px * AdaptiveMetrics.ui-scale;
+            y: (parent.height - self.height) / 2;
+            border-radius: self.height / 2;
+            background: root.is-all ? Theme.accent : (root.alive ? #22C55E : #EF4444);
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: Theme.text;
+            font-size: AdaptiveMetrics.font-body;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle {
+            width: 12px;
+            height: 12px;
+            y: (parent.height - self.height) / 2;
+            Path {
+                width: 10px;
+                height: 6px;
+                x: 1px;
+                y: 3px;
+                viewbox-width: 10;
+                viewbox-height: 6;
+                stroke: Theme.text-muted;
+                stroke-width: 1.8px;
+                fill: transparent;
+                commands: root.open ? "M 1 5 L 5 1 L 9 5" : "M 1 1 L 5 5 L 9 1";
+            }
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component DropdownPopup inherits Rectangle {
+    in property <[DropdownItem]> items: [];
+    in property <string> active-value: "";
+    in property <int> focused-idx: -1;
+    in property <length> max-popup-height: AdaptiveMetrics.window-height * 0.45;
+    callback select(DropdownItem);
+    callback close();
+
+    width: clamp(AdaptiveMetrics.window-width * 0.25, 220px, 340px);
+    height: min(AdaptiveMetrics.gap * 2 + root.items.length * (AdaptiveMetrics.btn-h-sm + 4px), root.max-popup-height);
+    border-radius: 12px;
+    background: #1B1E2B;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 18px;
+    drop-shadow-color: #00000099;
+
+    TouchArea {}
+
+    ScrollView {
+        width: 100%;
+        height: 100%;
+        VerticalLayout {
+            padding: 6px;
+            spacing: 4px;
+            for item[idx] in root.items: Rectangle {
+                height: 36px;
+                border-radius: 8px;
+                background: root.focused-idx == idx ? Theme.surface-hover
+                    : (root.active-value == item.value ? #FF6B0028 : (ita.has-hover ? Theme.surface-hover : transparent));
+                border-width: root.focused-idx == idx ? 2px : 0px;
+                border-color: #FFFFFF;
+
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 10px;
+                    if item.has-status: Rectangle {
+                        width: 9px;
+                        height: 9px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 5px;
+                        background: item.value == "all" ? Theme.accent : (item.alive ? #22C55E : #EF4444);
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: item.label;
+                        color: Theme.text;
+                        font-size: 13px;
+                        font-weight: root.active-value == item.value ? 700 : 500;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if item.badge != "": Text {
+                        text: item.badge;
+                        color: item.has-status && !item.alive ? #EF4444 : Theme.text-muted;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                }
+                ita := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.select(item); }
+                }
+            }
+        }
+    }
+}

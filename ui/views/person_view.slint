@@ -12,18 +12,18 @@ export component PersonView inherits ScrollView {
     in property <[CardData]> person-movies: [];
     in property <[CardData]> person-series: [];
     in property <int> grid-cols: 4;
-    in property <length> card-width: 196px;
-    in property <length> card-height: 346px;
+    in property <length> card-width: 12.8 * AdaptiveMetrics.em;
+    in property <length> card-height: 22.8 * AdaptiveMetrics.em;
     in-out property <length> scroll-y <=> self.content-y;
 
     callback open-card(CardData);
 
     property <length> pad: AdaptiveMetrics.page-padding;
     property <length> gap: AdaptiveMetrics.gap;
-    property <length> avail-w: max(220px, root.visible-width - pad * 2);
+    property <length> avail-w: max(14 * AdaptiveMetrics.em, root.visible-width - pad * 2 - 1.1 * AdaptiveMetrics.em);
     property <length> photo-w: AdaptiveMetrics.is-compact
-        ? clamp(avail-w * 0.44, 130px, 190px)
-        : clamp(avail-w * 0.18, 160px, 220px);
+        ? clamp(avail-w * 0.44, 8.5 * AdaptiveMetrics.em, 12.5 * AdaptiveMetrics.em)
+        : clamp(avail-w * 0.18, 10.5 * AdaptiveMetrics.em, 14.5 * AdaptiveMetrics.em);
     property <length> photo-h: photo-w * 1.36;
 
     width: 100%;
@@ -43,11 +43,9 @@ export component PersonView inherits ScrollView {
             Rectangle {
                 width: root.photo-w;
                 height: root.photo-h;
-                border-radius: 14px;
+                border-radius: 0.9 * AdaptiveMetrics.em;
                 clip: true;
                 background: Theme.surface;
-                border-width: 1px;
-                border-color: Theme.border;
                 Image {
                     source: root.person-photo;
                     width: 100%;
@@ -63,7 +61,7 @@ export component PersonView inherits ScrollView {
                 Text {
                     text: root.person-name;
                     color: #FFFFFF;
-                    font-size: clamp(avail-w * 0.032, 22px, 36px);
+                    font-size: clamp(avail-w * 0.032, 1.45 * AdaptiveMetrics.em, 2.35 * AdaptiveMetrics.em);
                     font-weight: 800;
                     wrap: word-wrap;
                 }
@@ -92,11 +90,9 @@ export component PersonView inherits ScrollView {
                 Rectangle {
                     width: root.photo-w;
                     height: root.photo-h;
-                    border-radius: 14px;
+                    border-radius: 0.9 * AdaptiveMetrics.em;
                     clip: true;
                     background: Theme.surface;
-                    border-width: 1px;
-                    border-color: Theme.border;
                     Image {
                         source: root.person-photo;
                         width: 100%;
@@ -109,7 +105,7 @@ export component PersonView inherits ScrollView {
             Text {
                 text: root.person-name;
                 color: #FFFFFF;
-                font-size: clamp(avail-w * 0.052, 20px, 28px);
+                font-size: clamp(avail-w * 0.052, 1.3 * AdaptiveMetrics.em, 1.85 * AdaptiveMetrics.em);
                 font-weight: 800;
                 wrap: word-wrap;
                 horizontal-alignment: center;

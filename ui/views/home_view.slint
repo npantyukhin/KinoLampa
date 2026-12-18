@@ -8,8 +8,8 @@ export component HomeView inherits ScrollView {
     in property <[CardData]> continue-items: [];
     in property <[CardData]> home-favorites: [];
     in property <int> grid-cols: 4;
-    in property <length> card-width: 196px;
-    in property <length> card-height: 346px;
+    in property <length> card-width: 12.8 * AdaptiveMetrics.em;
+    in property <length> card-height: 22.8 * AdaptiveMetrics.em;
     in-out property <length> scroll-y <=> self.content-y;
 
     callback navigate(string);

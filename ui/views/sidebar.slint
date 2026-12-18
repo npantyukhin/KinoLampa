@@ -16,18 +16,19 @@ export component Sidebar inherits Rectangle {
 
     width: root.expanded ? AdaptiveMetrics.sidebar-expanded-w : AdaptiveMetrics.sidebar-collapsed-w;
     animate width { duration: 150ms; easing: ease-out; }
-    background: #171819;
-    border-width: 1px;
-    border-color: Theme.border-subtle;
+    background: Theme.bg;
     clip: true;
 
+    property <length> icon-size: 1.65 * AdaptiveMetrics.em;
+    property <length> row-pad-x: root.expanded ? 0.95 * AdaptiveMetrics.em : 0px;
+
     VerticalLayout {
-        padding: root.expanded ? 12px : 10px;
-        spacing: 4px;
+        padding: root.expanded ? 0.8 * AdaptiveMetrics.em : 0.65 * AdaptiveMetrics.em;
+        spacing: 0.35 * AdaptiveMetrics.em;
         alignment: space-between;
 
         VerticalLayout {
-            spacing: 4px;
+            spacing: 0.3 * AdaptiveMetrics.em;
             for item in [
                 { id: "home", label: "Главная", icon: "M 3 11 L 12 3 L 21 11 L 21 21 L 15 21 L 15 14 L 9 14 L 9 21 L 3 21 Z" },
                 { id: "movies", label: "Фильмы", icon: "M 3 5 L 21 5 L 21 19 L 3 19 Z M 7 5 L 7 19 M 17 5 L 17 19 M 3 9 L 7 9 M 3 15 L 7 15 M 17 9 L 21 9 M 17 15 L 21 15" },
@@ -42,19 +43,20 @@ export component Sidebar inherits Rectangle {
                 border-radius: self.height / 2;
                 background: root.active-tab == item.id ? #FFFFFF : (nav_ta.has-hover ? Theme.surface-hover : transparent);
                 HorizontalLayout {
-                    padding-left: root.expanded ? 16px : 13px;
-                    padding-right: root.expanded ? 16px : 13px;
-                    spacing: 12px;
+                    alignment: root.expanded ? start : center;
+                    padding-left: root.row-pad-x;
+                    padding-right: root.row-pad-x;
+                    spacing: 0.8 * AdaptiveMetrics.em;
                     Rectangle {
-                        width: 20px;
-                        height: 20px;
-                        y: 11px;
+                        width: root.icon-size;
+                        height: root.icon-size;
+                        y: (parent.height - self.height) / 2;
                         Path {
-                            width: 20px;
-                            height: 20px;
+                            width: 100%;
+                            height: 100%;
                             viewbox-width: 24;
                             viewbox-height: 24;
-                            stroke: root.active-tab == item.id ? #141517 : Theme.text-muted;
+                            stroke: root.active-tab == item.id ? #141517 : (nav_ta.has-hover ? #FFFFFF : Theme.text-muted);
                             stroke-width: 2px;
                             fill: transparent;
                             commands: item.icon;
@@ -76,18 +78,16 @@ export component Sidebar inherits Rectangle {
             }
 
             if root.expanded && root.continue-items.length > 0: Rectangle {
-                height: 80px;
-                border-radius: 12px;
+                height: 5.2 * AdaptiveMetrics.em;
+                border-radius: 0.8 * AdaptiveMetrics.em;
                 background: last_ta.has-hover ? Theme.surface-hover : Theme.surface;
-                border-width: 1px;
-                border-color: last_ta.has-hover ? #FFFFFF : Theme.border-subtle;
                 HorizontalLayout {
-                    padding: 8px;
-                    spacing: 10px;
+                    padding: 0.55 * AdaptiveMetrics.em;
+                    spacing: 0.65 * AdaptiveMetrics.em;
                     Rectangle {
-                        width: 44px;
-                        height: 64px;
-                        border-radius: 6px;
+                        width: 2.9 * AdaptiveMetrics.em;
+                        height: 4.1 * AdaptiveMetrics.em;
+                        border-radius: 0.4 * AdaptiveMetrics.em;
                         clip: true;
                         background: #141517;
                         Image {
@@ -100,24 +100,24 @@ export component Sidebar inherits Rectangle {
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
-                        spacing: 3px;
+                        spacing: 0.2 * AdaptiveMetrics.em;
                         Text {
                             text: "Недавний";
                             color: Theme.text-muted;
-                            font-size: 10px;
+                            font-size: 0.68 * AdaptiveMetrics.em;
                             font-weight: 700;
                         }
                         Text {
                             text: root.continue-items[0].title;
                             color: #FFFFFF;
-                            font-size: 12px;
+                            font-size: 0.82 * AdaptiveMetrics.em;
                             font-weight: 700;
                             overflow: elide;
                         }
                         Text {
                             text: root.continue-items[0].progress-label != "" ? root.continue-items[0].progress-label : root.continue-items[0].year;
                             color: Theme.accent;
-                            font-size: 11px;
+                            font-size: 0.74 * AdaptiveMetrics.em;
                             font-weight: 600;
                             overflow: elide;
                         }
@@ -130,18 +130,16 @@ export component Sidebar inherits Rectangle {
             }
 
             if root.expanded && root.sidebar-rec-card.title != "": Rectangle {
-                height: 80px;
-                border-radius: 12px;
+                height: 5.2 * AdaptiveMetrics.em;
+                border-radius: 0.8 * AdaptiveMetrics.em;
                 background: rec_sb_ta.has-hover ? Theme.surface-hover : Theme.surface;
-                border-width: 1px;
-                border-color: rec_sb_ta.has-hover ? #FFFFFF : Theme.border-subtle;
                 HorizontalLayout {
-                    padding: 8px;
-                    spacing: 10px;
+                    padding: 0.55 * AdaptiveMetrics.em;
+                    spacing: 0.65 * AdaptiveMetrics.em;
                     Rectangle {
-                        width: 44px;
-                        height: 64px;
-                        border-radius: 6px;
+                        width: 2.9 * AdaptiveMetrics.em;
+                        height: 4.1 * AdaptiveMetrics.em;
+                        border-radius: 0.4 * AdaptiveMetrics.em;
                         clip: true;
                         background: #141517;
                         Image {
@@ -154,24 +152,24 @@ export component Sidebar inherits Rectangle {
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
-                        spacing: 3px;
+                        spacing: 0.2 * AdaptiveMetrics.em;
                         Text {
                             text: "Советуем";
                             color: Theme.rating-good;
-                            font-size: 10px;
+                            font-size: 0.68 * AdaptiveMetrics.em;
                             font-weight: 700;
                         }
                         Text {
                             text: root.sidebar-rec-card.title;
                             color: #FFFFFF;
-                            font-size: 12px;
+                            font-size: 0.82 * AdaptiveMetrics.em;
                             font-weight: 700;
                             overflow: elide;
                         }
                         Text {
                             text: root.sidebar-rec-card.rating != "" ? "★ " + root.sidebar-rec-card.rating + " • " + root.sidebar-rec-card.year : root.sidebar-rec-card.year;
                             color: Theme.text-muted;
-                            font-size: 11px;
+                            font-size: 0.74 * AdaptiveMetrics.em;
                             font-weight: 600;
                             overflow: elide;
                         }
@@ -184,31 +182,34 @@ export component Sidebar inherits Rectangle {
             }
 
             Rectangle {
-                height: 34px;
-                border-radius: 10px;
-                background: cache_sb_ta.has-hover ? #282B30 : #202225;
-                border-width: 1px;
-                border-color: cache_sb_ta.has-hover ? Theme.accent : Theme.border-subtle;
+                height: AdaptiveMetrics.nav-h;
+                border-radius: self.height / 2;
+                background: cache_sb_ta.has-hover ? Theme.surface-hover : transparent;
 
                 HorizontalLayout {
-                    padding-left: root.expanded ? 10px : 15px;
-                    padding-right: root.expanded ? 10px : 15px;
-                    spacing: 8px;
-                    Path {
-                        width: 14px;
-                        height: 14px;
-                        y: 10px;
-                        viewbox-width: 24;
-                        viewbox-height: 24;
-                        stroke: Theme.accent;
-                        stroke-width: 2px;
-                        fill: transparent;
-                        commands: "M 4 6 C 4 4.3 7.6 3 12 3 C 16.4 3 20 4.3 20 6 L 20 18 C 20 19.7 16.4 21 12 21 C 7.6 21 4 19.7 4 18 Z M 4 12 C 4 13.7 7.6 15 12 15 C 16.4 15 20 13.7 20 12 M 4 6 C 4 7.7 7.6 9 12 9 C 16.4 9 20 7.7 20 6";
+                    alignment: root.expanded ? start : center;
+                    padding-left: root.row-pad-x;
+                    padding-right: root.row-pad-x;
+                    spacing: 0.8 * AdaptiveMetrics.em;
+                    Rectangle {
+                        width: root.icon-size;
+                        height: root.icon-size;
+                        y: (parent.height - self.height) / 2;
+                        Path {
+                            width: 100%;
+                            height: 100%;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            stroke: Theme.accent;
+                            stroke-width: 2px;
+                            fill: transparent;
+                            commands: "M 4 6 C 4 4.3 7.6 3 12 3 C 16.4 3 20 4.3 20 6 L 20 18 C 20 19.7 16.4 21 12 21 C 7.6 21 4 19.7 4 18 Z M 4 12 C 4 13.7 7.6 15 12 15 C 16.4 15 20 13.7 20 12 M 4 6 C 4 7.7 7.6 9 12 9 C 16.4 9 20 7.7 20 6";
+                        }
                     }
                     if root.expanded: Text {
                         text: root.cache-summary;
                         color: #E2E8F0;
-                        font-size: 11px;
+                        font-size: AdaptiveMetrics.font-small;
                         font-weight: 600;
                         vertical-alignment: center;
                         overflow: elide;
@@ -222,34 +223,35 @@ export component Sidebar inherits Rectangle {
         }
 
         VerticalLayout {
-            spacing: 4px;
+            spacing: 0.3 * AdaptiveMetrics.em;
             Rectangle { height: 1px; background: Theme.border-subtle; }
-            Rectangle { height: 4px; }
+            Rectangle { height: 0.25 * AdaptiveMetrics.em; }
             Rectangle {
-                height: 42px;
-                border-radius: 21px;
+                height: AdaptiveMetrics.nav-h;
+                border-radius: self.height / 2;
                 background: root.active-tab == "settings" ? #FFFFFF : (nav_set_ta.has-hover ? Theme.surface-hover : transparent);
                 HorizontalLayout {
-                    padding-left: root.expanded ? 16px : 13px;
-                    padding-right: root.expanded ? 16px : 13px;
-                    spacing: 12px;
+                    alignment: root.expanded ? start : center;
+                    padding-left: root.row-pad-x;
+                    padding-right: root.row-pad-x;
+                    spacing: 0.8 * AdaptiveMetrics.em;
                     Rectangle {
-                        width: 20px;
-                        height: 20px;
-                        y: 11px;
+                        width: root.icon-size;
+                        height: root.icon-size;
+                        y: (parent.height - self.height) / 2;
                         Path {
-                            width: 20px;
-                            height: 20px;
+                            width: 100%;
+                            height: 100%;
                             viewbox-width: 24;
                             viewbox-height: 24;
-                            fill: root.active-tab == "settings" ? #141517 : Theme.text-muted;
+                            fill: root.active-tab == "settings" ? #141517 : (nav_set_ta.has-hover ? #FFFFFF : Theme.text-muted);
                             commands: "M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z";
                         }
                     }
                     if root.expanded: Text {
                         text: "Настройки";
                         color: root.active-tab == "settings" ? #141517 : Theme.text;
-                        font-size: 14px;
+                        font-size: AdaptiveMetrics.font-body;
                         font-weight: root.active-tab == "settings" ? 700 : 500;
                         vertical-alignment: center;
                     }
@@ -260,23 +262,24 @@ export component Sidebar inherits Rectangle {
                 }
             }
             Rectangle {
-                height: 42px;
-                border-radius: 21px;
+                height: AdaptiveMetrics.nav-h;
+                border-radius: self.height / 2;
                 background: nav_ab_ta.has-hover ? Theme.surface-hover : transparent;
                 HorizontalLayout {
-                    padding-left: root.expanded ? 16px : 13px;
-                    padding-right: root.expanded ? 16px : 13px;
-                    spacing: 12px;
+                    alignment: root.expanded ? start : center;
+                    padding-left: root.row-pad-x;
+                    padding-right: root.row-pad-x;
+                    spacing: 0.8 * AdaptiveMetrics.em;
                     Rectangle {
-                        width: 20px;
-                        height: 20px;
-                        y: 11px;
+                        width: root.icon-size;
+                        height: root.icon-size;
+                        y: (parent.height - self.height) / 2;
                         Path {
-                            width: 20px;
-                            height: 20px;
+                            width: 100%;
+                            height: 100%;
                             viewbox-width: 24;
                             viewbox-height: 24;
-                            stroke: Theme.text-muted;
+                            stroke: nav_ab_ta.has-hover ? #FFFFFF : Theme.text-muted;
                             stroke-width: 2px;
                             fill: transparent;
                             commands: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 M 12 11 L 12 16 M 12 7.5 L 12 8.5";
@@ -285,7 +288,7 @@ export component Sidebar inherits Rectangle {
                     if root.expanded: Text {
                         text: "О программе";
                         color: Theme.text;
-                        font-size: 14px;
+                        font-size: AdaptiveMetrics.font-body;
                         font-weight: 500;
                         vertical-alignment: center;
                     }
@@ -303,38 +306,44 @@ export component BottomNav inherits Rectangle {
     in property <string> active-tab: "home";
     callback navigate(string);
 
-    height: AdaptiveMetrics.bottom-nav-h;
-    background: #171819;
-    border-width: 1px;
-    border-color: Theme.border-subtle;
+    property <length> nav-h: AdaptiveMetrics.bottom-nav-h;
+    property <length> nav-pad-bottom: nav-h * 0.1;
+    property <length> nav-inner-h: nav-h - nav-pad-bottom;
+    property <length> nav-item-w: (AdaptiveMetrics.window-width - AdaptiveMetrics.gap) / 6;
+    property <length> nav-icon-size: min(nav-inner-h * 0.4, nav-item-w * 0.42);
+    property <length> nav-font-size: min(nav-inner-h * 0.21, nav-item-w * 0.16);
+
+    height: nav-h;
+    background: Theme.bg-drawer;
 
     HorizontalLayout {
-        padding-left: 6px;
-        padding-right: 6px;
-        spacing: 2px;
+        padding-left: AdaptiveMetrics.gap * 0.5;
+        padding-right: AdaptiveMetrics.gap * 0.5;
+        padding-bottom: nav-pad-bottom;
+        spacing: AdaptiveMetrics.gap * 0.3;
 
         for item in [
             { id: "home", label: "Главная", icon: "M 3 11 L 12 3 L 21 11 L 21 21 L 15 21 L 15 14 L 9 14 L 9 21 L 3 21 Z" },
             { id: "movies", label: "Фильмы", icon: "M 3 5 L 21 5 L 21 19 L 3 19 Z M 7 5 L 7 19 M 17 5 L 17 19 M 3 9 L 7 9 M 3 15 L 7 15 M 17 9 L 21 9 M 17 15 L 21 15" },
             { id: "series", label: "Сериалы", icon: "M 2 7 L 22 7 L 22 19 L 2 19 Z M 8 22 L 16 22 M 8 3 L 12 7 L 16 3" },
-            { id: "collections", label: "Коллекции", icon: "M 4 6 L 20 6 L 20 10 L 4 10 Z M 4 13 L 11 13 L 11 20 L 4 20 Z M 13 13 L 20 13 L 20 20 L 13 20 Z" },
+            { id: "collections", label: "Подборки", icon: "M 4 6 L 20 6 L 20 10 L 4 10 Z M 4 13 L 11 13 L 11 20 L 4 20 Z M 13 13 L 20 13 L 20 20 L 13 20 Z" },
             { id: "favorites", label: "Избранное", icon: "M 12 2 L 15 8.5 L 22 9.5 L 17 14.5 L 18.2 21.5 L 12 18 L 5.8 21.5 L 7 14.5 L 2 9.5 L 9 8.5 Z" },
             { id: "watch_later", label: "Позже", icon: "M 6 3 L 18 3 L 18 21 L 12 16.5 L 6 21 Z" },
         ]: Rectangle {
             horizontal-stretch: 1;
             background: bnav_ta.has-hover ? Theme.surface-hover : transparent;
-            border-radius: 10px;
+            border-radius: 1.0 * AdaptiveMetrics.em;
             VerticalLayout {
                 alignment: center;
-                spacing: 3px;
+                spacing: nav-h * 0.04;
                 HorizontalLayout {
                     alignment: center;
                     Path {
-                        width: 18px;
-                        height: 18px;
+                        width: nav-icon-size;
+                        height: nav-icon-size;
                         viewbox-width: 24;
                         viewbox-height: 24;
-                        stroke: root.active-tab == item.id ? Theme.accent : Theme.text-muted;
+                        stroke: root.active-tab == item.id ? Theme.focus-bg : Theme.text-muted;
                         stroke-width: 2px;
                         fill: transparent;
                         commands: item.icon;
@@ -342,8 +351,8 @@ export component BottomNav inherits Rectangle {
                 }
                 Text {
                     text: item.label;
-                    color: root.active-tab == item.id ? Theme.accent : Theme.text-muted;
-                    font-size: 10px;
+                    color: root.active-tab == item.id ? Theme.focus-bg : Theme.text-muted;
+                    font-size: nav-font-size;
                     font-weight: root.active-tab == item.id ? 700 : 500;
                     horizontal-alignment: center;
                     overflow: elide;

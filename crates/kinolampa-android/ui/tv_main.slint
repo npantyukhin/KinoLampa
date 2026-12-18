@@ -69,13 +69,17 @@ export struct TvJacredServerData {
 }
 
 global TvTheme {
-    out property <color> bg: #000000;
-    out property <color> surface: #141722;
-    out property <color> surface-hover: #1D2132;
+    out property <color> bg: #1d1f20;
+    out property <color> bg-drawer: #262829;
+    out property <color> surface: #262829;
+    out property <color> surface-hover: #35373b;
+    out property <color> pill-bg: #00000059;
+    out property <color> focus-bg: #FFFFFF;
+    out property <color> focus-fg: #000000;
     out property <color> accent: #FF6B00;
-    out property <color> text: #F8FAFC;
-    out property <color> text-muted: #94A3B8;
-    out property <color> border: #232838;
+    out property <color> text: #FFFFFF;
+    out property <color> text-muted: #9e9e9e;
+    out property <color> border: #ffffff1a;
     out property <color> good: #22C55E;
     out property <color> bad: #EF4444;
 }
@@ -85,24 +89,25 @@ component TvButton inherits Rectangle {
     in property <bool> accent: false;
     in property <bool> active: false;
     in property <bool> is-focused: false;
-    in property <length> font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 15px;
+    in property <length> font-size: AdaptiveMetrics.font-body;
     callback clicked();
 
-    height: AdaptiveMetrics.is-compact ? AdaptiveMetrics.btn-h : 44px;
+    height: AdaptiveMetrics.btn-h;
     min-width: 0px;
-    border-radius: 10px;
-    background: root.accent
-        ? (root.is-focused || ta.has-hover ? #FF8533 : TvTheme.accent)
-        : (root.active ? #FF6B0033 : (root.is-focused || ta.has-hover ? TvTheme.surface-hover : TvTheme.surface));
-    border-width: root.is-focused ? 3px : 1px;
-    border-color: root.is-focused ? #FFFFFF : (root.active ? TvTheme.accent : TvTheme.border);
+    border-radius: self.height / 2;
+    background: root.is-focused || ta.has-hover
+        ? TvTheme.focus-bg
+        : (root.accent ? TvTheme.accent : (root.active ? #FF6B0038 : TvTheme.pill-bg));
+    animate background { duration: 120ms; }
 
     HorizontalLayout {
-        padding-left: AdaptiveMetrics.is-compact ? AdaptiveMetrics.gap * 1.1 : 20px;
-        padding-right: AdaptiveMetrics.is-compact ? AdaptiveMetrics.gap * 1.1 : 20px;
+        padding-left: AdaptiveMetrics.gap * 1.25;
+        padding-right: AdaptiveMetrics.gap * 1.25;
         Text {
             text: root.text;
-            color: (root.accent || root.active || root.is-focused) ? #FFFFFF : TvTheme.text;
+            color: root.is-focused || ta.has-hover
+                ? TvTheme.focus-fg
+                : (root.active ? TvTheme.accent : TvTheme.text);
             font-size: root.font-size;
             font-weight: 700;
             vertical-alignment: center;
@@ -119,50 +124,51 @@ component TvButton inherits Rectangle {
 component TvNavItem inherits Rectangle {
     in property <string> label;
     in property <string> icon-path;
+    in property <bool> icon-fill: false;
     in property <bool> active: false;
     in property <bool> expanded: false;
     in property <bool> is-focused: false;
     in property <int> badge: 0;
     callback clicked();
 
-    height: 46px;
-    border-radius: 12px;
-    background: root.active
-        ? #FF6B0033
-        : (root.is-focused || ta.has-hover ? TvTheme.surface-hover : transparent);
-    border-width: root.is-focused ? 2px : (root.active ? 1px : 0px);
-    border-color: root.is-focused ? #FFFFFF : TvTheme.accent;
+    height: AdaptiveMetrics.nav-h;
+    border-radius: 0.85 * AdaptiveMetrics.em;
+    background: root.is-focused || ta.has-hover
+        ? TvTheme.focus-bg
+        : (root.active ? #FFFFFF14 : transparent);
+    animate background { duration: 120ms; }
 
     HorizontalLayout {
-        padding-left: 18px;
-        padding-right: 14px;
-        spacing: 16px;
+        alignment: root.expanded ? start : center;
+        padding-left: root.expanded ? 0.95 * AdaptiveMetrics.em : 0px;
+        padding-right: root.expanded ? 0.95 * AdaptiveMetrics.em : 0px;
+        spacing: 0.85 * AdaptiveMetrics.em;
 
         Rectangle {
-            width: 30px;
-            height: 30px;
-            y: 8px;
+            width: 1.55 * AdaptiveMetrics.em;
+            height: 1.55 * AdaptiveMetrics.em;
+            y: (parent.height - self.height) / 2;
             Path {
-                width: 30px;
-                height: 30px;
+                width: 100%;
+                height: 100%;
                 viewbox-width: 24;
                 viewbox-height: 24;
-                stroke: (root.active || root.is-focused) ? TvTheme.accent : TvTheme.text-muted;
-                stroke-width: 2px;
-                fill: transparent;
+                stroke: root.icon-fill ? transparent : (root.is-focused || ta.has-hover ? TvTheme.focus-fg : (root.active ? #FFFFFF : TvTheme.text-muted));
+                stroke-width: root.icon-fill ? 0px : 2px;
+                fill: root.icon-fill ? (root.is-focused || ta.has-hover ? TvTheme.focus-fg : (root.active ? #FFFFFF : TvTheme.text-muted)) : transparent;
                 commands: root.icon-path;
             }
             if root.badge > 0: Rectangle {
-                x: 20px;
-                y: -2px;
-                width: 16px;
-                height: 16px;
-                border-radius: 8px;
+                x: parent.width - self.width * 0.65;
+                y: -self.height * 0.2;
+                width: 1.0 * AdaptiveMetrics.em;
+                height: 1.0 * AdaptiveMetrics.em;
+                border-radius: self.height / 2;
                 background: TvTheme.bad;
                 Text {
                     text: root.badge > 9 ? "9+" : root.badge;
                     color: #FFFFFF;
-                    font-size: 10px;
+                    font-size: 0.65 * AdaptiveMetrics.em;
                     font-weight: 800;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -171,10 +177,11 @@ component TvNavItem inherits Rectangle {
         }
 
         if root.expanded: Text {
+            horizontal-stretch: 1;
             text: root.label;
-            color: (root.active || root.is-focused) ? #FFFFFF : TvTheme.text;
-            font-size: 17px;
-            font-weight: root.active ? 700 : 500;
+            color: root.is-focused || ta.has-hover ? TvTheme.focus-fg : (root.active ? #FFFFFF : TvTheme.text);
+            font-size: AdaptiveMetrics.font-body;
+            font-weight: root.active || root.is-focused ? 700 : 500;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -190,25 +197,148 @@ component TorrentRow inherits Rectangle {
     in property <bool> is-focused: false;
     callback clicked();
 
-    height: AdaptiveMetrics.is-compact ? AdaptiveMetrics.row-h : 48px;
-    border-radius: 10px;
-    background: root.is-focused || tor_ta.has-hover ? TvTheme.surface-hover : TvTheme.surface;
-    border-width: root.is-focused ? 3px : 1px;
-    border-color: root.is-focused ? #FFFFFF : TvTheme.border;
+    property <bool> is-4k: root.tor.quality == "4K" || root.tor.quality == "4k";
+    property <color> fg: root.is-focused || tor_ta.has-hover ? TvTheme.focus-fg : TvTheme.text;
+    property <color> fg-muted: root.is-focused || tor_ta.has-hover ? #374151 : TvTheme.text-muted;
+
+    height: 4.5 * AdaptiveMetrics.em;
+    border-radius: 0.65 * AdaptiveMetrics.em;
+    background: root.is-focused || tor_ta.has-hover ? TvTheme.focus-bg : #2D3033;
+    animate background { duration: 100ms; }
 
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
-        spacing: 12px;
-        Text {
-            text: "[" + root.tor.quality + "] " + root.tor.size + " • " + root.tor.seeders + "/" + root.tor.peers + "  —  " + root.tor.title;
-            color: root.is-focused ? #FFFFFF : TvTheme.text;
-            font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 16px;
-            font-weight: 700;
-            vertical-alignment: center;
-            overflow: elide;
+        width: 100%;
+        height: 100%;
+        padding: 0.75 * AdaptiveMetrics.em;
+        spacing: 0.75 * AdaptiveMetrics.em;
+
+        Rectangle {
+            width: 3.8 * AdaptiveMetrics.em;
+            height: 1.85 * AdaptiveMetrics.em;
+            y: (parent.height - self.height) / 2;
+            horizontal-stretch: 0;
+            border-radius: 0.4 * AdaptiveMetrics.em;
+            background: root.is-4k ? TvTheme.accent : #3B3F46;
+            Text {
+                text: root.tor.quality;
+                color: #FFFFFF;
+                font-size: AdaptiveMetrics.font-small;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: 0.25 * AdaptiveMetrics.em;
+
+            Text {
+                width: 100%;
+                text: root.tor.title;
+                color: root.fg;
+                font-size: AdaptiveMetrics.font-body;
+                font-weight: 600;
+                horizontal-alignment: left;
+                overflow: elide;
+            }
+
+            HorizontalLayout {
+                width: 100%;
+                alignment: start;
+                spacing: 0.75 * AdaptiveMetrics.em;
+
+                HorizontalLayout {
+                    horizontal-stretch: 0;
+                    spacing: 0.25 * AdaptiveMetrics.em;
+                    Rectangle {
+                        width: 0.85 * AdaptiveMetrics.em;
+                        height: 0.85 * AdaptiveMetrics.em;
+                        y: (parent.height - self.height) / 2;
+                        Path {
+                            width: 100%;
+                            height: 100%;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            fill: root.fg-muted;
+                            commands: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z";
+                        }
+                    }
+                    Text {
+                        text: root.tor.seeders + "";
+                        color: root.fg-muted;
+                        font-size: AdaptiveMetrics.font-small;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    horizontal-stretch: 0;
+                    spacing: 0.25 * AdaptiveMetrics.em;
+                    Rectangle {
+                        width: 0.85 * AdaptiveMetrics.em;
+                        height: 0.85 * AdaptiveMetrics.em;
+                        y: (parent.height - self.height) / 2;
+                        Path {
+                            width: 100%;
+                            height: 100%;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            fill: root.fg-muted;
+                            commands: "M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z";
+                        }
+                    }
+                    Text {
+                        text: root.tor.size;
+                        color: root.fg-muted;
+                        font-size: AdaptiveMetrics.font-small;
+                        vertical-alignment: center;
+                    }
+                }
+
+                if root.tor.tracker != "": Text {
+                    horizontal-stretch: 0;
+                    text: "[" + root.tor.tracker + "]";
+                    color: root.fg-muted;
+                    font-size: AdaptiveMetrics.font-small;
+                    vertical-alignment: center;
+                }
+
+                if root.tor.voices != "": HorizontalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    spacing: 0.25 * AdaptiveMetrics.em;
+                    Rectangle {
+                        width: 0.85 * AdaptiveMetrics.em;
+                        height: 0.85 * AdaptiveMetrics.em;
+                        y: (parent.height - self.height) / 2;
+                        horizontal-stretch: 0;
+                        Path {
+                            width: 100%;
+                            height: 100%;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            fill: root.fg-muted;
+                            commands: "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z";
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        text: root.tor.voices;
+                        color: root.fg-muted;
+                        font-size: AdaptiveMetrics.font-small;
+                        horizontal-alignment: left;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
         }
     }
+
     tor_ta := TouchArea {
         clicked => { root.clicked(); }
     }
@@ -222,45 +352,43 @@ component JacRedSelector inherits Rectangle {
     in property <bool> is-focused: false;
     callback clicked();
 
-    min-width: AdaptiveMetrics.is-compact ? 0px : 210px;
-    height: AdaptiveMetrics.is-compact ? AdaptiveMetrics.btn-h : 44px;
-    border-radius: 12px;
-    background: root.is-focused || jdrop_ta.has-hover ? TvTheme.surface-hover : TvTheme.surface;
-    border-width: root.is-focused ? 3px : 1px;
-    border-color: root.is-focused ? #FFFFFF : TvTheme.border;
+    min-width: AdaptiveMetrics.is-compact ? 0px : 13.8 * AdaptiveMetrics.em;
+    height: AdaptiveMetrics.btn-h-sm;
+    border-radius: self.height / 2;
+    background: root.is-focused || jdrop_ta.has-hover ? TvTheme.focus-bg : TvTheme.pill-bg;
 
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 8px;
+        padding-left: AdaptiveMetrics.gap;
+        padding-right: AdaptiveMetrics.gap;
+        spacing: AdaptiveMetrics.gap * 0.6;
         Rectangle {
-            width: 10px;
-            height: 10px;
+            width: 0.55 * AdaptiveMetrics.em;
+            height: 0.55 * AdaptiveMetrics.em;
             y: (parent.height - self.height) / 2;
-            border-radius: 5px;
+            border-radius: self.height / 2;
             background: root.server-key == "all" ? TvTheme.accent : (root.alive ? #22C55E : #EF4444);
         }
         Text {
             horizontal-stretch: 1;
             text: root.label;
-            color: TvTheme.text;
-            font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 15px;
+            color: root.is-focused || jdrop_ta.has-hover ? TvTheme.focus-fg : TvTheme.text;
+            font-size: AdaptiveMetrics.font-small;
             font-weight: 700;
             vertical-alignment: center;
             overflow: elide;
         }
         Rectangle {
-            width: 14px;
-            height: 14px;
+            width: 0.85 * AdaptiveMetrics.em;
+            height: 0.85 * AdaptiveMetrics.em;
             y: (parent.height - self.height) / 2;
             Path {
-                width: 12px;
-                height: 7px;
-                x: 1px;
-                y: 4px;
+                width: 0.7 * AdaptiveMetrics.em;
+                height: 0.42 * AdaptiveMetrics.em;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
                 viewbox-width: 12;
                 viewbox-height: 7;
-                stroke: TvTheme.text-muted;
+                stroke: root.is-focused || jdrop_ta.has-hover ? TvTheme.focus-fg : TvTheme.text-muted;
                 stroke-width: 2px;
                 fill: transparent;
                 commands: root.dropdown-open ? "M 1 6 L 6 1 L 11 6" : "M 1 1 L 6 6 L 11 1";
@@ -281,41 +409,41 @@ component JacRedDropdownItem inherits Rectangle {
     in property <bool> is-focused: false;
     callback clicked();
 
-    height: 48px;
-    border-radius: 10px;
-    background: root.is-focused ? TvTheme.surface-hover : (root.is-selected ? #FF6B0028 : transparent);
-    border-width: root.is-focused ? 3px : 1px;
-    border-color: root.is-focused ? #FFFFFF : TvTheme.border;
+    height: AdaptiveMetrics.btn-h;
+    border-radius: 0.6 * AdaptiveMetrics.em;
+    background: root.is-focused || jdi_ta.has-hover
+        ? TvTheme.focus-bg
+        : (root.is-selected ? #FF6B0028 : transparent);
 
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
-        spacing: 12px;
+        padding-left: 0.85 * AdaptiveMetrics.em;
+        padding-right: 0.85 * AdaptiveMetrics.em;
+        spacing: 0.75 * AdaptiveMetrics.em;
         Rectangle {
-            width: 12px;
-            height: 12px;
-            y: 18px;
-            border-radius: 6px;
+            width: 0.65 * AdaptiveMetrics.em;
+            height: 0.65 * AdaptiveMetrics.em;
+            y: (parent.height - self.height) / 2;
+            border-radius: self.height / 2;
             background: root.dot-color;
         }
         Text {
             horizontal-stretch: 1;
             text: root.label;
-            color: #FFFFFF;
-            font-size: 16px;
+            color: root.is-focused || jdi_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
+            font-size: AdaptiveMetrics.font-body;
             font-weight: 700;
             vertical-alignment: center;
             overflow: elide;
         }
         if root.status-text != "": Text {
             text: root.status-text;
-            color: root.status-color;
-            font-size: 14px;
+            color: root.is-focused || jdi_ta.has-hover ? TvTheme.focus-fg : root.status-color;
+            font-size: AdaptiveMetrics.font-small;
             font-weight: 600;
             vertical-alignment: center;
         }
     }
-    TouchArea {
+    jdi_ta := TouchArea {
         clicked => { root.clicked(); }
     }
 }
@@ -325,20 +453,22 @@ component NotifRow inherits Rectangle {
     in property <bool> is-focused: false;
     callback clicked();
 
-    height: AdaptiveMetrics.is-compact ? AdaptiveMetrics.row-h : 54px;
-    border-radius: 10px;
-    background: root.is-focused ? TvTheme.surface-hover : (root.item.seen ? #0E1018 : #1D2132);
-    border-width: root.is-focused ? 3px : 1px;
-    border-color: root.is-focused ? #FFFFFF : (root.item.seen ? TvTheme.border : TvTheme.accent);
+    height: AdaptiveMetrics.row-h;
+    border-radius: 0.65 * AdaptiveMetrics.em;
+    background: root.is-focused || nr_ta.has-hover
+        ? TvTheme.focus-bg
+        : (root.item.seen ? #222426 : #2D3033);
+    border-width: !root.item.seen && !root.is-focused ? 1px : 0px;
+    border-color: TvTheme.accent;
 
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
-        spacing: 12px;
+        padding-left: 0.9 * AdaptiveMetrics.em;
+        padding-right: 0.9 * AdaptiveMetrics.em;
+        spacing: 0.8 * AdaptiveMetrics.em;
         Text {
             text: root.item.title;
-            color: #FFFFFF;
-            font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 18px;
+            color: root.is-focused || nr_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
+            font-size: AdaptiveMetrics.font-body;
             font-weight: 700;
             horizontal-stretch: 1;
             vertical-alignment: center;
@@ -346,13 +476,13 @@ component NotifRow inherits Rectangle {
         }
         Text {
             text: root.item.episode-label + (root.item.air-date != "" ? "  •  " + root.item.air-date : "") + (root.item.ended ? " (завершён)" : "");
-            color: root.item.seen ? TvTheme.text-muted : TvTheme.accent;
-            font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 16px;
+            color: root.is-focused || nr_ta.has-hover ? TvTheme.focus-fg : (root.item.seen ? TvTheme.text-muted : TvTheme.accent);
+            font-size: AdaptiveMetrics.font-small;
             font-weight: 700;
             vertical-alignment: center;
         }
     }
-    TouchArea {
+    nr_ta := TouchArea {
         clicked => { root.clicked(); }
     }
 }
@@ -360,23 +490,26 @@ component NotifRow inherits Rectangle {
 component TvPosterCard inherits Rectangle {
     in property <TvCardData> card;
     in property <bool> is-focused: false;
-    in property <length> card-width: 240px;
+    in property <length> card-width: 12.2 * AdaptiveMetrics.em;
     callback clicked();
 
-    property <length> poster-h: root.card-width * 1.5;
+    property <length> poster-h: root.card-width * 1.48;
 
     width: root.card-width;
-    height: root.poster-h + 126px;
-    border-radius: 14px;
-    background: #11131B;
-    border-width: root.is-focused ? 3px : 1px;
-    border-color: root.is-focused ? #FFFFFF : #232838;
-    clip: true;
+    height: root.poster-h + 4.9 * AdaptiveMetrics.em;
+    background: transparent;
 
     VerticalLayout {
+        spacing: 0.5 * AdaptiveMetrics.em;
+
         Rectangle {
             height: root.poster-h;
-            background: #161925;
+            border-radius: 0.9 * AdaptiveMetrics.em;
+            background: #2A2C2E;
+            border-width: root.is-focused || pc_ta.has-hover ? 2.5px : 0px;
+            border-color: #FFFFFF;
+            clip: true;
+
             Image {
                 source: root.card.poster;
                 width: 100%;
@@ -384,18 +517,18 @@ component TvPosterCard inherits Rectangle {
                 image-fit: cover;
             }
 
-            // Rating badge (top-left)
-            if root.card.rating != "": Rectangle {
-                x: 10px;
-                y: 10px;
-                width: 48px;
-                height: 26px;
-                border-radius: 6px;
-                background: root.card.rating-color;
+            // Rating badge (bottom-right, Lampa style)
+            if root.card.rating != "" && root.card.rating != "0.0": Rectangle {
+                x: parent.width - self.width - 0.5 * AdaptiveMetrics.em;
+                y: parent.height - self.height - 0.5 * AdaptiveMetrics.em;
+                width: 2.5 * AdaptiveMetrics.em;
+                height: 1.5 * AdaptiveMetrics.em;
+                border-radius: 0.4 * AdaptiveMetrics.em;
+                background: #141517E6;
                 Text {
                     text: root.card.rating;
                     color: #FFFFFF;
-                    font-size: 14px;
+                    font-size: 0.82 * AdaptiveMetrics.em;
                     font-weight: 800;
                     vertical-alignment: center;
                     horizontal-alignment: center;
@@ -404,18 +537,18 @@ component TvPosterCard inherits Rectangle {
 
             // Progress badge (top-right)
             if root.card.has-progress: Rectangle {
-                x: parent.width - self.width - 10px;
-                y: 10px;
-                width: prog_txt.preferred-width + 16px;
-                height: 26px;
-                border-radius: 6px;
+                x: parent.width - self.width - 0.5 * AdaptiveMetrics.em;
+                y: 0.5 * AdaptiveMetrics.em;
+                width: prog_txt.preferred-width + 0.9 * AdaptiveMetrics.em;
+                height: 1.5 * AdaptiveMetrics.em;
+                border-radius: 0.4 * AdaptiveMetrics.em;
                 background: #000000D8;
                 prog_txt := Text {
                     width: 100%;
                     height: 100%;
                     text: root.card.progress-label;
                     color: TvTheme.accent;
-                    font-size: 13px;
+                    font-size: 0.76 * AdaptiveMetrics.em;
                     font-weight: 800;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -424,29 +557,27 @@ component TvPosterCard inherits Rectangle {
         }
 
         VerticalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            padding-top: 10px;
-            padding-bottom: 10px;
-            spacing: 4px;
+            padding-left: 0.2 * AdaptiveMetrics.em;
+            padding-right: 0.2 * AdaptiveMetrics.em;
+            spacing: 0.15 * AdaptiveMetrics.em;
             Text {
                 text: root.card.title;
-                color: root.is-focused ? TvTheme.accent : #FFFFFF;
-                font-size: 19px;
-                font-weight: 700;
+                color: root.is-focused || pc_ta.has-hover ? #FFFFFF : TvTheme.text;
+                font-size: AdaptiveMetrics.font-body;
+                font-weight: 600;
+                max-height: 2.75 * AdaptiveMetrics.em;
                 wrap: word-wrap;
-                max-height: 52px;
                 overflow: elide;
             }
             if root.card.year != "": Text {
                 text: root.card.year;
                 color: TvTheme.text-muted;
-                font-size: 15px;
+                font-size: AdaptiveMetrics.font-small;
             }
         }
     }
 
-    TouchArea {
+    pc_ta := TouchArea {
         clicked => { root.clicked(); }
     }
 }
@@ -455,61 +586,100 @@ component TvBottomNav inherits Rectangle {
     in property <string> active-tab: "home";
     callback navigate(string);
 
-    property <length> nav-h: AdaptiveMetrics.window-height / 8;
-    property <length> nav-pad-bottom: nav-h * 0.12;
-    property <length> nav-inner-h: nav-h - nav-pad-bottom;
-    property <length> nav-item-w: (AdaptiveMetrics.window-width - AdaptiveMetrics.gap) / 6;
-    property <length> nav-icon-size: min(nav-inner-h * 0.42, nav-item-w * 0.45);
-    property <length> nav-font-size: min(nav-inner-h * 0.22, nav-item-w * 0.165);
+    property <bool> is-landscape: AdaptiveMetrics.window-width >= AdaptiveMetrics.window-height;
+    property <length> pad-edge: 0.9 * AdaptiveMetrics.em;
 
-    height: nav-h;
-    background: #111420;
+    x: is-landscape ? (AdaptiveMetrics.window-width - self.width - pad-edge) : pad-edge;
+    y: is-landscape ? pad-edge : (AdaptiveMetrics.window-height - self.height - pad-edge);
+    width: is-landscape ? 4.4 * AdaptiveMetrics.em : (AdaptiveMetrics.window-width - pad-edge * 2);
+    height: is-landscape ? (AdaptiveMetrics.window-height - pad-edge * 2) : max(4.6 * AdaptiveMetrics.em, AdaptiveMetrics.window-height / 8);
+    border-radius: 1.4 * AdaptiveMetrics.em;
+    background: #262829EB;
     border-width: 1px;
-    border-color: TvTheme.border;
+    border-color: #ffffff14;
+    drop-shadow-blur: 1.4 * AdaptiveMetrics.em;
+    drop-shadow-color: #00000088;
 
-    HorizontalLayout {
-        padding-left: AdaptiveMetrics.gap * 0.5;
-        padding-right: AdaptiveMetrics.gap * 0.5;
-        padding-bottom: nav-pad-bottom;
-        spacing: AdaptiveMetrics.gap * 0.3;
+    property <[ { id: string, label: string, icon: string } ]> nav-items: [
+        { id: "home", label: "Главная", icon: "M 3 11 L 12 3 L 21 11 L 21 21 L 15 21 L 15 14 L 9 14 L 9 21 L 3 21 Z" },
+        { id: "movies", label: "Фильмы", icon: "M 3 5 L 21 5 L 21 19 L 3 19 Z M 7 5 L 7 19 M 17 5 L 17 19 M 3 9 L 7 9 M 3 15 L 7 15 M 17 9 L 21 9 M 17 15 L 21 15" },
+        { id: "series", label: "Сериалы", icon: "M 2 7 L 22 7 L 22 19 L 2 19 Z M 8 22 L 16 22 M 8 3 L 12 7 L 16 3" },
+        { id: "collections", label: "Подборки", icon: "M 4 6 L 20 6 L 20 10 L 4 10 Z M 4 13 L 11 13 L 11 20 L 4 20 Z M 13 13 L 20 13 L 20 20 L 13 20 Z" },
+        { id: "favorites", label: "Избранное", icon: "M 12 2 L 15 8.5 L 22 9.5 L 17 14.5 L 18.2 21.5 L 12 18 L 5.8 21.5 L 7 14.5 L 2 9.5 L 9 8.5 Z" },
+        { id: "watch_later", label: "Позже", icon: "M 6 3 L 18 3 L 18 21 L 12 16.5 L 6 21 Z" },
+    ];
 
-        for item in [
-            { id: "home", label: "Главная", icon: "M 3 11 L 12 3 L 21 11 L 21 21 L 15 21 L 15 14 L 9 14 L 9 21 L 3 21 Z" },
-            { id: "movies", label: "Фильмы", icon: "M 3 5 L 21 5 L 21 19 L 3 19 Z M 7 5 L 7 19 M 17 5 L 17 19 M 3 9 L 7 9 M 3 15 L 7 15 M 17 9 L 21 9 M 17 15 L 21 15" },
-            { id: "series", label: "Сериалы", icon: "M 2 7 L 22 7 L 22 19 L 2 19 Z M 8 22 L 16 22 M 8 3 L 12 7 L 16 3" },
-            { id: "collections", label: "Коллекции", icon: "M 4 6 L 20 6 L 20 10 L 4 10 Z M 4 13 L 11 13 L 11 20 L 4 20 Z M 13 13 L 20 13 L 20 20 L 13 20 Z" },
-            { id: "favorites", label: "Избранное", icon: "M 12 2 L 15 8.5 L 22 9.5 L 17 14.5 L 18.2 21.5 L 12 18 L 5.8 21.5 L 7 14.5 L 2 9.5 L 9 8.5 Z" },
-            { id: "watch_later", label: "Позже", icon: "M 6 3 L 18 3 L 18 21 L 12 16.5 L 6 21 Z" },
-        ]: Rectangle {
+    if !is-landscape: HorizontalLayout {
+        padding-left: 0.45 * AdaptiveMetrics.em;
+        padding-right: 0.45 * AdaptiveMetrics.em;
+        spacing: 0.25 * AdaptiveMetrics.em;
+
+        property <length> item-w: (root.width - 0.9 * AdaptiveMetrics.em) / 6;
+        property <length> pill-w: min(item-w * 0.88, root.height * 0.84);
+        property <length> pill-h: root.height * 0.72;
+        property <length> ico-s: min(pill-w * 0.58, pill-h * 0.58);
+
+        for item in root.nav-items: Rectangle {
             horizontal-stretch: 1;
-            background: bta.has-hover ? TvTheme.surface-hover : transparent;
-            border-radius: 10px;
-            VerticalLayout {
-                alignment: center;
-                spacing: nav-h * 0.04;
-                HorizontalLayout {
-                    alignment: center;
-                    Path {
-                        width: nav-icon-size;
-                        height: nav-icon-size;
-                        viewbox-width: 24;
-                        viewbox-height: 24;
-                        stroke: root.active-tab == item.id ? TvTheme.accent : TvTheme.text-muted;
-                        stroke-width: 2.1px;
-                        fill: transparent;
-                        commands: item.icon;
-                    }
-                }
-                Text {
-                    text: item.label;
-                    color: root.active-tab == item.id ? TvTheme.accent : TvTheme.text-muted;
-                    font-size: nav-font-size;
-                    font-weight: root.active-tab == item.id ? 700 : 500;
-                    horizontal-alignment: center;
-                    overflow: elide;
+            Rectangle {
+                width: pill-w;
+                height: pill-h;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 1.0 * AdaptiveMetrics.em;
+                background: root.active-tab == item.id ? #FFFFFF : (bta_p.has-hover ? #FFFFFF18 : transparent);
+                Path {
+                    width: ico-s;
+                    height: ico-s;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: root.active-tab == item.id ? #000000 : #FFFFFFA6;
+                    stroke-width: 2.2px;
+                    fill: transparent;
+                    commands: item.icon;
                 }
             }
-            bta := TouchArea {
+            bta_p := TouchArea {
+                clicked => { root.navigate(item.id); }
+            }
+        }
+    }
+
+    if is-landscape: VerticalLayout {
+        padding-top: 0.5 * AdaptiveMetrics.em;
+        padding-bottom: 0.5 * AdaptiveMetrics.em;
+        spacing: 0.25 * AdaptiveMetrics.em;
+
+        property <length> item-h: (root.height - 1.0 * AdaptiveMetrics.em) / 6;
+        property <length> pill-w: root.width * 0.76;
+        property <length> pill-h: min(item-h * 0.84, pill-w);
+        property <length> ico-s: min(pill-w * 0.58, pill-h * 0.58);
+
+        for item in root.nav-items: Rectangle {
+            vertical-stretch: 1;
+            Rectangle {
+                width: pill-w;
+                height: pill-h;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 0.9 * AdaptiveMetrics.em;
+                background: root.active-tab == item.id ? #FFFFFF : (bta_l.has-hover ? #FFFFFF18 : transparent);
+                Path {
+                    width: ico-s;
+                    height: ico-s;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: root.active-tab == item.id ? #000000 : #FFFFFFA6;
+                    stroke-width: 2.2px;
+                    fill: transparent;
+                    commands: item.icon;
+                }
+            }
+            bta_l := TouchArea {
                 clicked => { root.navigate(item.id); }
             }
         }
@@ -645,6 +815,9 @@ export component TvMainWindow inherits Window {
     in-out property <string> cfg-jacred-urls: "https://jr.maxvol.pro, https://jacred.su, https://jac.black, https://ru.jac.black, https://jac.red";
     in-out property <string> cfg-player-pkg: "";
     in-out property <bool> cfg-torrserve-use-disk: false;
+    in-out property <string> update-available-version: "";
+    in-out property <string> update-status: "";
+    in-out property <bool> update-busy: false;
 
     callback navigate(string);
     callback search-submitted(string);
@@ -686,6 +859,8 @@ export component TvMainWindow inherits Window {
     callback check-torrserve();
     callback install-app(string);
     callback open-url(string);
+    callback check-updates();
+    callback install-update();
 
     function activate-nav(idx: int) {
         root.tv-del-focus = false;
@@ -711,6 +886,11 @@ export component TvMainWindow inherits Window {
                 if (ev.text == Key.Return || ev.text == "\n" || ev.text == " " || ev.text == Key.Escape || ev.text == Key.Back) {
                     root.show-about = false;
                 }
+                return accept;
+            }
+
+            // Block D-pad input while Launch / TorrServe loader is visible
+            if (root.launch-status != "") {
                 return accept;
             }
 
@@ -741,8 +921,10 @@ export component TvMainWindow inherits Window {
                         root.tv-del-focus = false;
                         return accept;
                     }
-                    root.tv-zone = 0;
-                    root.sidebar-expanded = true;
+                    if (!AdaptiveMetrics.is-compact) {
+                        root.tv-zone = 0;
+                        root.sidebar-expanded = true;
+                    }
                     return accept;
                 }
                 if (root.active-tab != "home") {
@@ -1162,7 +1344,7 @@ export component TvMainWindow inherits Window {
                     return accept;
                 }
                 if (ev.text == Key.LeftArrow) {
-                    if (root.tv-settings-idx == 0 || root.tv-settings-idx == 3 || root.tv-settings-idx == 4 || root.tv-settings-idx == 5 || root.tv-settings-idx == 11 || root.tv-settings-idx == 13 || root.tv-settings-idx == 17) {
+                    if (root.tv-settings-idx == 0 || root.tv-settings-idx == 3 || root.tv-settings-idx == 4 || root.tv-settings-idx == 5 || root.tv-settings-idx == 11 || root.tv-settings-idx == 13 || root.tv-settings-idx == 17 || root.tv-settings-idx == 18) {
                         root.tv-zone = 0;
                         root.sidebar-expanded = true;
                     } else {
@@ -1171,7 +1353,7 @@ export component TvMainWindow inherits Window {
                     return accept;
                 }
                 if (ev.text == Key.RightArrow) {
-                    if (root.tv-settings-idx < 2 || (root.tv-settings-idx >= 5 && root.tv-settings-idx < 10) || (root.tv-settings-idx == 11 && root.cub-email != "") || (root.tv-settings-idx >= 13 && root.tv-settings-idx < 16)) {
+                    if (root.tv-settings-idx < 2 || (root.tv-settings-idx >= 5 && root.tv-settings-idx < 10) || (root.tv-settings-idx == 11 && root.cub-email != "") || (root.tv-settings-idx >= 13 && root.tv-settings-idx < 16) || (root.tv-settings-idx == 18 && root.update-available-version != "")) {
                         root.tv-settings-idx += 1;
                     }
                     return accept;
@@ -1190,8 +1372,10 @@ export component TvMainWindow inherits Window {
                         root.tv-settings-idx = 5;
                     } else if (root.tv-settings-idx <= 16) {
                         root.tv-settings-idx = 11;
-                    } else {
+                    } else if (root.tv-settings-idx == 17) {
                         root.tv-settings-idx = 13;
+                    } else {
+                        root.tv-settings-idx = 17;
                     }
                     return accept;
                 }
@@ -1208,6 +1392,8 @@ export component TvMainWindow inherits Window {
                         root.tv-settings-idx = 13;
                     } else if (root.tv-settings-idx <= 16) {
                         root.tv-settings-idx = 17;
+                    } else if (root.tv-settings-idx == 17) {
+                        root.tv-settings-idx = 18;
                     }
                     return accept;
                 }
@@ -1244,8 +1430,6 @@ export component TvMainWindow inherits Window {
                     } else if (root.tv-settings-idx == 12) {
                         if (root.cub-email != "") {
                             root.open-cub-profiles();
-                        } else {
-                            root.install-app("torrserve");
                         }
                     } else if (root.tv-settings-idx == 13) {
                         root.install-app("torrserve");
@@ -1255,6 +1439,10 @@ export component TvMainWindow inherits Window {
                         root.open-url("https://kinopoiskapiunofficial.tech");
                     } else if (root.tv-settings-idx == 16) {
                         root.open-url("https://cub.red");
+                    } else if (root.tv-settings-idx == 18) {
+                        if (!root.update-busy) { root.check-updates(); }
+                    } else if (root.tv-settings-idx == 19) {
+                        if (!root.update-busy && root.update-available-version != "") { root.install-update(); }
                     } else {
                         root.save-settings();
                     }
@@ -1271,7 +1459,7 @@ export component TvMainWindow inherits Window {
                             root.tv-detail-tab-idx = 0;
                         } else if (root.tv-detail-tab-idx > 0) {
                             root.tv-detail-tab-idx -= 1;
-                        } else {
+                        } else if (!AdaptiveMetrics.is-compact) {
                             root.tv-zone = 0;
                             root.sidebar-expanded = true;
                         }
@@ -1318,7 +1506,7 @@ export component TvMainWindow inherits Window {
                             root.tv-rec-idx -= 1;
                         } else if (root.detail-rec-has-prev) {
                             root.rec-prev-page();
-                        } else {
+                        } else if (!AdaptiveMetrics.is-compact) {
                             root.tv-zone = 0;
                             root.sidebar-expanded = true;
                         }
@@ -1346,13 +1534,13 @@ export component TvMainWindow inherits Window {
                 } else if (root.tv-detail-zone == 0) {
                     if (ev.text == Key.UpArrow) {
                         root.tv-detail-zone = 3;
-                        root.tv-detail-tab-idx = root.detail-tab;
+                        root.tv-detail-tab-idx = 0;
                         return accept;
                     }
                     if (ev.text == Key.LeftArrow) {
                         if (root.tv-detail-idx > 0) {
                             root.tv-detail-idx -= 1;
-                        } else {
+                        } else if (!AdaptiveMetrics.is-compact) {
                             root.tv-zone = 0;
                             root.sidebar-expanded = true;
                         }
@@ -1360,12 +1548,6 @@ export component TvMainWindow inherits Window {
                     }
                     if (ev.text == Key.RightArrow && root.tv-detail-idx < 3) {
                         root.tv-detail-idx += 1;
-                        return accept;
-                    }
-                    if (ev.text == Key.DownArrow && root.detail-seasons.length > 0) {
-                        root.detail-tab = 1;
-                        root.tv-detail-zone = 1;
-                        root.tv-season-idx = 0;
                         return accept;
                     }
                     if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
@@ -1457,39 +1639,38 @@ export component TvMainWindow inherits Window {
                 vertical-stretch: 1;
                 // Left Vertical Collapsible TV Navigation Rail
                 if !AdaptiveMetrics.is-compact: Rectangle {
-                    width: root.sidebar-expanded ? 260px : 96px;
-                animate width { duration: 150ms; easing: ease-out; }
-                background: #11131B;
-                border-width: 1px;
-                border-color: TvTheme.border;
-
-                VerticalLayout {
-                    padding: 14px;
-                    spacing: 8px;
-                    alignment: space-between;
+                    width: root.sidebar-expanded ? AdaptiveMetrics.sidebar-expanded-w : AdaptiveMetrics.sidebar-collapsed-w;
+                    animate width { duration: 150ms; easing: ease-out; }
+                    background: TvTheme.bg;
 
                     VerticalLayout {
-                        spacing: 10px;
+                        padding: root.sidebar-expanded ? 0.8 * AdaptiveMetrics.em : 0.6 * AdaptiveMetrics.em;
+                        spacing: 0.4 * AdaptiveMetrics.em;
+                        alignment: space-between;
 
-                        HorizontalLayout {
-                            height: 60px;
-                            padding-left: 10px;
-                            spacing: 12px;
-                            Image {
-                                source: @image-url("../../../assets/icon.png");
-                                width: 46px;
-                                height: 46px;
-                                y: 7px;
-                                image-fit: contain;
+                        VerticalLayout {
+                            spacing: 0.35 * AdaptiveMetrics.em;
+
+                            HorizontalLayout {
+                                height: 3.4 * AdaptiveMetrics.em;
+                                alignment: root.sidebar-expanded ? start : center;
+                                padding-left: root.sidebar-expanded ? 0.65 * AdaptiveMetrics.em : 0px;
+                                spacing: 0.75 * AdaptiveMetrics.em;
+                                Image {
+                                    source: @image-url("../../../assets/icon.png");
+                                    width: 2.6 * AdaptiveMetrics.em;
+                                    height: 2.6 * AdaptiveMetrics.em;
+                                    y: (parent.height - self.height) / 2;
+                                    image-fit: contain;
+                                }
+                                if root.sidebar-expanded: Text {
+                                    text: "Kinolampa";
+                                    color: TvTheme.accent;
+                                    font-size: AdaptiveMetrics.font-subtitle;
+                                    font-weight: 800;
+                                    vertical-alignment: center;
+                                }
                             }
-                            if root.sidebar-expanded: Text {
-                                text: "Kinolampa";
-                                color: TvTheme.accent;
-                                font-size: 20px;
-                                font-weight: 800;
-                                vertical-alignment: center;
-                            }
-                        }
 
                         TvNavItem {
                             label: "Главная";
@@ -1597,11 +1778,12 @@ export component TvMainWindow inherits Window {
                     }
 
                     VerticalLayout {
-                        spacing: 8px;
+                        spacing: 0.35 * AdaptiveMetrics.em;
 
                         TvNavItem {
                             label: "Настройки";
-                            icon-path: "M 12 9 A 3 3 0 1 0 12 15 A 3 3 0 1 0 12 9 M 19.4 15 A 1.65 1.65 0 0 0 19.73 16.82 L 19.79 16.88 A 2 2 0 1 1 16.96 19.71 L 16.9 19.65 A 1.65 1.65 0 0 0 15.08 19.32 A 1.65 1.65 0 0 0 14.08 20.83 L 14.08 21 A 2 2 0 1 1 10.08 21 L 10.08 20.91 A 1.65 1.65 0 0 0 9 19.4 A 1.65 1.65 0 0 0 7.18 19.73 L 7.12 19.79 A 2 2 0 1 1 4.29 16.96 L 4.35 16.9 A 1.65 1.65 0 0 0 4.68 15.08 A 1.65 1.65 0 0 0 3.17 14.08 L 3 14.08 A 2 2 0 1 1 3 10.08 L 3.09 10.08 A 1.65 1.65 0 0 0 4.6 9 A 1.65 1.65 0 0 0 4.27 7.18 L 4.21 7.12 A 2 2 0 1 1 7.04 4.29 L 7.1 4.35 A 1.65 1.65 0 0 0 8.92 4.68 L 9 4.68 A 1.65 1.65 0 0 0 10 3.17 L 10 3 A 2 2 0 1 1 14 3 L 14 3.09 A 1.65 1.65 0 0 0 15 4.6 A 1.65 1.65 0 0 0 16.82 4.27 L 16.88 4.21 A 2 2 0 1 1 19.71 7.04 L 19.65 7.1 A 1.65 1.65 0 0 0 19.32 8.92 L 19.32 9 A 1.65 1.65 0 0 0 20.83 10 L 21 10 A 2 2 0 1 1 21 14 L 20.91 14 A 1.65 1.65 0 0 0 19.4 15 Z";
+                            icon-fill: true;
+                            icon-path: "M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z";
                             active: root.active-tab == "settings";
                             expanded: root.sidebar-expanded;
                             is-focused: root.tv-zone == 0 && root.tv-nav-idx == 8;
@@ -1640,30 +1822,36 @@ export component TvMainWindow inherits Window {
             // Right Content Area
             VerticalLayout {
                 horizontal-stretch: 1;
+                padding-right: (AdaptiveMetrics.is-compact && AdaptiveMetrics.window-width >= AdaptiveMetrics.window-height) ? 5.8 * AdaptiveMetrics.em : 0px;
+                padding-bottom: (AdaptiveMetrics.is-compact && AdaptiveMetrics.window-width < AdaptiveMetrics.window-height) ? (max(4.6 * AdaptiveMetrics.em, AdaptiveMetrics.window-height / 8) + 1.2 * AdaptiveMetrics.em) : 0px;
 
-                // Top-right bar: Back (mobile details) + Search + Notifications + TS status + Settings (mobile)
+                // Top-right bar (.head): Back (mobile details) + Search + Notifications + TS status + Settings (mobile)
                 Rectangle {
-                    height: 44px;
-                    background: #0F1117;
+                    property <length> head-btn: AdaptiveMetrics.is-compact ? 3.2 * AdaptiveMetrics.em : 2.5 * AdaptiveMetrics.em;
+                    height: AdaptiveMetrics.is-compact ? 4.4 * AdaptiveMetrics.em : 3.6 * AdaptiveMetrics.em;
+                    background: TvTheme.bg;
                     HorizontalLayout {
-                        padding-left: AdaptiveMetrics.is-compact ? 12px : 24px;
-                        padding-right: AdaptiveMetrics.is-compact ? 12px : 24px;
+                        padding-left: AdaptiveMetrics.page-padding;
+                        padding-right: AdaptiveMetrics.page-padding;
                         alignment: space-between;
                         HorizontalLayout {
                             horizontal-stretch: 1;
-                            spacing: 8px;
+                            spacing: AdaptiveMetrics.gap * 0.7;
+                            alignment: start;
                             if AdaptiveMetrics.is-compact && root.active-tab == "details": Rectangle {
-                                width: 32px;
-                                height: 32px;
-                                y: 6px;
-                                border-radius: 16px;
-                                background: mback_ta.has-hover ? TvTheme.surface-hover : TvTheme.surface;
+                                width: head-btn;
+                                height: head-btn;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: self.height / 2;
+                                background: mback_ta.has-hover ? TvTheme.focus-bg : TvTheme.pill-bg;
                                 Path {
-                                    width: 10px;
-                                    height: 14px;
-                                    x: 10px;
-                                    y: 9px;
-                                    stroke: #FFFFFF;
+                                    width: 0.7 * AdaptiveMetrics.em;
+                                    height: 1.0 * AdaptiveMetrics.em;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    viewbox-width: 10;
+                                    viewbox-height: 14;
+                                    stroke: mback_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
                                     stroke-width: 2.2px;
                                     fill: transparent;
                                     MoveTo { x: 8; y: 1; }
@@ -1675,9 +1863,9 @@ export component TvMainWindow inherits Window {
                                 }
                             }
                             if AdaptiveMetrics.is-compact: Rectangle {
-                                width: 28px;
-                                height: 28px;
-                                y: 8px;
+                                width: 2.1 * AdaptiveMetrics.em;
+                                height: 2.1 * AdaptiveMetrics.em;
+                                y: (parent.height - self.height) / 2;
                                 Image {
                                     source: @image-url("../../../assets/icon.png");
                                     width: 100%;
@@ -1702,61 +1890,56 @@ export component TvMainWindow inherits Window {
                                 horizontal-stretch: 1;
                                 text: root.cub-profile-name != "" ? "CUB: " + root.cub-profile-name : (AdaptiveMetrics.is-compact ? "Kinolampa" : "");
                                 color: TvTheme.text-muted;
-                                font-size: 13px;
+                                font-size: AdaptiveMetrics.font-small;
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
                         }
                         HorizontalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 8px;
+                            spacing: AdaptiveMetrics.gap * 0.65;
                             alignment: end;
                             if AdaptiveMetrics.is-compact: Rectangle {
-                                width: 32px;
-                                height: 32px;
-                                y: 6px;
-                                border-radius: 16px;
-                                background: root.active-tab == "search" ? TvTheme.accent : TvTheme.surface;
-                                border-width: 1px;
-                                border-color: TvTheme.border;
+                                width: head-btn;
+                                height: head-btn;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: self.height / 2;
+                                background: root.active-tab == "search" || msrch_ta.has-hover ? TvTheme.focus-bg : TvTheme.pill-bg;
                                 Path {
-                                    width: 14px;
-                                    height: 14px;
-                                    x: 9px;
-                                    y: 9px;
+                                    width: 1.05 * AdaptiveMetrics.em;
+                                    height: 1.05 * AdaptiveMetrics.em;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
                                     viewbox-width: 24;
                                     viewbox-height: 24;
-                                    stroke: #FFFFFF;
+                                    stroke: root.active-tab == "search" || msrch_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
                                     stroke-width: 2px;
                                     fill: transparent;
                                     commands: "M 10.5 3 A 7.5 7.5 0 1 0 10.5 18 A 7.5 7.5 0 1 0 10.5 3 M 16 16 L 21 21";
                                 }
-                                TouchArea {
+                                msrch_ta := TouchArea {
                                     clicked => { root.navigate("search"); }
                                 }
                             }
                             // Notifications Bell
                             Rectangle {
-                                width: root.notif-unread > 0 ? 58px : 34px;
-                                height: 32px;
-                                y: 6px;
-                                border-radius: 16px;
-                                background: (root.tv-zone == 2 && root.tv-top-idx == 0) ? TvTheme.accent : (top_notif_ta.has-hover ? TvTheme.surface-hover : TvTheme.surface);
-                                border-width: (root.tv-zone == 2 && root.tv-top-idx == 0) ? 2px : 1px;
-                                border-color: (root.tv-zone == 2 && root.tv-top-idx == 0) ? #FFFFFF : (root.notif-unread > 0 ? TvTheme.accent : TvTheme.border);
+                                width: root.notif-unread > 0 ? 3.8 * AdaptiveMetrics.em : head-btn;
+                                height: head-btn;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: self.height / 2;
+                                background: (root.tv-zone == 2 && root.tv-top-idx == 0) || top_notif_ta.has-hover ? TvTheme.focus-bg : TvTheme.pill-bg;
                                 HorizontalLayout {
                                     alignment: center;
-                                    spacing: 5px;
+                                    spacing: 0.35 * AdaptiveMetrics.em;
                                     Rectangle {
-                                        width: 16px;
-                                        height: 16px;
-                                        y: 8px;
+                                        width: 1.05 * AdaptiveMetrics.em;
+                                        height: 1.05 * AdaptiveMetrics.em;
+                                        y: (parent.height - self.height) / 2;
                                         Path {
-                                            width: 16px;
-                                            height: 16px;
+                                            width: 100%;
+                                            height: 100%;
                                             viewbox-width: 24;
                                             viewbox-height: 24;
-                                            stroke: #FFFFFF;
+                                            stroke: (root.tv-zone == 2 && root.tv-top-idx == 0) || top_notif_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
                                             stroke-width: 2px;
                                             fill: transparent;
                                             commands: "M 18 8 A 6 6 0 0 0 6 8 C 6 15 3 17 3 17 L 21 17 C 21 17 18 15 18 8 M 13.73 21 A 2 2 0 0 1 10.27 21";
@@ -1765,7 +1948,7 @@ export component TvMainWindow inherits Window {
                                     if root.notif-unread > 0: Text {
                                         text: root.notif-unread;
                                         color: TvTheme.accent;
-                                        font-size: 12px;
+                                        font-size: AdaptiveMetrics.font-small;
                                         font-weight: 800;
                                         vertical-alignment: center;
                                     }
@@ -1776,29 +1959,28 @@ export component TvMainWindow inherits Window {
                             }
                             // Compact TS status badge
                             Rectangle {
-                                width: 46px;
-                                height: 32px;
-                                y: 6px;
-                                border-radius: 16px;
-                                background: (root.tv-zone == 2 && root.tv-top-idx == 1) ? TvTheme.accent : (top_ts_ta.has-hover ? TvTheme.surface-hover : TvTheme.surface);
-                                border-width: (root.tv-zone == 2 && root.tv-top-idx == 1) ? 2px : 1px;
-                                border-color: (root.tv-zone == 2 && root.tv-top-idx == 1) ? #FFFFFF : (root.torrserve-alive ? #16A34A80 : #DC262680);
+                                height: head-btn;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: self.height / 2;
+                                background: (root.tv-zone == 2 && root.tv-top-idx == 1) || top_ts_ta.has-hover ? TvTheme.focus-bg : TvTheme.pill-bg;
                                 HorizontalLayout {
+                                    padding-left: 0.8 * AdaptiveMetrics.em;
+                                    padding-right: 0.8 * AdaptiveMetrics.em;
                                     alignment: center;
-                                    spacing: 5px;
+                                    spacing: 0.4 * AdaptiveMetrics.em;
+                                    Rectangle {
+                                        width: 0.55 * AdaptiveMetrics.em;
+                                        height: 0.55 * AdaptiveMetrics.em;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: self.height / 2;
+                                        background: root.torrserve-alive ? TvTheme.good : TvTheme.bad;
+                                    }
                                     Text {
                                         text: "TS";
-                                        color: #FFFFFF;
-                                        font-size: 12px;
+                                        color: (root.tv-zone == 2 && root.tv-top-idx == 1) || top_ts_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
+                                        font-size: AdaptiveMetrics.font-small;
                                         font-weight: 800;
                                         vertical-alignment: center;
-                                    }
-                                    Rectangle {
-                                        width: 8px;
-                                        height: 8px;
-                                        y: 12px;
-                                        border-radius: 4px;
-                                        background: root.torrserve-alive ? TvTheme.good : TvTheme.bad;
                                     }
                                 }
                                 top_ts_ta := TouchArea {
@@ -1806,26 +1988,22 @@ export component TvMainWindow inherits Window {
                                 }
                             }
                             if AdaptiveMetrics.is-compact: Rectangle {
-                                width: 32px;
-                                height: 32px;
-                                y: 6px;
-                                border-radius: 16px;
-                                background: root.active-tab == "settings" ? TvTheme.accent : TvTheme.surface;
-                                border-width: 1px;
-                                border-color: TvTheme.border;
+                                width: head-btn;
+                                height: head-btn;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: self.height / 2;
+                                background: root.active-tab == "settings" || mset_ta.has-hover ? TvTheme.focus-bg : TvTheme.pill-bg;
                                 Path {
-                                    width: 16px;
-                                    height: 16px;
-                                    x: 8px;
-                                    y: 8px;
+                                    width: 1.1 * AdaptiveMetrics.em;
+                                    height: 1.1 * AdaptiveMetrics.em;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
                                     viewbox-width: 24;
                                     viewbox-height: 24;
-                                    stroke: #FFFFFF;
-                                    stroke-width: 2px;
-                                    fill: transparent;
-                                    commands: "M 12 9 A 3 3 0 1 0 12 15 A 3 3 0 1 0 12 9 M 19.4 15 A 1.65 1.65 0 0 0 19.73 16.82 L 19.79 16.88 A 2 2 0 1 1 16.96 19.71 L 16.9 19.65 A 1.65 1.65 0 0 0 15.08 19.32 A 1.65 1.65 0 0 0 14.08 20.83 L 14.08 21 A 2 2 0 1 1 10.08 21 L 10.08 20.91 A 1.65 1.65 0 0 0 9 19.4 A 1.65 1.65 0 0 0 7.18 19.73 L 7.12 19.79 A 2 2 0 1 1 4.29 16.96 L 4.35 16.9 A 1.65 1.65 0 0 0 4.68 15.08 A 1.65 1.65 0 0 0 3.17 14.08 L 3 14.08 A 2 2 0 1 1 3 10.08 L 3.09 10.08 A 1.65 1.65 0 0 0 4.6 9 A 1.65 1.65 0 0 0 4.27 7.18 L 4.21 7.12 A 2 2 0 1 1 7.04 4.29 L 7.1 4.35 A 1.65 1.65 0 0 0 8.92 4.68 L 9 4.68 A 1.65 1.65 0 0 0 10 3.17 L 10 3 A 2 2 0 1 1 14 3 L 14 3.09 A 1.65 1.65 0 0 0 15 4.6 A 1.65 1.65 0 0 0 16.82 4.27 L 16.88 4.21 A 2 2 0 1 1 19.71 7.04 L 19.65 7.1 A 1.65 1.65 0 0 0 19.32 8.92 L 19.32 9 A 1.65 1.65 0 0 0 20.83 10 L 21 10 A 2 2 0 1 1 21 14 L 20.91 14 A 1.65 1.65 0 0 0 19.4 15 Z";
+                                    fill: root.active-tab == "settings" || mset_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
+                                    commands: "M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z";
                                 }
-                                TouchArea {
+                                mset_ta := TouchArea {
                                     clicked => { root.navigate("settings"); }
                                 }
                             }
@@ -1834,16 +2012,14 @@ export component TvMainWindow inherits Window {
                 }
 
                 if root.status-banner != "": Rectangle {
-                    min-height: 38px;
+                    min-height: 2.4 * AdaptiveMetrics.em;
                     background: #231810;
-                    border-width: 1px;
-                    border-color: TvTheme.accent;
                     HorizontalLayout {
-                        padding: 8px;
+                        padding: 0.55 * AdaptiveMetrics.em;
                         Text {
                             text: root.status-banner;
                             color: #FDBA74;
-                            font-size: 13px;
+                            font-size: AdaptiveMetrics.font-small;
                             wrap: word-wrap;
                             horizontal-alignment: center;
                             vertical-alignment: center;
@@ -1853,45 +2029,46 @@ export component TvMainWindow inherits Window {
 
                 // HOME (ТВ: до 4 крупных карточек; Мобильный compact: вертикальный ScrollView с расчётной сеткой)
                 if root.active-tab == "home" && !AdaptiveMetrics.is-compact: VerticalLayout {
-                    padding-left: 36px;
-                    padding-right: 36px;
-                    spacing: 28px;
+                    property <length> sb-w: root.sidebar-expanded ? AdaptiveMetrics.sidebar-expanded-w : AdaptiveMetrics.sidebar-collapsed-w;
+                    property <length> tv-card-w: clamp((AdaptiveMetrics.window-width - sb-w - AdaptiveMetrics.page-padding * 2 - AdaptiveMetrics.gap * 3) / 4, 11.0 * AdaptiveMetrics.em, 15.5 * AdaptiveMetrics.em);
+                    padding-left: AdaptiveMetrics.page-padding;
+                    padding-right: AdaptiveMetrics.page-padding;
+                    spacing: AdaptiveMetrics.gap * 1.6;
                     alignment: center;
 
-                    Text { text: "Продолжить просмотр"; color: TvTheme.text; font-size: 40px; font-weight: 800; }
+                    Text { text: "Продолжить просмотр"; color: TvTheme.text; font-size: AdaptiveMetrics.font-title * 1.35; font-weight: 800; }
 
                     if root.continue-items.length == 0: Text {
                         text: "История просмотра пуста. Выберите фильм или сериал в разделах «Фильмы», «Сериалы» или через «Поиск».";
                         color: TvTheme.text-muted;
-                        font-size: 22px;
+                        font-size: AdaptiveMetrics.font-subtitle;
                         wrap: word-wrap;
                     }
 
                     if root.continue-items.length > 0: HorizontalLayout {
-                        spacing: 24px;
+                        spacing: AdaptiveMetrics.gap;
                         alignment: start;
                         for item[cidx] in root.continue-items: VerticalLayout {
-                            width: 240px;
-                            spacing: 12px;
+                            width: tv-card-w;
+                            spacing: AdaptiveMetrics.gap * 0.7;
                             TvPosterCard {
+                                card-width: tv-card-w;
                                 card: item;
                                 is-focused: root.tv-zone == 1 && root.tv-col-idx == cidx && !root.tv-del-focus;
                                 clicked => { root.open-card(item); }
                             }
                             Rectangle {
-                                height: 42px;
-                                border-radius: 10px;
+                                height: AdaptiveMetrics.btn-h-sm;
+                                border-radius: self.height / 2;
                                 background: (root.tv-zone == 1 && root.tv-col-idx == cidx)
-                                    ? (root.tv-del-focus ? TvTheme.bad : #1D2132)
+                                    ? (root.tv-del-focus ? TvTheme.bad : TvTheme.pill-bg)
                                     : transparent;
-                                border-width: (root.tv-zone == 1 && root.tv-col-idx == cidx)
-                                    ? (root.tv-del-focus ? 3px : 1px)
-                                    : 0px;
-                                border-color: root.tv-del-focus ? #FFFFFF : TvTheme.border;
+                                border-width: (root.tv-zone == 1 && root.tv-col-idx == cidx && root.tv-del-focus) ? 2px : 0px;
+                                border-color: #FFFFFF;
                                 if root.tv-zone == 1 && root.tv-col-idx == cidx: Text {
-                                    text: root.tv-del-focus ? "×  Удалить из истории" : "↓  Удалить";
+                                    text: root.tv-del-focus ? "Удалить из истории" : "Удалить";
                                     color: root.tv-del-focus ? #FFFFFF : TvTheme.text-muted;
-                                    font-size: 16px;
+                                    font-size: AdaptiveMetrics.font-small;
                                     font-weight: 700;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
@@ -1916,10 +2093,11 @@ export component TvMainWindow inherits Window {
                     content-height: home_mob_vl.preferred-height;
                     property <length> pad: AdaptiveMetrics.page-padding;
                     property <length> gap: AdaptiveMetrics.gap;
-                    property <length> avail-w: max(220px, AdaptiveMetrics.window-width - pad * 2);
-                    property <int> cols: max(2, floor((avail-w + gap) / (150px + gap)));
+                    property <length> rail-w: (AdaptiveMetrics.window-width >= AdaptiveMetrics.window-height) ? 5.8 * AdaptiveMetrics.em : 0px;
+                    property <length> avail-w: max(14 * AdaptiveMetrics.em, AdaptiveMetrics.window-width - rail-w - pad * 2);
+                    property <int> cols: max(2, floor((avail-w + gap) / (9.8 * AdaptiveMetrics.em + gap)));
                     property <length> card-w: (avail-w - (cols - 1) * gap) / cols;
-                    property <length> card-h: card-w * 1.5 + 126px;
+                    property <length> card-h: card-w * 1.48 + 4.9 * AdaptiveMetrics.em;
 
                     home_mob_vl := VerticalLayout {
                         x: 0;
@@ -1962,31 +2140,33 @@ export component TvMainWindow inherits Window {
 
                 // SEARCH / AI_SEARCH / MOVIES / SERIES / COLLECTIONS / FAVORITES / WATCH_LATER
                 if (root.active-tab == "movies" || root.active-tab == "series" || root.active-tab == "collections" || root.active-tab == "favorites" || root.active-tab == "watch_later" || root.active-tab == "search" || root.active-tab == "ai_search") && !AdaptiveMetrics.is-compact: VerticalLayout {
-                    padding-left: 32px;
-                    padding-right: 32px;
-                    padding-top: (root.active-tab == "search" || root.active-tab == "ai_search") ? 24px : 0px;
-                    padding-bottom: (root.active-tab == "search" || root.active-tab == "ai_search") ? 20px : 0px;
-                    spacing: (root.active-tab == "search" || root.active-tab == "ai_search") ? 18px : 28px;
+                    property <length> sb-w: root.sidebar-expanded ? AdaptiveMetrics.sidebar-expanded-w : AdaptiveMetrics.sidebar-collapsed-w;
+                    property <length> next-w: root.grid-has-next ? 4.8 * AdaptiveMetrics.em : 0px;
+                    property <length> tv-card-w: clamp((AdaptiveMetrics.window-width - sb-w - AdaptiveMetrics.page-padding * 2 - next-w - AdaptiveMetrics.gap * 4) / 4, 10.5 * AdaptiveMetrics.em, 15.0 * AdaptiveMetrics.em);
+                    property <length> tv-card-h: tv-card-w * 1.48 + 4.9 * AdaptiveMetrics.em;
+                    padding-left: AdaptiveMetrics.page-padding;
+                    padding-right: AdaptiveMetrics.page-padding;
+                    padding-top: (root.active-tab == "search" || root.active-tab == "ai_search") ? AdaptiveMetrics.page-padding * 0.8 : 0px;
+                    padding-bottom: (root.active-tab == "search" || root.active-tab == "ai_search") ? AdaptiveMetrics.page-padding * 0.7 : 0px;
+                    spacing: (root.active-tab == "search" || root.active-tab == "ai_search") ? AdaptiveMetrics.gap * 1.1 : AdaptiveMetrics.gap * 1.6;
                     alignment: (root.active-tab == "search" || root.active-tab == "ai_search") ? start : center;
 
                         if root.active-tab == "search" || root.active-tab == "ai_search": HorizontalLayout {
-                            spacing: 16px;
+                            spacing: AdaptiveMetrics.gap;
                             alignment: stretch;
                             Rectangle {
-                                width: 58px;
-                                height: 58px;
-                                border-radius: 29px;
-                                background: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 0) ? TvTheme.accent : TvTheme.surface;
-                                border-width: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 0) ? 3px : 1px;
-                                border-color: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 0) ? #FFFFFF : TvTheme.border;
+                                width: 3.6 * AdaptiveMetrics.em;
+                                height: 3.6 * AdaptiveMetrics.em;
+                                border-radius: self.height / 2;
+                                background: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 0) ? TvTheme.focus-bg : TvTheme.pill-bg;
                                 Path {
-                                    width: 24px;
-                                    height: 24px;
+                                    width: 1.55 * AdaptiveMetrics.em;
+                                    height: 1.55 * AdaptiveMetrics.em;
                                     x: (parent.width - self.width) / 2;
                                     y: (parent.height - self.height) / 2;
                                     viewbox-width: 24;
                                     viewbox-height: 24;
-                                    fill: #FFFFFF;
+                                    fill: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 0) ? TvTheme.focus-fg : #FFFFFF;
                                     commands: "M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z";
                                 }
                                 TouchArea {
@@ -1998,21 +2178,22 @@ export component TvMainWindow inherits Window {
                             }
                             Rectangle {
                                 horizontal-stretch: 1;
-                                height: 58px;
-                                border-radius: 12px;
+                                height: 3.6 * AdaptiveMetrics.em;
+                                border-radius: 0.8 * AdaptiveMetrics.em;
                                 background: TvTheme.surface;
-                                border-width: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 1) ? 3px : 1px;
-                                border-color: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 1) ? TvTheme.accent : TvTheme.border;
+                                border-width: (root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 1) ? 2.5px : 0px;
+                                border-color: #FFFFFF;
                                 HorizontalLayout {
-                                    padding-left: 18px;
-                                    padding-right: 18px;
+                                    padding-left: 1.1 * AdaptiveMetrics.em;
+                                    padding-right: 1.1 * AdaptiveMetrics.em;
                                     Text {
                                         text: root.active-tab == "ai_search"
                                             ? (root.ai-query == "" ? "Опишите фильм своими словами (микрофон или ОК)..." : root.ai-query)
                                             : (root.search-query == "" ? "Нажмите ОК для ввода названия (клавиатура Android)..." : root.search-query);
                                         color: (root.active-tab == "ai_search" ? root.ai-query == "" : root.search-query == "") ? TvTheme.text-muted : TvTheme.text;
-                                        font-size: 20px;
+                                        font-size: AdaptiveMetrics.font-subtitle;
                                         vertical-alignment: center;
+                                        overflow: elide;
                                     }
                                 }
                                 TouchArea {
@@ -2027,64 +2208,63 @@ export component TvMainWindow inherits Window {
                         if root.active-tab == "ai_search" && root.cub-email == "": Text {
                             text: "Для работы AI-поиска подключите аккаунт CUB в разделе «Настройки».";
                             color: TvTheme.accent;
-                            font-size: 20px;
+                            font-size: AdaptiveMetrics.font-subtitle;
                             wrap: word-wrap;
                         }
                         if root.active-tab == "ai_search" && root.ai-loading: Text {
                             text: "AI подбирает фильмы...";
                             color: TvTheme.text-muted;
-                            font-size: 22px;
+                            font-size: AdaptiveMetrics.font-subtitle;
                         }
                         if root.active-tab == "ai_search" && root.ai-error != "": Text {
                             text: root.ai-error;
                             color: #FCA5A5;
-                            font-size: 20px;
+                            font-size: AdaptiveMetrics.font-body;
                             wrap: word-wrap;
                         }
 
-                        Text { text: root.grid-title; color: TvTheme.text; font-size: (root.active-tab == "search" || root.active-tab == "ai_search") ? 28px : 40px; font-weight: 800; }
+                        Text { text: root.grid-title; color: TvTheme.text; font-size: (root.active-tab == "search" || root.active-tab == "ai_search") ? AdaptiveMetrics.font-title : AdaptiveMetrics.font-title * 1.35; font-weight: 800; }
 
                         if root.active-tab == "favorites" && root.grid-items.length == 0: Text {
-                            text: "Список избранного пуст. Добавьте фильмы или сериалы через кнопку «☆ В избранное» в карточке.";
+                            text: "Список избранного пуст. Добавьте фильмы или сериалы через кнопку «В избранное» в карточке.";
                             color: TvTheme.text-muted;
-                            font-size: 22px;
+                            font-size: AdaptiveMetrics.font-subtitle;
                             wrap: word-wrap;
                         }
 
                         if root.active-tab == "watch_later" && root.grid-items.length == 0: Text {
                             text: "Список «Смотреть позже» пуст. Добавьте фильмы или сериалы через кнопку «Смотреть позже» в карточке.";
                             color: TvTheme.text-muted;
-                            font-size: 22px;
+                            font-size: AdaptiveMetrics.font-subtitle;
                             wrap: word-wrap;
                         }
 
                         if (root.active-tab != "favorites" && root.active-tab != "watch_later") || root.grid-items.length > 0: HorizontalLayout {
-                            height: (root.active-tab == "favorites" || root.active-tab == "watch_later") ? 544px : 492px;
-                            spacing: 18px;
+                            height: (root.active-tab == "favorites" || root.active-tab == "watch_later") ? (tv-card-h + AdaptiveMetrics.btn-h-sm + AdaptiveMetrics.gap) : tv-card-h;
+                            spacing: AdaptiveMetrics.gap;
                             alignment: start;
 
                             for item[gidx] in root.grid-items: VerticalLayout {
-                                width: 240px;
-                                spacing: 12px;
+                                width: tv-card-w;
+                                spacing: AdaptiveMetrics.gap * 0.7;
                                 TvPosterCard {
+                                    card-width: tv-card-w;
                                     card: item;
                                     is-focused: root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == gidx && !((root.active-tab == "favorites" || root.active-tab == "watch_later") && root.tv-del-focus);
                                     clicked => { root.open-card(item); }
                                 }
                                 if root.active-tab == "favorites" || root.active-tab == "watch_later": Rectangle {
-                                    height: 42px;
-                                    border-radius: 10px;
+                                    height: AdaptiveMetrics.btn-h-sm;
+                                    border-radius: self.height / 2;
                                     background: (root.tv-zone == 1 && root.tv-grid-idx == gidx)
-                                        ? (root.tv-del-focus ? TvTheme.bad : #1D2132)
+                                        ? (root.tv-del-focus ? TvTheme.bad : TvTheme.pill-bg)
                                         : transparent;
-                                    border-width: (root.tv-zone == 1 && root.tv-grid-idx == gidx)
-                                        ? (root.tv-del-focus ? 3px : 1px)
-                                        : 0px;
-                                    border-color: root.tv-del-focus ? #FFFFFF : TvTheme.border;
+                                    border-width: (root.tv-zone == 1 && root.tv-grid-idx == gidx && root.tv-del-focus) ? 2px : 0px;
+                                    border-color: #FFFFFF;
                                     if root.tv-zone == 1 && root.tv-grid-idx == gidx: Text {
-                                        text: root.tv-del-focus ? "×  Удалить" : "↓  Удалить";
+                                        text: "Удалить";
                                         color: root.tv-del-focus ? #FFFFFF : TvTheme.text-muted;
-                                        font-size: 16px;
+                                        font-size: AdaptiveMetrics.font-small;
                                         font-weight: 700;
                                         horizontal-alignment: center;
                                         vertical-alignment: center;
@@ -2103,28 +2283,34 @@ export component TvMainWindow inherits Window {
                             }
 
                             if root.grid-has-next: Rectangle {
-                                width: 76px;
-                                height: 486px;
-                                border-radius: 14px;
+                                width: 4.5 * AdaptiveMetrics.em;
+                                height: tv-card-w * 1.48;
+                                border-radius: 0.9 * AdaptiveMetrics.em;
                                 background: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length)
-                                    ? TvTheme.accent
-                                    : #141722;
-                                border-width: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length) ? 3px : 1px;
-                                border-color: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length) ? #FFFFFF : TvTheme.border;
+                                    ? TvTheme.focus-bg
+                                    : TvTheme.pill-bg;
                                 VerticalLayout {
                                     alignment: center;
-                                    spacing: 8px;
-                                    Text {
-                                        text: "›";
-                                        color: #FFFFFF;
-                                        font-size: 54px;
-                                        font-weight: 800;
-                                        horizontal-alignment: center;
+                                    spacing: 0.5 * AdaptiveMetrics.em;
+                                    Rectangle {
+                                        width: 1.6 * AdaptiveMetrics.em;
+                                        height: 1.6 * AdaptiveMetrics.em;
+                                        x: (parent.width - self.width) / 2;
+                                        Path {
+                                            width: 100%;
+                                            height: 100%;
+                                            viewbox-width: 24;
+                                            viewbox-height: 24;
+                                            stroke: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length) ? TvTheme.focus-fg : #FFFFFF;
+                                            stroke-width: 2.5px;
+                                            fill: transparent;
+                                            commands: "M 9 6 L 15 12 L 9 18";
+                                        }
                                     }
                                     Text {
                                         text: "Далее";
-                                        color: #FFFFFF;
-                                        font-size: 14px;
+                                        color: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length) ? TvTheme.focus-fg : #FFFFFF;
+                                        font-size: AdaptiveMetrics.font-small;
                                         font-weight: 700;
                                         horizontal-alignment: center;
                                     }
@@ -2140,16 +2326,14 @@ export component TvMainWindow inherits Window {
                 if (root.active-tab == "search" || root.active-tab == "ai_search") && AdaptiveMetrics.is-compact: HorizontalLayout {
                     padding-left: AdaptiveMetrics.page-padding;
                     padding-right: AdaptiveMetrics.page-padding;
-                    padding-top: AdaptiveMetrics.gap;
-                    padding-bottom: AdaptiveMetrics.gap;
+                    padding-top: AdaptiveMetrics.gap * 0.7;
+                    padding-bottom: AdaptiveMetrics.gap * 0.7;
                     spacing: AdaptiveMetrics.gap;
                     Rectangle {
                         width: AdaptiveMetrics.btn-h;
                         height: AdaptiveMetrics.btn-h;
-                        border-radius: AdaptiveMetrics.btn-h / 2;
-                        background: TvTheme.surface;
-                        border-width: 1px;
-                        border-color: TvTheme.border;
+                        border-radius: self.height / 2;
+                        background: TvTheme.pill-bg;
                         Path {
                             width: AdaptiveMetrics.btn-h * 0.45;
                             height: AdaptiveMetrics.btn-h * 0.45;
@@ -2165,13 +2349,11 @@ export component TvMainWindow inherits Window {
                     Rectangle {
                         horizontal-stretch: 1;
                         height: AdaptiveMetrics.btn-h;
-                        border-radius: 10px;
+                        border-radius: 0.7 * AdaptiveMetrics.em;
                         background: TvTheme.surface;
-                        border-width: 1px;
-                        border-color: TvTheme.border;
                         HorizontalLayout {
-                            padding-left: 12px;
-                            padding-right: 12px;
+                            padding-left: 0.85 * AdaptiveMetrics.em;
+                            padding-right: 0.85 * AdaptiveMetrics.em;
                             Text {
                                 text: root.active-tab == "ai_search"
                                     ? (root.ai-query == "" ? "Опишите фильм для AI..." : root.ai-query)
@@ -2208,10 +2390,11 @@ export component TvMainWindow inherits Window {
                     content-y <=> root.mob-grid-scroll-y;
                     property <length> pad: AdaptiveMetrics.page-padding;
                     property <length> gap: AdaptiveMetrics.gap;
-                    property <length> avail-w: max(220px, AdaptiveMetrics.window-width - pad * 2);
-                    property <int> cols: max(2, floor((avail-w + gap) / (150px + gap)));
+                    property <length> rail-w: (AdaptiveMetrics.window-width >= AdaptiveMetrics.window-height) ? 5.8 * AdaptiveMetrics.em : 0px;
+                    property <length> avail-w: max(14 * AdaptiveMetrics.em, AdaptiveMetrics.window-width - rail-w - pad * 2);
+                    property <int> cols: max(2, floor((avail-w + gap) / (9.8 * AdaptiveMetrics.em + gap)));
                     property <length> card-w: (avail-w - (cols - 1) * gap) / cols;
-                    property <length> card-h: card-w * 1.5 + 126px;
+                    property <length> card-h: card-w * 1.48 + 4.9 * AdaptiveMetrics.em;
 
                     grid_mob_vl := VerticalLayout {
                         x: 0;
@@ -2260,10 +2443,11 @@ export component TvMainWindow inherits Window {
                     content-y <=> root.mob-det-scroll-y;
                     property <length> pad: AdaptiveMetrics.page-padding;
                     property <length> gap: AdaptiveMetrics.gap;
-                    property <length> avail-w: max(220px, AdaptiveMetrics.window-width - pad * 2);
-                    property <length> poster-w: clamp(avail-w * 0.48, 140px, 220px);
+                    property <length> rail-w: (AdaptiveMetrics.window-width >= AdaptiveMetrics.window-height) ? 5.8 * AdaptiveMetrics.em : 0px;
+                    property <length> avail-w: max(14 * AdaptiveMetrics.em, AdaptiveMetrics.window-width - rail-w - pad * 2);
+                    property <length> poster-w: clamp(avail-w * 0.48, 9.2 * AdaptiveMetrics.em, 14.5 * AdaptiveMetrics.em);
                     property <length> poster-h: poster-w * 1.48;
-                    property <length> season-min-w: clamp(avail-w * 0.22, 86px, 120px);
+                    property <length> season-min-w: clamp(avail-w * 0.22, 5.6 * AdaptiveMetrics.em, 8.0 * AdaptiveMetrics.em);
                     property <int> season-cols: max(2, min(max(1, root.detail-seasons.length), floor((avail-w + gap) / (season-min-w + gap))));
                     property <length> season-w: (avail-w - (season-cols - 1) * gap) / season-cols;
 
@@ -2279,11 +2463,9 @@ export component TvMainWindow inherits Window {
                             Rectangle {
                                 width: poster-w;
                                 height: poster-h;
-                                border-radius: 14px;
+                                border-radius: 0.9 * AdaptiveMetrics.em;
                                 clip: true;
                                 background: TvTheme.surface;
-                                border-width: 1px;
-                                border-color: TvTheme.border;
                                 Image { source: root.detail-card.poster; width: 100%; height: 100%; image-fit: cover; }
                             }
                         }
@@ -2291,7 +2473,7 @@ export component TvMainWindow inherits Window {
                         Text {
                             text: root.detail-card.title;
                             color: #FFFFFF;
-                            font-size: clamp(avail-w * 0.055, 20px, 28px);
+                            font-size: clamp(avail-w * 0.055, 1.3 * AdaptiveMetrics.em, 1.85 * AdaptiveMetrics.em);
                             font-weight: 800;
                             wrap: word-wrap;
                             horizontal-alignment: center;
@@ -2323,13 +2505,13 @@ export component TvMainWindow inherits Window {
                         HorizontalLayout {
                             spacing: gap;
                             TvButton {
-                                text: root.detail-is-fav ? "В избр. ★" : "Избранное";
+                                text: root.detail-is-fav ? "В избранном" : "Избранное";
                                 active: root.detail-is-fav;
                                 horizontal-stretch: 1;
                                 clicked => { root.toggle-favorite(); }
                             }
                             TvButton {
-                                text: root.detail-is-wath ? "Позже ✓" : "Позже";
+                                text: root.detail-is-wath ? "В списке позже" : "Позже";
                                 active: root.detail-is-wath;
                                 horizontal-stretch: 1;
                                 clicked => { root.toggle-watch-later(); }
@@ -2343,24 +2525,24 @@ export component TvMainWindow inherits Window {
                             wrap: word-wrap;
                         }
 
-                        if root.detail-card.media-type == "tv" && root.detail-seasons.length > 0: VerticalLayout {
+                        if root.detail-seasons.length > 0: VerticalLayout {
                             spacing: gap;
                             Text { text: "Сезоны и серии"; color: TvTheme.text; font-size: AdaptiveMetrics.font-subtitle; font-weight: 700; }
                             VerticalLayout {
                                 spacing: 0px;
                                 for ridx in 10: HorizontalLayout {
                                     visible: ridx * season-cols < root.detail-seasons.length;
-                                    height: ridx * season-cols < root.detail-seasons.length ? (38px + gap) : 0px;
+                                    height: ridx * season-cols < root.detail-seasons.length ? (AdaptiveMetrics.btn-h-sm + gap) : 0px;
                                     padding-bottom: ridx * season-cols < root.detail-seasons.length ? gap : 0px;
                                     spacing: gap;
                                     alignment: start;
                                     for col in season-cols: Rectangle {
                                         visible: (ridx * season-cols + col) < root.detail-seasons.length;
                                         width: (ridx * season-cols + col) < root.detail-seasons.length ? season-w : 0px;
-                                        height: (ridx * season-cols + col) < root.detail-seasons.length ? 38px : 0px;
+                                        height: (ridx * season-cols + col) < root.detail-seasons.length ? AdaptiveMetrics.btn-h-sm : 0px;
                                         if (ridx * season-cols + col) < root.detail-seasons.length: TvButton {
                                             width: 100%;
-                                            height: 38px;
+                                            height: AdaptiveMetrics.btn-h-sm;
                                             min-width: 0px;
                                             text: "Сезон " + root.detail-seasons[ridx * season-cols + col];
                                             active: root.detail-active-season == root.detail-seasons[ridx * season-cols + col];
@@ -2370,14 +2552,14 @@ export component TvMainWindow inherits Window {
                                 }
                             }
                             for ep in root.detail-episodes: Rectangle {
-                                height: 46px;
-                                border-radius: 10px;
+                                height: AdaptiveMetrics.row-h;
+                                border-radius: 0.65 * AdaptiveMetrics.em;
                                 background: ep.current ? #FF6B001C : TvTheme.surface;
-                                border-width: 1px;
-                                border-color: ep.current ? TvTheme.accent : TvTheme.border;
+                                border-width: ep.current ? 1px : 0px;
+                                border-color: TvTheme.accent;
                                 HorizontalLayout {
-                                    padding-left: 12px;
-                                    padding-right: 12px;
+                                    padding-left: 0.85 * AdaptiveMetrics.em;
+                                    padding-right: 0.85 * AdaptiveMetrics.em;
                                     Text {
                                         text: ep.episode + ". " + ep.title;
                                         color: ep.watched ? TvTheme.text-muted : TvTheme.text;
@@ -2394,13 +2576,13 @@ export component TvMainWindow inherits Window {
 
                 // DETAILS (Kinopoisk TV style)
                 if root.active-tab == "details" && !AdaptiveMetrics.is-compact: Rectangle {
-                    background: #000000;
+                    background: TvTheme.bg;
                     clip: true;
 
-                    // Full-bleed right backdrop with smooth black gradient
+                    // Full-bleed right backdrop with smooth gradient
                     Image {
-                        x: 220px;
-                        width: parent.width - 220px;
+                        x: 14 * AdaptiveMetrics.em;
+                        width: parent.width - 14 * AdaptiveMetrics.em;
                         height: 100%;
                         source: root.detail-card.backdrop.width > 0 ? root.detail-card.backdrop : root.hero-backdrop;
                         image-fit: cover;
@@ -2408,78 +2590,72 @@ export component TvMainWindow inherits Window {
                     Rectangle {
                         width: 100%;
                         height: 100%;
-                        background: @linear-gradient(90deg, #000000 0%, #000000 30%, #000000D8 52%, #00000044 76%, #00000011 100%);
+                        background: @linear-gradient(90deg, #1d1f20 0%, #1d1f20 30%, #1d1f20D8 52%, #1d1f2044 76%, #1d1f2011 100%);
                     }
 
                     // Top bar: centered tabs (О фильме / Сезоны и серии / Детали) + close X
                     HorizontalLayout {
                         x: 0;
-                        y: 20px;
+                        y: AdaptiveMetrics.gap * 1.2;
                         width: parent.width;
-                        height: 44px;
-                        padding-left: 36px;
-                        padding-right: 32px;
+                        height: AdaptiveMetrics.btn-h;
+                        padding-left: AdaptiveMetrics.page-padding;
+                        padding-right: AdaptiveMetrics.page-padding;
                         alignment: space-between;
 
-                        Rectangle { width: 44px; }
+                        Rectangle { width: AdaptiveMetrics.btn-h; }
 
                         HorizontalLayout {
-                            spacing: 12px;
+                            spacing: AdaptiveMetrics.gap * 0.8;
                             TvButton {
                                 text: root.detail-card.media-type == "tv" ? "О сериале" : "О фильме";
-                                height: 46px;
-                                border-radius: 23px;
-                                font-size: 18px;
+                                height: AdaptiveMetrics.btn-h;
+                                font-size: AdaptiveMetrics.font-body;
                                 active: root.detail-tab == 0;
                                 is-focused: root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 0;
-                                clicked => { root.detail-tab = 0; root.tv-detail-zone = 0; }
+                                clicked => { root.detail-tab = 0; root.tv-detail-zone = 0; root.tv-detail-tab-idx = 0; }
                             }
                             if root.detail-seasons.length > 0: TvButton {
                                 text: "Сезоны и серии";
-                                height: 46px;
-                                border-radius: 23px;
-                                font-size: 18px;
+                                height: AdaptiveMetrics.btn-h;
+                                font-size: AdaptiveMetrics.font-body;
                                 active: root.detail-tab == 1;
                                 is-focused: root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 1;
-                                clicked => { root.detail-tab = 1; root.tv-detail-zone = 1; }
+                                clicked => { root.detail-tab = 1; root.tv-detail-zone = 1; root.tv-detail-tab-idx = 1; }
                             }
                             TvButton {
                                 text: "Детали";
-                                height: 46px;
-                                border-radius: 23px;
-                                font-size: 18px;
+                                height: AdaptiveMetrics.btn-h;
+                                font-size: AdaptiveMetrics.font-body;
                                 active: root.detail-tab == 2;
                                 is-focused: root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 2;
-                                clicked => { root.detail-tab = 2; }
+                                clicked => { root.detail-tab = 2; root.tv-detail-tab-idx = 2; }
                             }
                             TvButton {
                                 text: "Похожие";
-                                height: 46px;
-                                border-radius: 23px;
-                                font-size: 18px;
+                                height: AdaptiveMetrics.btn-h;
+                                font-size: AdaptiveMetrics.font-body;
                                 active: root.detail-tab == 3;
                                 is-focused: root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 3;
-                                clicked => { root.detail-tab = 3; root.load-ai-recommend(); }
+                                clicked => { root.detail-tab = 3; root.tv-detail-tab-idx = 3; root.load-ai-recommend(); }
                             }
                         }
 
                         Rectangle {
-                            width: 46px;
-                            height: 46px;
-                            border-radius: 23px;
+                            width: AdaptiveMetrics.btn-h;
+                            height: AdaptiveMetrics.btn-h;
+                            border-radius: self.height / 2;
                             background: (root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 4) || close_det_ta.has-hover
-                                ? TvTheme.surface-hover : TvTheme.surface;
-                            border-width: (root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 4) ? 3px : 1px;
-                            border-color: (root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 4) ? #FFFFFF : TvTheme.border;
+                                ? TvTheme.focus-bg : TvTheme.pill-bg;
                             Path {
-                                width: 20px;
-                                height: 20px;
+                                width: 1.2 * AdaptiveMetrics.em;
+                                height: 1.2 * AdaptiveMetrics.em;
                                 x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;
                                 viewbox-width: 24;
                                 viewbox-height: 24;
-                                stroke: #FFFFFF;
-                                stroke-width: 2.6px;
+                                stroke: (root.tv-zone == 1 && root.tv-detail-zone == 3 && root.tv-detail-tab-idx == 4) || close_det_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
+                                stroke-width: 2.5px;
                                 fill: transparent;
                                 commands: "M 5 5 L 19 19 M 19 5 L 5 19";
                             }
@@ -2491,81 +2667,79 @@ export component TvMainWindow inherits Window {
                         }
                     }
 
-                    // Tab 0: О фильме / О сериале (3 строки крупным шрифтом + кнопки сразу под текстом)
+                    // Tab 0: О фильме / О сериале
                     if root.detail-tab == 0: VerticalLayout {
-                        x: 44px;
-                        y: 118px;
-                        width: 720px;
-                        spacing: 20px;
+                        x: AdaptiveMetrics.page-padding * 1.3;
+                        y: 6.2 * AdaptiveMetrics.em;
+                        width: min(52 * AdaptiveMetrics.em, parent.width - AdaptiveMetrics.page-padding * 2.6);
+                        spacing: AdaptiveMetrics.gap * 1.1;
                         alignment: start;
 
                         Text {
                             text: root.detail-card.title;
                             color: #FFFFFF;
-                            font-size: 56px;
+                            font-size: clamp(parent.width * 0.045, 1.8 * AdaptiveMetrics.em, 3.4 * AdaptiveMetrics.em);
                             font-weight: 800;
                             wrap: word-wrap;
-                            max-height: 132px;
+                            max-height: 7.8 * AdaptiveMetrics.em;
                             overflow: elide;
                         }
                         HorizontalLayout {
-                            spacing: 14px;
+                            spacing: AdaptiveMetrics.gap;
                             alignment: start;
-                            if root.detail-card.rating != "": Text { text: "★ " + root.detail-card.rating; color: TvTheme.good; font-size: 22px; font-weight: 800; }
-                            if root.detail-kp-rating != "": Text { text: "КП " + root.detail-kp-rating; color: TvTheme.accent; font-size: 22px; font-weight: 800; }
+                            if root.detail-card.rating != "": Text { text: root.detail-card.rating + " TMDB"; color: TvTheme.good; font-size: AdaptiveMetrics.font-subtitle; font-weight: 800; }
+                            if root.detail-kp-rating != "": Text { text: root.detail-kp-rating + " КП"; color: TvTheme.accent; font-size: AdaptiveMetrics.font-subtitle; font-weight: 800; }
                             Text {
+                                horizontal-stretch: 1;
                                 text: root.detail-card.year + (root.detail-runtime != "" ? "  •  " + root.detail-runtime : "") + (root.detail-genres != "" ? "  •  " + root.detail-genres : "");
                                 color: #CBD5E1;
-                                font-size: 22px;
+                                font-size: AdaptiveMetrics.font-subtitle;
                                 overflow: elide;
                             }
                         }
                         Text {
                             text: root.detail-short-overview;
                             color: #F8FAFC;
-                            font-size: 28px;
+                            font-size: AdaptiveMetrics.font-subtitle * 1.15;
                             wrap: word-wrap;
                         }
                         HorizontalLayout {
-                            padding-top: 14px;
-                            spacing: 16px;
+                            padding-top: AdaptiveMetrics.gap * 0.8;
+                            spacing: AdaptiveMetrics.gap;
                             alignment: start;
                             TvButton {
                                 text: root.detail-watch-label;
                                 accent: true;
-                                height: 64px;
-                                min-width: 250px;
-                                border-radius: 32px;
-                                font-size: 21px;
+                                height: 3.6 * AdaptiveMetrics.em;
+                                font-size: AdaptiveMetrics.font-subtitle;
                                 is-focused: root.tv-zone == 1 && root.tv-detail-zone == 0 && root.tv-detail-idx == 0;
                                 clicked => { root.quick-watch(); }
                             }
                             TvButton {
                                 text: "Выбрать";
-                                height: 64px;
-                                min-width: 180px;
-                                border-radius: 32px;
-                                font-size: 21px;
+                                height: 3.6 * AdaptiveMetrics.em;
+                                font-size: AdaptiveMetrics.font-subtitle;
                                 is-focused: root.tv-zone == 1 && root.tv-detail-zone == 0 && root.tv-detail-idx == 1;
-                                clicked => { root.open-torrent-picker(); }
+                                clicked => {
+                                    root.tv-tor-zone = 0;
+                                    root.tv-tor-top-idx = 0;
+                                    root.tv-tor-idx = 0;
+                                    root.open-torrent-picker();
+                                }
                             }
                             TvButton {
-                                text: root.detail-is-fav ? "★ В избранном" : "☆ В избранное";
+                                text: root.detail-is-fav ? "В избранном" : "В избранное";
                                 active: root.detail-is-fav;
-                                height: 64px;
-                                min-width: 210px;
-                                border-radius: 32px;
-                                font-size: 20px;
+                                height: 3.6 * AdaptiveMetrics.em;
+                                font-size: AdaptiveMetrics.font-subtitle;
                                 is-focused: root.tv-zone == 1 && root.tv-detail-zone == 0 && root.tv-detail-idx == 2;
                                 clicked => { root.toggle-favorite(); }
                             }
                             TvButton {
-                                text: root.detail-is-wath ? "✓ Позже" : "+ Позже";
+                                text: root.detail-is-wath ? "В списке позже" : "Позже";
                                 active: root.detail-is-wath;
-                                height: 64px;
-                                min-width: 170px;
-                                border-radius: 32px;
-                                font-size: 20px;
+                                height: 3.6 * AdaptiveMetrics.em;
+                                font-size: AdaptiveMetrics.font-subtitle;
                                 is-focused: root.tv-zone == 1 && root.tv-detail-zone == 0 && root.tv-detail-idx == 3;
                                 clicked => { root.toggle-watch-later(); }
                             }
@@ -2574,27 +2748,29 @@ export component TvMainWindow inherits Window {
 
                     // Tab 1: Сезоны и серии
                     if root.detail-tab == 1: VerticalLayout {
-                        x: 40px;
-                        y: 88px;
-                        width: parent.width - 80px;
-                        height: parent.height - 110px;
-                        spacing: 16px;
+                        x: AdaptiveMetrics.page-padding * 1.2;
+                        y: 5.5 * AdaptiveMetrics.em;
+                        width: parent.width - AdaptiveMetrics.page-padding * 2.4;
+                        height: parent.height - 6.8 * AdaptiveMetrics.em;
+                        spacing: AdaptiveMetrics.gap;
 
-                        Text { text: root.detail-card.title + " — Сезоны и серии"; color: #FFFFFF; font-size: 30px; font-weight: 800; }
+                        Text { text: root.detail-card.title + " — Сезоны и серии"; color: #FFFFFF; font-size: AdaptiveMetrics.font-title; font-weight: 800; overflow: elide; }
                         VerticalLayout {
-                            spacing: 8px;
+                            spacing: AdaptiveMetrics.gap * 0.5;
                             for row-idx in [0, 1, 2, 3, 4, 5, 6]: VerticalLayout {
                                 if row-idx * 9 < root.detail-seasons.length: HorizontalLayout {
-                                    spacing: 8px;
+                                    spacing: AdaptiveMetrics.gap * 0.5;
                                     alignment: start;
                                     for col-idx in [0, 1, 2, 3, 4, 5, 6, 7, 8]: VerticalLayout {
                                         if row-idx * 9 + col-idx < root.detail-seasons.length: TvButton {
                                             text: "Сезон " + root.detail-seasons[row-idx * 9 + col-idx];
-                                            border-radius: 22px;
+                                            height: AdaptiveMetrics.btn-h-sm;
+                                            font-size: AdaptiveMetrics.font-small;
                                             active: root.detail-active-season == root.detail-seasons[row-idx * 9 + col-idx];
                                             is-focused: root.tv-zone == 1 && root.tv-detail-zone == 1 && root.tv-season-idx == row-idx * 9 + col-idx;
                                             clicked => {
                                                 root.tv-season-idx = row-idx * 9 + col-idx;
+                                                root.tv-ep-idx = 0;
                                                 root.select-season(root.detail-seasons[row-idx * 9 + col-idx]);
                                             }
                                         }
@@ -2608,16 +2784,19 @@ export component TvMainWindow inherits Window {
                             VerticalLayout {
                                 x: 0;
                                 width: parent.width;
-                                y: -max(0px, min((root.tv-ep-idx - 4) * 52px, self.preferred-height - parent.height));
+                                y: -max(0px, min((root.tv-ep-idx - 4) * (AdaptiveMetrics.btn-h + AdaptiveMetrics.gap * 0.5), self.preferred-height - parent.height));
                                 animate y { duration: 140ms; easing: ease-out; }
-                                spacing: 8px;
+                                spacing: AdaptiveMetrics.gap * 0.5;
                                 for ep[eidx] in root.detail-episodes: TvButton {
-                                    height: 44px;
-                                    text: "Серия " + ep.episode + " — " + ep.title + (ep.watched ? " ✓" : "");
+                                    height: AdaptiveMetrics.btn-h;
+                                    text: "Серия " + ep.episode + " — " + ep.title + (ep.watched ? " (просмотрено)" : "");
                                     active: ep.current;
                                     is-focused: root.tv-zone == 1 && root.tv-detail-zone == 2 && root.tv-ep-idx == eidx;
                                     clicked => {
                                         root.tv-ep-idx = eidx;
+                                        root.tv-tor-zone = 0;
+                                        root.tv-tor-top-idx = 0;
+                                        root.tv-tor-idx = 0;
                                         root.select-episode(ep.season, ep.episode);
                                     }
                                 }
@@ -2627,33 +2806,33 @@ export component TvMainWindow inherits Window {
 
                     // Tab 2: Детали
                     if root.detail-tab == 2: VerticalLayout {
-                        x: 40px;
-                        y: 88px;
-                        width: 760px;
-                        height: parent.height - 120px;
-                        spacing: 16px;
+                        x: AdaptiveMetrics.page-padding * 1.2;
+                        y: 5.5 * AdaptiveMetrics.em;
+                        width: min(50 * AdaptiveMetrics.em, parent.width - AdaptiveMetrics.page-padding * 2.4);
+                        height: parent.height - 6.8 * AdaptiveMetrics.em;
+                        spacing: AdaptiveMetrics.gap;
 
-                        Text { text: root.detail-card.title; color: #FFFFFF; font-size: 46px; font-weight: 800; wrap: word-wrap; }
+                        Text { text: root.detail-card.title; color: #FFFFFF; font-size: AdaptiveMetrics.font-title * 1.4; font-weight: 800; wrap: word-wrap; }
                         if root.detail-card.original-title != "": Text {
                             text: "Оригинальное название: " + root.detail-card.original-title;
                             color: #CBD5E1;
-                            font-size: 22px;
+                            font-size: AdaptiveMetrics.font-subtitle;
                         }
                         Text {
                             text: "Год: " + root.detail-card.year + (root.detail-runtime != "" ? "   •   Длительность: " + root.detail-runtime : "");
                             color: #CBD5E1;
-                            font-size: 22px;
+                            font-size: AdaptiveMetrics.font-subtitle;
                         }
                         if root.detail-genres != "": Text {
                             text: "Жанры: " + root.detail-genres;
                             color: #CBD5E1;
-                            font-size: 22px;
+                            font-size: AdaptiveMetrics.font-subtitle;
                             wrap: word-wrap;
                         }
                         HorizontalLayout {
-                            spacing: 20px;
-                            if root.detail-card.rating != "": Text { text: "Рейтинг TMDB: " + root.detail-card.rating; color: TvTheme.good; font-size: 24px; font-weight: 800; }
-                            if root.detail-kp-rating != "": Text { text: "Рейтинг Кинопоиска: " + root.detail-kp-rating; color: TvTheme.accent; font-size: 24px; font-weight: 800; }
+                            spacing: AdaptiveMetrics.gap * 1.2;
+                            if root.detail-card.rating != "": Text { text: "Рейтинг TMDB: " + root.detail-card.rating; color: TvTheme.good; font-size: AdaptiveMetrics.font-subtitle; font-weight: 800; }
+                            if root.detail-kp-rating != "": Text { text: "Рейтинг Кинопоиска: " + root.detail-kp-rating; color: TvTheme.accent; font-size: AdaptiveMetrics.font-subtitle; font-weight: 800; }
                         }
                         Flickable {
                             vertical-stretch: 1;
@@ -2662,10 +2841,10 @@ export component TvMainWindow inherits Window {
                             det_ov := Text {
                                 x: 0;
                                 y: 0;
-                                width: parent.width - 8px;
+                                width: parent.width - 0.5 * AdaptiveMetrics.em;
                                 text: root.detail-card.overview;
                                 color: #F1F5F9;
-                                font-size: 24px;
+                                font-size: AdaptiveMetrics.font-subtitle;
                                 wrap: word-wrap;
                             }
                         }
@@ -2673,51 +2852,74 @@ export component TvMainWindow inherits Window {
 
                     // Tab 3: Похожие (AI-рекомендации CUB)
                     if root.detail-tab == 3: VerticalLayout {
-                        x: 32px;
-                        y: 92px;
-                        width: parent.width - 64px;
-                        height: parent.height - 110px;
-                        spacing: 20px;
+                        property <length> sb-w: root.sidebar-expanded ? AdaptiveMetrics.sidebar-expanded-w : AdaptiveMetrics.sidebar-collapsed-w;
+                        property <length> rec-next-w: root.detail-rec-has-next ? 4.8 * AdaptiveMetrics.em : 0px;
+                        property <length> rec-card-w: clamp((AdaptiveMetrics.window-width - sb-w - AdaptiveMetrics.page-padding * 2.4 - rec-next-w - AdaptiveMetrics.gap * 4) / 4, 10.5 * AdaptiveMetrics.em, 15.0 * AdaptiveMetrics.em);
+                        property <length> rec-card-h: rec-card-w * 1.48 + 4.9 * AdaptiveMetrics.em;
+                        x: AdaptiveMetrics.page-padding * 1.2;
+                        y: 5.5 * AdaptiveMetrics.em;
+                        width: parent.width - AdaptiveMetrics.page-padding * 2.4;
+                        height: parent.height - 6.8 * AdaptiveMetrics.em;
+                        spacing: AdaptiveMetrics.gap * 1.2;
                         alignment: start;
 
-                        Text { text: "AI-рекомендации: похожие на «" + root.detail-card.title + "»"; color: #FFFFFF; font-size: 28px; font-weight: 800; overflow: elide; }
+                        Text { text: "AI-рекомендации: похожие на «" + root.detail-card.title + "»"; color: #FFFFFF; font-size: AdaptiveMetrics.font-title * 0.95; font-weight: 800; overflow: elide; }
 
                         if root.detail-rec-loading: Text {
                             text: "AI подбирает похожие фильмы...";
                             color: TvTheme.text-muted;
-                            font-size: 22px;
+                            font-size: AdaptiveMetrics.font-subtitle;
                         }
                         if !root.detail-rec-loading && root.detail-rec-error != "": Text {
                             text: root.detail-rec-error;
                             color: TvTheme.accent;
-                            font-size: 22px;
+                            font-size: AdaptiveMetrics.font-subtitle;
                             wrap: word-wrap;
                         }
                         if !root.detail-rec-loading && root.detail-rec-items.length > 0: HorizontalLayout {
-                            height: 492px;
-                            spacing: 18px;
+                            height: rec-card-h;
+                            spacing: AdaptiveMetrics.gap;
                             alignment: start;
 
                             for item[ridx] in root.detail-rec-items: TvPosterCard {
+                                card-width: rec-card-w;
                                 card: item;
                                 is-focused: root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == ridx;
                                 clicked => { root.open-card(item); }
                             }
 
                             if root.detail-rec-has-next: Rectangle {
-                                width: 76px;
-                                height: 486px;
-                                border-radius: 14px;
+                                width: 4.5 * AdaptiveMetrics.em;
+                                height: rec-card-w * 1.48;
+                                border-radius: 0.9 * AdaptiveMetrics.em;
                                 background: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length)
-                                    ? TvTheme.accent
-                                    : #141722;
-                                border-width: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length) ? 3px : 1px;
-                                border-color: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length) ? #FFFFFF : TvTheme.border;
+                                    ? TvTheme.focus-bg
+                                    : TvTheme.pill-bg;
                                 VerticalLayout {
                                     alignment: center;
-                                    spacing: 8px;
-                                    Text { text: "›"; color: #FFFFFF; font-size: 54px; font-weight: 800; horizontal-alignment: center; }
-                                    Text { text: "Далее"; color: #FFFFFF; font-size: 14px; font-weight: 700; horizontal-alignment: center; }
+                                    spacing: 0.5 * AdaptiveMetrics.em;
+                                    Rectangle {
+                                        width: 1.6 * AdaptiveMetrics.em;
+                                        height: 1.6 * AdaptiveMetrics.em;
+                                        x: (parent.width - self.width) / 2;
+                                        Path {
+                                            width: 100%;
+                                            height: 100%;
+                                            viewbox-width: 24;
+                                            viewbox-height: 24;
+                                            stroke: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length) ? TvTheme.focus-fg : #FFFFFF;
+                                            stroke-width: 2.5px;
+                                            fill: transparent;
+                                            commands: "M 9 6 L 15 12 L 9 18";
+                                        }
+                                    }
+                                    Text {
+                                        text: "Далее";
+                                        color: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length) ? TvTheme.focus-fg : #FFFFFF;
+                                        font-size: AdaptiveMetrics.font-small;
+                                        font-weight: 700;
+                                        horizontal-alignment: center;
+                                    }
                                 }
                                 TouchArea {
                                     clicked => { root.rec-next-page(); }
@@ -2741,9 +2943,9 @@ export component TvMainWindow inherits Window {
 
                         settings_vl := VerticalLayout {
                             x: 0;
-                            width: AdaptiveMetrics.is-compact ? parent.width : min(920px, parent.width);
+                            width: AdaptiveMetrics.is-compact ? parent.width : min(60 * AdaptiveMetrics.em, parent.width);
                             height: self.preferred-height;
-                            y: AdaptiveMetrics.is-compact ? 0px : -max(0px, min(max(0px, (settings-row - 2) * 90px), max(0px, self.preferred-height - settings_scroll.height)));
+                            y: AdaptiveMetrics.is-compact ? 0px : -max(0px, min(max(0px, (settings-row - 2) * 5.8 * AdaptiveMetrics.em), max(0px, self.preferred-height - settings_scroll.height)));
                             animate y { duration: 140ms; easing: ease-out; }
                             padding: AdaptiveMetrics.page-padding;
                             spacing: AdaptiveMetrics.gap;
@@ -2751,7 +2953,7 @@ export component TvMainWindow inherits Window {
                             Text {
                                 text: "Настройки Kinolampa TV";
                                 color: TvTheme.text;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-title : 26px;
+                                font-size: AdaptiveMetrics.font-title;
                                 font-weight: 800;
                                 wrap: word-wrap;
                             }
@@ -2759,7 +2961,7 @@ export component TvMainWindow inherits Window {
                             Text {
                                 text: "TorrServe MatriX: " + root.cfg-torrserve-url;
                                 color: TvTheme.text-muted;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 16px;
+                                font-size: AdaptiveMetrics.font-body;
                                 wrap: word-wrap;
                             }
                             GridLayout {
@@ -2795,7 +2997,7 @@ export component TvMainWindow inherits Window {
                             Text {
                                 text: "Ключ Кинопоиска: " + (root.cfg-kp-key == "" ? "(не задан)" : root.cfg-kp-key);
                                 color: TvTheme.text-muted;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 16px;
+                                font-size: AdaptiveMetrics.font-body;
                                 wrap: word-wrap;
                             }
                             HorizontalLayout {
@@ -2812,7 +3014,7 @@ export component TvMainWindow inherits Window {
                             Text {
                                 text: "Серверы JacRed: " + root.cfg-jacred-urls;
                                 color: TvTheme.text-muted;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 16px;
+                                font-size: AdaptiveMetrics.font-body;
                                 wrap: word-wrap;
                             }
                             HorizontalLayout {
@@ -2829,7 +3031,7 @@ export component TvMainWindow inherits Window {
                             Text {
                                 text: "Плеер по умолчанию (запускается сразу без выбора):";
                                 color: TvTheme.text-muted;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 16px;
+                                font-size: AdaptiveMetrics.font-body;
                                 wrap: word-wrap;
                             }
                             if !AdaptiveMetrics.is-compact: HorizontalLayout {
@@ -2882,9 +3084,9 @@ export component TvMainWindow inherits Window {
                             }
 
                             Text {
-                                text: "Аккаунт CUB (AI-поиск, закладки, профили): " + (root.cub-email == "" ? "не подключён" : root.cub-email + (root.cub-profile-name != "" ? " [" + root.cub-profile-name + "]" : "") + " ✓");
+                                text: "Аккаунт CUB (AI-поиск, закладки, профили): " + (root.cub-email == "" ? "не подключён" : root.cub-email + (root.cub-profile-name != "" ? " [" + root.cub-profile-name + "]" : ""));
                                 color: root.cub-email == "" ? TvTheme.text-muted : TvTheme.good;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 16px;
+                                font-size: AdaptiveMetrics.font-body;
                                 wrap: word-wrap;
                             }
                             HorizontalLayout {
@@ -2911,30 +3113,30 @@ export component TvMainWindow inherits Window {
                                 }
                             }
                             if root.cub-user-code != "": Rectangle {
-                                border-radius: 12px;
+                                border-radius: 0.8 * AdaptiveMetrics.em;
                                 background: #1B1F30;
-                                border-width: 2px;
+                                border-width: 1.5px;
                                 border-color: TvTheme.accent;
                                 VerticalLayout {
                                     padding: AdaptiveMetrics.page-padding;
-                                    spacing: 8px;
+                                    spacing: 0.55 * AdaptiveMetrics.em;
                                     Text {
                                         text: "Откройте на телефоне: " + root.cub-verify-url + "  и введите код:";
                                         color: TvTheme.text;
-                                        font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-subtitle : 18px;
+                                        font-size: AdaptiveMetrics.font-subtitle;
                                         wrap: word-wrap;
                                     }
                                     Text {
                                         text: root.cub-user-code;
                                         color: TvTheme.accent;
-                                        font-size: AdaptiveMetrics.is-compact ? 28px : 38px;
+                                        font-size: 2.2 * AdaptiveMetrics.em;
                                         font-weight: 800;
-                                        letter-spacing: 4px;
+                                        letter-spacing: 0.25 * AdaptiveMetrics.em;
                                     }
                                     if root.cub-auth-status != "": Text {
                                         text: root.cub-auth-status;
                                         color: TvTheme.text-muted;
-                                        font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 15px;
+                                        font-size: AdaptiveMetrics.font-small;
                                         wrap: word-wrap;
                                     }
                                 }
@@ -2943,7 +3145,7 @@ export component TvMainWindow inherits Window {
                             Text {
                                 text: "Установка компонентов и ссылки (GitHub Releases / API):";
                                 color: TvTheme.text-muted;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 16px;
+                                font-size: AdaptiveMetrics.font-body;
                                 wrap: word-wrap;
                             }
                             GridLayout {
@@ -2981,16 +3183,54 @@ export component TvMainWindow inherits Window {
                             }
 
                             HorizontalLayout {
-                                padding-top: 8px;
+                                padding-top: 0.55 * AdaptiveMetrics.em;
                                 alignment: AdaptiveMetrics.is-compact ? stretch : start;
                                 TvButton {
                                     horizontal-stretch: AdaptiveMetrics.is-compact ? 1 : 0;
                                     text: "Сохранить настройки";
                                     accent: true;
-                                    height: AdaptiveMetrics.is-compact ? AdaptiveMetrics.btn-h : 50px;
-                                    min-width: AdaptiveMetrics.is-compact ? 0px : 240px;
+                                    height: 3.1 * AdaptiveMetrics.em;
+                                    min-width: AdaptiveMetrics.is-compact ? 0px : 15.5 * AdaptiveMetrics.em;
                                     is-focused: root.tv-zone == 1 && root.tv-settings-idx == 17;
                                     clicked => { root.save-settings(); }
+                                }
+                            }
+
+                            Rectangle {
+                                background: #1d1f20;
+                                border-radius: 0.65 * AdaptiveMetrics.em;
+                                VerticalLayout {
+                                    padding: 0.9 * AdaptiveMetrics.em;
+                                    spacing: 0.55 * AdaptiveMetrics.em;
+                                    Text {
+                                        text: "Обновление Kinolampa";
+                                        color: #ffffff;
+                                        font-size: 1.0 * AdaptiveMetrics.em;
+                                        font-weight: 700;
+                                    }
+                                    Text {
+                                        text: root.update-status != "" ? root.update-status : "Проверяется последний релиз на GitHub";
+                                        color: root.update-available-version != "" ? #ff6a2b : #8e95a3;
+                                        font-size: 0.85 * AdaptiveMetrics.em;
+                                        wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 0.6 * AdaptiveMetrics.em;
+                                        alignment: AdaptiveMetrics.is-compact ? stretch : start;
+                                        TvButton {
+                                            horizontal-stretch: AdaptiveMetrics.is-compact ? 1 : 0;
+                                            text: root.update-busy ? "Проверка..." : "Проверить обновления";
+                                            is-focused: root.tv-zone == 1 && root.tv-settings-idx == 18;
+                                            clicked => { if (!root.update-busy) { root.check-updates(); } }
+                                        }
+                                        if root.update-available-version != "": TvButton {
+                                            horizontal-stretch: AdaptiveMetrics.is-compact ? 1 : 0;
+                                            text: "Установить " + root.update-available-version;
+                                            accent: true;
+                                            is-focused: root.tv-zone == 1 && root.tv-settings-idx == 19;
+                                            clicked => { if (!root.update-busy) { root.install-update(); } }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -2998,32 +3238,110 @@ export component TvMainWindow inherits Window {
                 }
             }
             } // end HorizontalLayout (sidebar + content)
-
-            if AdaptiveMetrics.is-compact: TvBottomNav {
-                active-tab: root.active-tab;
-                navigate(t) => { root.navigate(t); }
-            }
         }
 
-        // TORRENT PICKER MODAL
+        if AdaptiveMetrics.is-compact && !root.show-torrents && !root.show-about && !root.show-cub-profiles && !root.show-notifs && root.launch-status == "": TvBottomNav {
+            active-tab: root.active-tab;
+            navigate(t) => { root.navigate(t); }
+        }
+
+        // TORRENT PICKER MODAL (Lampa right drawer on TV, bottom-sheet on compact)
         if root.show-torrents: Rectangle {
             width: 100%;
             height: 100%;
-            background: #000000CC;
+            background: #00000099;
+
+            TouchArea {
+                clicked => { root.show-torrents = false; }
+            }
+
+            property <length> drawer-w: AdaptiveMetrics.is-compact ? parent.width : clamp(parent.width * 0.40, 28 * AdaptiveMetrics.em, 38 * AdaptiveMetrics.em);
+            property <length> drawer-h: AdaptiveMetrics.is-compact ? parent.height * 0.84 : parent.height;
+            property <length> drawer-x: AdaptiveMetrics.is-compact ? 0px : parent.width - drawer-w;
+            property <length> drawer-y: AdaptiveMetrics.is-compact ? parent.height - drawer-h : 0px;
+
+            // TV D-pad focused torrent details card beside drawer
+            if !AdaptiveMetrics.is-compact && root.tv-tor-zone == 1 && root.torrents.length > 0 && root.tv-tor-idx >= 0 && root.tv-tor-idx < root.torrents.length && !root.jacred-dropdown-open: Rectangle {
+                width: min(26 * AdaptiveMetrics.em, max(16 * AdaptiveMetrics.em, drawer-x - AdaptiveMetrics.gap * 2));
+                height: tv_tip_vl.preferred-height;
+                x: max(AdaptiveMetrics.gap, drawer-x - self.width - AdaptiveMetrics.gap);
+                y: AdaptiveMetrics.page-padding * 2;
+                border-radius: 0.85 * AdaptiveMetrics.em;
+                background: #202224F5;
+                drop-shadow-blur: 1.2 * AdaptiveMetrics.em;
+                drop-shadow-color: #00000099;
+
+                tv_tip_vl := VerticalLayout {
+                    padding: 0.9 * AdaptiveMetrics.em;
+                    spacing: 0.55 * AdaptiveMetrics.em;
+                    Text {
+                        width: 100%;
+                        text: root.torrents[root.tv-tor-idx].title;
+                        color: TvTheme.text;
+                        font-size: AdaptiveMetrics.font-body;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 0.7 * AdaptiveMetrics.em;
+                        Rectangle {
+                            width: 3.4 * AdaptiveMetrics.em;
+                            height: 1.6 * AdaptiveMetrics.em;
+                            border-radius: 0.35 * AdaptiveMetrics.em;
+                            background: (root.torrents[root.tv-tor-idx].quality == "4K" || root.torrents[root.tv-tor-idx].quality == "4k") ? TvTheme.accent : #3B3F46;
+                            Text {
+                                text: root.torrents[root.tv-tor-idx].quality;
+                                color: #FFFFFF;
+                                font-size: AdaptiveMetrics.font-small;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Text {
+                            text: "Пиры: " + root.torrents[root.tv-tor-idx].seeders + "/" + root.torrents[root.tv-tor-idx].peers;
+                            color: TvTheme.text-muted;
+                            font-size: AdaptiveMetrics.font-small;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: root.torrents[root.tv-tor-idx].size;
+                            color: TvTheme.text-muted;
+                            font-size: AdaptiveMetrics.font-small;
+                            vertical-alignment: center;
+                        }
+                        if root.torrents[root.tv-tor-idx].tracker != "": Text {
+                            text: "[" + root.torrents[root.tv-tor-idx].tracker + "]";
+                            color: TvTheme.text-muted;
+                            font-size: AdaptiveMetrics.font-small;
+                            vertical-alignment: center;
+                        }
+                    }
+                    if root.torrents[root.tv-tor-idx].voices != "": Text {
+                        width: 100%;
+                        text: "Озвучка: " + root.torrents[root.tv-tor-idx].voices;
+                        color: #E2E8F0;
+                        font-size: AdaptiveMetrics.font-small;
+                        wrap: word-wrap;
+                    }
+                }
+            }
 
             Rectangle {
-                width: min(940px, parent.width - AdaptiveMetrics.modal-margin);
-                height: min(620px, parent.height - AdaptiveMetrics.modal-margin);
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                border-radius: 16px;
-                background: #14161F;
-                border-width: 2px;
-                border-color: TvTheme.border;
+                width: drawer-w;
+                height: drawer-h;
+                x: drawer-x;
+                y: drawer-y;
+                border-radius: AdaptiveMetrics.is-compact ? 1.1 * AdaptiveMetrics.em : 0px;
+                background: TvTheme.bg-drawer;
+                clip: true;
+
+                TouchArea {}
 
                 VerticalLayout {
                     padding: AdaptiveMetrics.page-padding;
-                    spacing: AdaptiveMetrics.gap;
+                    spacing: AdaptiveMetrics.gap * 0.85;
 
                     HorizontalLayout {
                         spacing: AdaptiveMetrics.gap;
@@ -3031,23 +3349,44 @@ export component TvMainWindow inherits Window {
                             horizontal-stretch: 1;
                             text: "Выбор раздачи — " + root.detail-card.title;
                             color: TvTheme.text;
-                            font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-subtitle : 20px;
-                            font-weight: 700;
+                            font-size: AdaptiveMetrics.font-subtitle;
+                            font-weight: 600;
                             vertical-alignment: center;
                             overflow: elide;
                         }
-                        TvButton {
-                            text: "Закрыть";
-                            is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 6 && !root.jacred-dropdown-open;
-                            clicked => { root.show-torrents = false; }
+                        Rectangle {
+                            width: AdaptiveMetrics.btn-h-sm;
+                            height: AdaptiveMetrics.btn-h-sm;
+                            border-radius: self.height / 2;
+                            background: ((root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 6 && !root.jacred-dropdown-open) || tor_cls_ta.has-hover
+                                ? TvTheme.focus-bg : TvTheme.pill-bg;
+                            Path {
+                                width: 0.9 * AdaptiveMetrics.em;
+                                height: 0.9 * AdaptiveMetrics.em;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                viewbox-width: 14;
+                                viewbox-height: 14;
+                                stroke: ((root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 6 && !root.jacred-dropdown-open) || tor_cls_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
+                                stroke-width: 2px;
+                                MoveTo { x: 0; y: 0; }
+                                LineTo { x: 14; y: 14; }
+                                MoveTo { x: 14; y: 0; }
+                                LineTo { x: 0; y: 14; }
+                            }
+                            tor_cls_ta := TouchArea {
+                                clicked => { root.show-torrents = false; }
+                            }
                         }
                     }
 
                     HorizontalLayout {
-                        spacing: AdaptiveMetrics.gap;
+                        spacing: AdaptiveMetrics.gap * 0.55;
                         for q[qidx] in ["all", "4k", "1080p", "720p"]: TvButton {
-                            horizontal-stretch: AdaptiveMetrics.is-compact ? 1 : 0;
-                            text: q == "all" ? "Все" : q;
+                            horizontal-stretch: 1;
+                            height: AdaptiveMetrics.btn-h-sm;
+                            font-size: AdaptiveMetrics.font-small;
+                            text: q == "all" ? "Все" : (q == "4k" ? "4K" : q);
                             active: root.torrent-filter == q;
                             is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == qidx && !root.jacred-dropdown-open;
                             clicked => {
@@ -3055,32 +3394,10 @@ export component TvMainWindow inherits Window {
                                 root.filter-torrents(q);
                             }
                         }
-                        if !AdaptiveMetrics.is-compact: JacRedSelector {
-                            server-key: root.active-jacred-server;
-                            label: root.active-jacred-label;
-                            alive: root.active-jacred-alive;
-                            dropdown-open: root.jacred-dropdown-open;
-                            is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 4 && !root.jacred-dropdown-open;
-                            clicked => {
-                                root.tv-tor-top-idx = 4;
-                                root.tv-jacred-idx = 0;
-                                root.jacred-dropdown-open = true;
-                            }
-                        }
-                        if !AdaptiveMetrics.is-compact: TvButton {
-                            horizontal-stretch: 1;
-                            text: root.torrent-text-filter == "" ? "Фильтр" : "Фильтр: " + root.torrent-text-filter;
-                            active: root.torrent-text-filter != "";
-                            is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 5 && !root.jacred-dropdown-open;
-                            clicked => {
-                                root.tv-tor-top-idx = 5;
-                                root.open-settings-input("torrent_filter", "Фильтр раздач (дубляж, lostfilm, 2024...)", root.torrent-text-filter);
-                            }
-                        }
                     }
 
-                    if AdaptiveMetrics.is-compact: HorizontalLayout {
-                        spacing: AdaptiveMetrics.gap;
+                    HorizontalLayout {
+                        spacing: AdaptiveMetrics.gap * 0.55;
                         JacRedSelector {
                             horizontal-stretch: 1;
                             server-key: root.active-jacred-server;
@@ -3095,8 +3412,9 @@ export component TvMainWindow inherits Window {
                             }
                         }
                         TvButton {
-                            horizontal-stretch: 1;
-                            text: root.torrent-text-filter == "" ? "Фильтр" : "Фильтр: " + root.torrent-text-filter;
+                            height: AdaptiveMetrics.btn-h-sm;
+                            font-size: AdaptiveMetrics.font-small;
+                            text: root.torrent-text-filter == "" ? "Фильтр" : root.torrent-text-filter;
                             active: root.torrent-text-filter != "";
                             is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 5 && !root.jacred-dropdown-open;
                             clicked => {
@@ -3109,7 +3427,13 @@ export component TvMainWindow inherits Window {
                     if root.torrents-loading: Text {
                         text: "Поиск раздач через JacRed...";
                         color: TvTheme.text-muted;
-                        font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 16px;
+                        font-size: AdaptiveMetrics.font-body;
+                    }
+
+                    if !root.torrents-loading && root.torrents.length == 0: Text {
+                        text: "Раздачи не найдены.";
+                        color: TvTheme.text-muted;
+                        font-size: AdaptiveMetrics.font-body;
                     }
 
                     if !root.torrents-loading && !AdaptiveMetrics.is-compact: Rectangle {
@@ -3119,9 +3443,9 @@ export component TvMainWindow inherits Window {
                             x: 0;
                             width: parent.width;
                             height: self.preferred-height;
-                            y: -max(0px, min((root.tv-tor-idx - 3) * 56px, self.preferred-height - parent.height));
+                            y: -max(0px, min((root.tv-tor-idx - 3) * (4.5 * AdaptiveMetrics.em + AdaptiveMetrics.gap * 0.55), self.preferred-height - parent.height));
                             animate y { duration: 140ms; easing: ease-out; }
-                            spacing: 8px;
+                            spacing: AdaptiveMetrics.gap * 0.55;
                             for tor[tidx] in root.torrents: TorrentRow {
                                 tor: tor;
                                 is-focused: root.tv-tor-zone == 1 && root.tv-tor-idx == tidx;
@@ -3139,7 +3463,7 @@ export component TvMainWindow inherits Window {
                         tor_mob_vl := VerticalLayout {
                             width: parent.width;
                             height: self.preferred-height;
-                            spacing: 8px;
+                            spacing: AdaptiveMetrics.gap * 0.55;
                             for tor[tidx] in root.torrents: TorrentRow {
                                 tor: tor;
                                 is-focused: root.tv-tor-zone == 1 && root.tv-tor-idx == tidx;
@@ -3152,33 +3476,32 @@ export component TvMainWindow inherits Window {
                 if root.jacred-dropdown-open: Rectangle {
                     width: 100%;
                     height: 100%;
-                    background: #00000099;
-                    border-radius: 16px;
+                    background: #00000066;
 
                     TouchArea {
                         clicked => { root.jacred-dropdown-open = false; }
                     }
 
                     Rectangle {
-                        width: min(460px, parent.width - AdaptiveMetrics.modal-margin);
-                        height: min(56px + (root.jacred-servers.length + 1) * 54px, parent.height - AdaptiveMetrics.modal-margin);
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        border-radius: 14px;
+                        width: parent.width - AdaptiveMetrics.page-padding * 2;
+                        height: min(3.2 * AdaptiveMetrics.em + (root.jacred-servers.length + 1) * (AdaptiveMetrics.btn-h + 0.35 * AdaptiveMetrics.em), parent.height * 0.62);
+                        x: AdaptiveMetrics.page-padding;
+                        y: AdaptiveMetrics.page-padding + AdaptiveMetrics.btn-h-sm * 2 + AdaptiveMetrics.gap * 2.5;
+                        border-radius: 0.85 * AdaptiveMetrics.em;
                         background: #1B1E2B;
-                        border-width: 2px;
-                        border-color: TvTheme.border;
+                        drop-shadow-blur: 1.2 * AdaptiveMetrics.em;
+                        drop-shadow-color: #000000AA;
 
                         TouchArea {}
 
                         VerticalLayout {
-                            padding: 12px;
-                            spacing: 8px;
+                            padding: 0.75 * AdaptiveMetrics.em;
+                            spacing: 0.5 * AdaptiveMetrics.em;
 
                             Text {
                                 text: "Серверы JacRed";
                                 color: TvTheme.text-muted;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 14px;
+                                font-size: AdaptiveMetrics.font-small;
                                 font-weight: 700;
                             }
 
@@ -3190,9 +3513,9 @@ export component TvMainWindow inherits Window {
                                     x: 0;
                                     width: parent.width;
                                     height: self.preferred-height;
-                                    y: -max(0px, min((root.tv-jacred-idx - 3) * 54px, self.preferred-height - parent.height));
+                                    y: -max(0px, min((root.tv-jacred-idx - 3) * (AdaptiveMetrics.btn-h + 0.35 * AdaptiveMetrics.em), self.preferred-height - parent.height));
                                     animate y { duration: 140ms; easing: ease-out; }
-                                    spacing: 6px;
+                                    spacing: 0.35 * AdaptiveMetrics.em;
 
                                     JacRedDropdownItem {
                                         label: "Все серверы";
@@ -3233,7 +3556,7 @@ export component TvMainWindow inherits Window {
                                 jdrop_mob_vl := VerticalLayout {
                                     width: parent.width;
                                     height: self.preferred-height;
-                                    spacing: 6px;
+                                    spacing: 0.35 * AdaptiveMetrics.em;
 
                                     JacRedDropdownItem {
                                         label: "Все серверы";
@@ -3274,17 +3597,15 @@ export component TvMainWindow inherits Window {
         if root.show-about: Rectangle {
             width: 100%;
             height: 100%;
-            background: #000000DD;
+            background: #000000CC;
 
             Rectangle {
-                width: min(860px, parent.width - AdaptiveMetrics.modal-margin);
-                height: min(630px, parent.height - AdaptiveMetrics.modal-margin);
+                width: min(56 * AdaptiveMetrics.em, parent.width - AdaptiveMetrics.modal-margin);
+                height: min(41 * AdaptiveMetrics.em, parent.height - AdaptiveMetrics.modal-margin);
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                border-radius: 22px;
-                background: #11131B;
-                border-width: 2px;
-                border-color: #2A3147;
+                border-radius: 1.2 * AdaptiveMetrics.em;
+                background: TvTheme.bg-drawer;
 
                 Flickable {
                     interactive: true;
@@ -3302,16 +3623,16 @@ export component TvMainWindow inherits Window {
                             alignment: center;
                             Image {
                                 source: @image-url("../../../assets/about_emblem.png");
-                                width: AdaptiveMetrics.is-compact ? 170px : 250px;
-                                height: AdaptiveMetrics.is-compact ? 98px : 145px;
+                                height: clamp(AdaptiveMetrics.window-height * 0.22, 7.5 * AdaptiveMetrics.em, 12 * AdaptiveMetrics.em);
+                                width: self.height * 1.72;
                                 image-fit: contain;
                             }
                         }
 
                         Text {
-                            text: "Kinolampa TV  •  0.6.0  •  Автор: npantyukhin@gmail.com  •  Лицензия: MIT";
+                            text: "Kinolampa TV  •  0.7.0-alpha.1  •  Автор: npantyukhin@gmail.com  •  Лицензия: MIT";
                             color: TvTheme.text-muted;
-                            font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 18px;
+                            font-size: AdaptiveMetrics.font-small;
                             font-weight: 700;
                             horizontal-alignment: center;
                             wrap: word-wrap;
@@ -3320,7 +3641,7 @@ export component TvMainWindow inherits Window {
                         Text {
                             text: "Сделано с любовью, для Леночки и Карамбольки,\nна больничном с переломом лодыжки в декабре 2026 года.";
                             color: #FDBA74;
-                            font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-subtitle : 24px;
+                            font-size: AdaptiveMetrics.font-subtitle;
                             font-weight: 700;
                             horizontal-alignment: center;
                             wrap: word-wrap;
@@ -3328,15 +3649,15 @@ export component TvMainWindow inherits Window {
 
                         Rectangle {
                             height: 1px;
-                            background: #232838;
+                            background: TvTheme.border;
                         }
 
                         VerticalLayout {
-                            spacing: 6px;
+                            spacing: 0.35 * AdaptiveMetrics.em;
                             Text {
                                 text: "Технологии и библиотеки:";
                                 color: #FFFFFF;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 17px;
+                                font-size: AdaptiveMetrics.font-body;
                                 font-weight: 700;
                                 horizontal-alignment: center;
                                 wrap: word-wrap;
@@ -3344,50 +3665,49 @@ export component TvMainWindow inherits Window {
                             Text {
                                 text: "Язык и интерфейс: Rust  •  Slint (SoftwareRenderer)";
                                 color: #CBD5E1;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 15px;
+                                font-size: AdaptiveMetrics.font-small;
                                 horizontal-alignment: center;
                                 wrap: word-wrap;
                             }
                             Text {
                                 text: "Сеть и данные: Tokio  •  Reqwest  •  Serde  •  Image";
                                 color: #CBD5E1;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 15px;
+                                font-size: AdaptiveMetrics.font-small;
                                 horizontal-alignment: center;
                                 wrap: word-wrap;
                             }
                             Text {
                                 text: "Каталоги и метаданные: CUB (cub.black)  •  TMDB  •  Кинопоиск API";
                                 color: #CBD5E1;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 15px;
+                                font-size: AdaptiveMetrics.font-small;
                                 horizontal-alignment: center;
                                 wrap: word-wrap;
                             }
                             Text {
                                 text: "Торренты и плеер: JacRed  •  TorrServe MatriX  •  VLC / Vimu / MX / Kodi";
                                 color: #CBD5E1;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 15px;
+                                font-size: AdaptiveMetrics.font-small;
                                 horizontal-alignment: center;
                                 wrap: word-wrap;
                             }
                             Text {
                                 text: "Android: Android NDK (android-activity, jni)  •  клавиатура и голосовой ввод";
                                 color: #CBD5E1;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-small : 15px;
+                                font-size: AdaptiveMetrics.font-small;
                                 horizontal-alignment: center;
                                 wrap: word-wrap;
                             }
                         }
 
                         HorizontalLayout {
-                            padding-top: 8px;
+                            padding-top: 0.5 * AdaptiveMetrics.em;
                             alignment: center;
                             TvButton {
                                 text: "Продолжить";
                                 accent: true;
-                                height: AdaptiveMetrics.is-compact ? AdaptiveMetrics.btn-h : 52px;
-                                min-width: AdaptiveMetrics.is-compact ? 140px : 240px;
-                                border-radius: 26px;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-subtitle : 20px;
+                                height: 3.1 * AdaptiveMetrics.em;
+                                min-width: AdaptiveMetrics.is-compact ? 9.5 * AdaptiveMetrics.em : 15 * AdaptiveMetrics.em;
+                                font-size: AdaptiveMetrics.font-subtitle;
                                 is-focused: true;
                                 clicked => { root.show-about = false; }
                             }
@@ -3402,26 +3722,24 @@ export component TvMainWindow inherits Window {
             background: #000000CC;
             TouchArea {}
             Rectangle {
-                width: min(620px, parent.width - AdaptiveMetrics.modal-margin);
-                height: min(224px, parent.height - AdaptiveMetrics.modal-margin);
+                width: min(40 * AdaptiveMetrics.em, parent.width - AdaptiveMetrics.modal-margin);
+                height: min(14.5 * AdaptiveMetrics.em, parent.height - AdaptiveMetrics.modal-margin);
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                border-radius: 18px;
-                background: #141722;
-                border-width: 2px;
-                border-color: TvTheme.accent;
+                border-radius: 1.1 * AdaptiveMetrics.em;
+                background: TvTheme.bg-drawer;
 
                 VerticalLayout {
-                    padding: 24px;
-                    spacing: 16px;
+                    padding: AdaptiveMetrics.page-padding;
+                    spacing: AdaptiveMetrics.gap;
                     alignment: center;
 
                     HorizontalLayout {
                         alignment: center;
                         Image {
                             source: @image-url("../../../assets/lamp_loader.png");
-                            width: 68px;
-                            height: 90px;
+                            width: 4.2 * AdaptiveMetrics.em;
+                            height: 5.5 * AdaptiveMetrics.em;
                             image-fit: contain;
                             opacity: 0.2 + 0.8 * abs(sin(animation-tick() * 180deg / 1s));
                         }
@@ -3430,7 +3748,7 @@ export component TvMainWindow inherits Window {
                     Text {
                         text: root.launch-status;
                         color: #FFFFFF;
-                        font-size: 22px;
+                        font-size: AdaptiveMetrics.font-subtitle;
                         font-weight: 700;
                         horizontal-alignment: center;
                         wrap: word-wrap;
@@ -3444,14 +3762,12 @@ export component TvMainWindow inherits Window {
             background: #000000CC;
             TouchArea {}
             Rectangle {
-                width: min(560px, parent.width - AdaptiveMetrics.modal-margin);
-                height: min(520px, parent.height - AdaptiveMetrics.modal-margin);
+                width: min(36 * AdaptiveMetrics.em, parent.width - AdaptiveMetrics.modal-margin);
+                height: min(34 * AdaptiveMetrics.em, parent.height - AdaptiveMetrics.modal-margin);
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                border-radius: 18px;
-                background: #141722;
-                border-width: 2px;
-                border-color: TvTheme.accent;
+                border-radius: 1.1 * AdaptiveMetrics.em;
+                background: TvTheme.bg-drawer;
 
                 VerticalLayout {
                     padding: AdaptiveMetrics.page-padding;
@@ -3459,14 +3775,14 @@ export component TvMainWindow inherits Window {
                     Text {
                         text: root.cub-picker-for-bookmark ? "Добавить в профиль CUB" : "Профили CUB";
                         color: #FFFFFF;
-                        font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-title : 26px;
+                        font-size: AdaptiveMetrics.font-title;
                         font-weight: 800;
                         wrap: word-wrap;
                     }
                     if root.cub-profiles.length == 0: Text {
                         text: "Профили не найдены.";
                         color: TvTheme.text-muted;
-                        font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-subtitle : 18px;
+                        font-size: AdaptiveMetrics.font-subtitle;
                     }
                     Flickable {
                         vertical-stretch: 1;
@@ -3476,13 +3792,14 @@ export component TvMainWindow inherits Window {
                         content-height: cub_prof_vl.preferred-height;
                         cub_prof_vl := VerticalLayout {
                             width: parent.width;
+                            alignment: start;
                             height: self.preferred-height;
-                            spacing: AdaptiveMetrics.gap;
+                            spacing: AdaptiveMetrics.gap * 0.7;
                             for prof[pidx] in root.cub-profiles: TvButton {
-                                text: prof.name + (prof.active ? "  ✓" : "");
+                                text: prof.name + (prof.active ? " (активный)" : "");
                                 active: prof.active;
-                                height: AdaptiveMetrics.is-compact ? AdaptiveMetrics.btn-h : 52px;
-                                font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-subtitle : 19px;
+                                height: AdaptiveMetrics.btn-h;
+                                font-size: AdaptiveMetrics.font-body;
                                 is-focused: root.tv-profile-idx == pidx;
                                 clicked => {
                                     if (root.cub-picker-for-bookmark) {
@@ -3496,7 +3813,7 @@ export component TvMainWindow inherits Window {
                     }
                     TvButton {
                         text: "Закрыть";
-                        height: AdaptiveMetrics.is-compact ? AdaptiveMetrics.btn-h : 48px;
+                        height: AdaptiveMetrics.btn-h-sm;
                         is-focused: root.tv-profile-idx == root.cub-profiles.length;
                         clicked => { root.show-cub-profiles = false; }
                     }
@@ -3509,14 +3826,12 @@ export component TvMainWindow inherits Window {
             background: #000000CC;
             TouchArea {}
             Rectangle {
-                width: min(760px, parent.width - AdaptiveMetrics.modal-margin);
-                height: min(600px, parent.height - AdaptiveMetrics.modal-margin);
+                width: min(48 * AdaptiveMetrics.em, parent.width - AdaptiveMetrics.modal-margin);
+                height: min(38 * AdaptiveMetrics.em, parent.height - AdaptiveMetrics.modal-margin);
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                border-radius: 18px;
-                background: #141722;
-                border-width: 2px;
-                border-color: TvTheme.accent;
+                border-radius: 1.1 * AdaptiveMetrics.em;
+                background: TvTheme.bg-drawer;
 
                 VerticalLayout {
                     padding: AdaptiveMetrics.page-padding;
@@ -3525,19 +3840,19 @@ export component TvMainWindow inherits Window {
                     Text {
                         text: "Новые серии";
                         color: #FFFFFF;
-                        font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-title : 28px;
+                        font-size: AdaptiveMetrics.font-title;
                         font-weight: 800;
                     }
                     if root.notif-loading: Text {
                         text: "Проверка новых серий сериалов...";
                         color: TvTheme.text-muted;
-                        font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-subtitle : 19px;
+                        font-size: AdaptiveMetrics.font-body;
                         wrap: word-wrap;
                     }
                     if !root.notif-loading && root.notif-items.length == 0: Text {
                         text: "Нет сериалов для отслеживания в Избранном, «Смотреть позже» или Истории.";
                         color: TvTheme.text-muted;
-                        font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-body : 18px;
+                        font-size: AdaptiveMetrics.font-body;
                         wrap: word-wrap;
                     }
                     if !AdaptiveMetrics.is-compact: Rectangle {
@@ -3547,9 +3862,9 @@ export component TvMainWindow inherits Window {
                             x: 0;
                             width: parent.width;
                             height: self.preferred-height;
-                            y: -max(0px, min((root.tv-notif-idx - 3) * 62px, self.preferred-height - parent.height));
+                            y: -max(0px, min((root.tv-notif-idx - 3) * (AdaptiveMetrics.row-h + AdaptiveMetrics.gap * 0.5), self.preferred-height - parent.height));
                             animate y { duration: 140ms; easing: ease-out; }
-                            spacing: 8px;
+                            spacing: AdaptiveMetrics.gap * 0.5;
                             for n[nidx] in root.notif-items: NotifRow {
                                 item: n;
                                 is-focused: root.tv-notif-idx == nidx;
@@ -3569,8 +3884,9 @@ export component TvMainWindow inherits Window {
                         content-height: notif_mob_vl.preferred-height;
                         notif_mob_vl := VerticalLayout {
                             width: parent.width;
+                            alignment: start;
                             height: self.preferred-height;
-                            spacing: 8px;
+                            spacing: AdaptiveMetrics.gap * 0.5;
                             for n[nidx] in root.notif-items: NotifRow {
                                 item: n;
                                 is-focused: root.tv-notif-idx == nidx;
@@ -3588,14 +3904,14 @@ export component TvMainWindow inherits Window {
                             horizontal-stretch: AdaptiveMetrics.is-compact ? 1 : 0;
                             text: AdaptiveMetrics.is-compact ? "Прочитано" : "Отметить все прочитанными";
                             accent: root.notif-unread > 0;
-                            height: AdaptiveMetrics.is-compact ? AdaptiveMetrics.btn-h : 48px;
+                            height: AdaptiveMetrics.btn-h-sm;
                             is-focused: root.tv-notif-idx == root.notif-items.length;
                             clicked => { root.mark-notifs-read(); }
                         }
                         TvButton {
                             horizontal-stretch: AdaptiveMetrics.is-compact ? 1 : 0;
                             text: "Закрыть";
-                            height: AdaptiveMetrics.is-compact ? AdaptiveMetrics.btn-h : 48px;
+                            height: AdaptiveMetrics.btn-h-sm;
                             is-focused: root.tv-notif-idx == root.notif-items.length + 1;
                             clicked => { root.show-notifs = false; }
                         }

@@ -3026,5 +3026,155 @@ pub fn android_main(app: AndroidApp) {
         });
     }
 
+    // Background auto-update check at startup
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        let (rt_handle, client_c) = {
+            let st = st_arc.lock().unwrap();
+            (st.rt.handle().clone(), st.client.clone())
+        };
+        rt_handle.spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+            let current = env!("CARGO_PKG_VERSION");
+            if let Ok(rel) = kinolampa_core::updater::fetch_latest_release(&client_c).await {
+                let newer = kinolampa_core::updater::is_newer_version(current, &rel.version)
+                    && kinolampa_core::updater::pick_android_asset(&rel, std::env::consts::ARCH).is_some();
+                let ver = rel.version;
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w) = weak.upgrade() {
+                        if newer {
+                            w.set_update_available_version(SharedString::from(&ver));
+                            w.set_update_status(SharedString::from(format!(
+                                "Доступна новая версия {ver} (текущая {current})"
+                            )));
+                            if w.get_status_banner().is_empty() {
+                                w.set_status_banner(SharedString::from(format!(
+                                    "Доступно обновление {ver} — откройте Настройки"
+                                )));
+                            }
+                        } else {
+                            w.set_update_available_version(SharedString::default());
+                            w.set_update_status(SharedString::from(format!(
+                                "Установлена актуальная версия ({current})"
+                            )));
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_check_updates(move || {
+            let Some(w) = weak.upgrade() else { return };
+            let (rt_handle, client_c) = {
+                let st = st_arc.lock().unwrap();
+                (st.rt.handle().clone(), st.client.clone())
+            };
+            w.set_update_busy(true);
+            w.set_update_status(SharedString::from("Проверка обновлений..."));
+            let weak2 = weak.clone();
+            rt_handle.spawn(async move {
+                let current = env!("CARGO_PKG_VERSION");
+                let res = kinolampa_core::updater::fetch_latest_release(&client_c).await;
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w) = weak2.upgrade() {
+                        w.set_update_busy(false);
+                        match res {
+                            Ok(rel) => {
+                                let has_asset = kinolampa_core::updater::pick_android_asset(
+                                    &rel,
+                                    std::env::consts::ARCH,
+                                )
+                                .is_some();
+                                if kinolampa_core::updater::is_newer_version(current, &rel.version)
+                                    && has_asset
+                                {
+                                    w.set_update_available_version(SharedString::from(&rel.version));
+                                    w.set_update_status(SharedString::from(format!(
+                                        "Доступна новая версия {} (текущая {current})",
+                                        rel.version
+                                    )));
+                                } else if kinolampa_core::updater::is_newer_version(current, &rel.version) {
+                                    w.set_update_available_version(SharedString::default());
+                                    w.set_update_status(SharedString::from(format!(
+                                        "Вышла версия {}, но APK для {} не найден",
+                                        rel.version,
+                                        std::env::consts::ARCH
+                                    )));
+                                } else {
+                                    w.set_update_available_version(SharedString::default());
+                                    w.set_update_status(SharedString::from(format!(
+                                        "Установлена актуальная версия ({current})"
+                                    )));
+                                }
+                            }
+                            Err(e) => {
+                                w.set_update_status(SharedString::from(format!(
+                                    "Ошибка проверки: {e}"
+                                )));
+                            }
+                        }
+                    }
+                });
+            });
+        });
+    }
+
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_install_update(move || {
+            let Some(w) = weak.upgrade() else { return };
+            let (rt_handle, client_c, root_c) = {
+                let st = st_arc.lock().unwrap();
+                (st.rt.handle().clone(), st.client.clone(), st.root.clone())
+            };
+            w.set_update_busy(true);
+            w.set_update_status(SharedString::from("Загрузка обновления APK..."));
+            w.set_launch_status(SharedString::from("Загрузка обновления Kinolampa..."));
+            let weak2 = weak.clone();
+            rt_handle.spawn(async move {
+                let res: Result<String, String> = async {
+                    let rel = kinolampa_core::updater::fetch_latest_release(&client_c).await?;
+                    let asset = kinolampa_core::updater::pick_android_asset(&rel, std::env::consts::ARCH)
+                        .ok_or_else(|| "APK для этой архитектуры не найден в релизе".to_string())?
+                        .clone();
+                    let dl_client = api::http_client(180);
+                    let cache_dir = root_c.join("cache");
+                    let _ = std::fs::create_dir_all(&cache_dir);
+                    let apk_path = cache_dir.join("kinolampa_update.apk");
+                    kinolampa_core::updater::download_asset(&dl_client, &asset.download_url, &apk_path).await?;
+                    Ok(rel.version)
+                }
+                .await;
+
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w) = weak2.upgrade() {
+                        w.set_update_busy(false);
+                        w.set_launch_status(SharedString::default());
+                        match res {
+                            Ok(ver) => {
+                                if let Err(e) = call_main_activity_str("installApkFile", "cache/kinolampa_update.apk") {
+                                    w.set_update_status(SharedString::from(format!("Ошибка запуска установки: {e}")));
+                                    w.set_status_banner(SharedString::from(format!("Ошибка установки APK: {e}")));
+                                } else {
+                                    w.set_update_status(SharedString::from(format!("Запущена установка {ver}")));
+                                }
+                            }
+                            Err(e) => {
+                                w.set_update_status(SharedString::from(format!("Ошибка загрузки: {e}")));
+                                w.set_status_banner(SharedString::from(format!("Ошибка загрузки обновления: {e}")));
+                            }
+                        }
+                    }
+                });
+            });
+        });
+    }
+
     win.run().expect("Android TV event loop error");
 }

@@ -47,15 +47,17 @@ export component DetailView inherits ScrollView {
 
     property <length> pad: AdaptiveMetrics.page-padding;
     property <length> gap: AdaptiveMetrics.gap;
-    property <length> avail-w: max(220px, root.visible-width - pad * 2);
+    property <length> avail-w: max(14 * AdaptiveMetrics.em, root.visible-width - pad * 2 - 1.1 * AdaptiveMetrics.em);
 
     property <length> poster-w: AdaptiveMetrics.is-compact
-        ? clamp(avail-w * 0.48, 150px, 230px)
-        : clamp(avail-w * 0.25, 200px, 340px);
+        ? clamp(avail-w * 0.48, 9.8 * AdaptiveMetrics.em, 15.0 * AdaptiveMetrics.em)
+        : clamp(avail-w * 0.25, 13.0 * AdaptiveMetrics.em, 22.0 * AdaptiveMetrics.em);
     property <length> poster-h: poster-w * 1.48;
 
-    property <int> person-cols: max(2, floor((avail-w + gap) / (112px + gap)));
-    property <length> season-min-w: clamp(avail-w * 0.14, 96px, 128px);
+    property <length> person-cell-w: 7.4 * AdaptiveMetrics.em;
+    property <length> person-cell-h: 10.7 * AdaptiveMetrics.em;
+    property <int> person-cols: max(2, floor((avail-w + gap) / (person-cell-w + gap)));
+    property <length> season-min-w: clamp(avail-w * 0.14, 6.3 * AdaptiveMetrics.em, 8.4 * AdaptiveMetrics.em);
     property <int> season-cols: max(2, min(max(1, root.detail-seasons.length), floor((avail-w + gap) / (season-min-w + gap))));
     property <length> season-w: (avail-w - (season-cols - 1) * gap) / season-cols;
 
@@ -64,12 +66,13 @@ export component DetailView inherits ScrollView {
     vertical-scrollbar-policy: always-on;
 
     VerticalLayout {
+        width: root.visible-width;
         spacing: gap * 1.8;
         padding-bottom: pad * 1.2;
 
         // Hero + Info block
         Rectangle {
-            height: max(360px, details-content.preferred-height);
+            height: max(23.5 * AdaptiveMetrics.em, details-content.preferred-height);
             background: Theme.bg;
 
             Rectangle {
@@ -93,9 +96,9 @@ export component DetailView inherits ScrollView {
                 }
 
                 Rectangle {
-                    y: parent.height - 120px;
+                    y: parent.height - 7.8 * AdaptiveMetrics.em;
                     width: 100%;
-                    height: 120px;
+                    height: 7.8 * AdaptiveMetrics.em;
                     background: @linear-gradient(180deg, #1d1f2000 0%, #1d1f20FF 100%);
                 }
             }
@@ -112,14 +115,12 @@ export component DetailView inherits ScrollView {
                     Rectangle {
                         width: root.poster-w;
                         height: root.poster-h;
-                        border-radius: 16px;
+                        border-radius: 1.05 * AdaptiveMetrics.em;
                         clip: true;
                         background: Theme.surface;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        drop-shadow-blur: 24px;
+                        drop-shadow-blur: 1.6 * AdaptiveMetrics.em;
                         drop-shadow-color: #000000AA;
-                        drop-shadow-offset-y: 10px;
+                        drop-shadow-offset-y: 0.65 * AdaptiveMetrics.em;
 
                         Image {
                             source: root.detail-card.poster;
@@ -136,7 +137,7 @@ export component DetailView inherits ScrollView {
                         if root.detail-card.year != "" || root.detail-countries != "": Text {
                             text: root.detail-card.year + (root.detail-countries != "" ? ",  " + root.detail-countries : "");
                             color: Theme.text-secondary;
-                            font-size: clamp(avail-w * 0.015, 13px, 17px);
+                            font-size: AdaptiveMetrics.font-body;
                             font-weight: 500;
                             wrap: word-wrap;
                         }
@@ -144,7 +145,7 @@ export component DetailView inherits ScrollView {
                         Text {
                             text: root.detail-card.title;
                             color: #FFFFFF;
-                            font-size: clamp(avail-w * 0.036, 24px, 40px);
+                            font-size: clamp(avail-w * 0.036, 1.55 * AdaptiveMetrics.em, 2.6 * AdaptiveMetrics.em);
                             font-weight: 800;
                             wrap: word-wrap;
                         }
@@ -152,51 +153,51 @@ export component DetailView inherits ScrollView {
                         if root.detail-slogan != "": Text {
                             text: "«" + root.detail-slogan + "»";
                             color: Theme.text-secondary;
-                            font-size: clamp(avail-w * 0.015, 13px, 17px);
+                            font-size: AdaptiveMetrics.font-body;
                             wrap: word-wrap;
                         }
 
                         HorizontalLayout {
-                            spacing: 10px;
+                            spacing: 0.65 * AdaptiveMetrics.em;
                             alignment: start;
                             if root.detail-card.rating != "": Rectangle {
-                                height: 34px;
-                                border-radius: 8px;
+                                height: AdaptiveMetrics.btn-h-sm;
+                                border-radius: 0.55 * AdaptiveMetrics.em;
                                 background: #00000080;
                                 border-width: 1px;
-                                border-color: #FFFFFF66;
+                                border-color: #FFFFFF44;
                                 HorizontalLayout {
-                                    padding-left: 12px;
-                                    padding-right: 12px;
-                                    spacing: 7px;
-                                    Text { text: root.detail-card.rating; color: #FFFFFF; font-size: 15px; font-weight: 800; vertical-alignment: center; }
-                                    Text { text: "TMDB"; color: #CBD5E1; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                                    padding-left: 0.8 * AdaptiveMetrics.em;
+                                    padding-right: 0.8 * AdaptiveMetrics.em;
+                                    spacing: 0.45 * AdaptiveMetrics.em;
+                                    Text { text: root.detail-card.rating; color: #FFFFFF; font-size: AdaptiveMetrics.font-body; font-weight: 800; vertical-alignment: center; }
+                                    Text { text: "TMDB"; color: #CBD5E1; font-size: 0.74 * AdaptiveMetrics.em; font-weight: 700; vertical-alignment: center; }
                                 }
                             }
                             if root.detail-kp-rating != "": Rectangle {
-                                height: 34px;
-                                border-radius: 8px;
+                                height: AdaptiveMetrics.btn-h-sm;
+                                border-radius: 0.55 * AdaptiveMetrics.em;
                                 background: #00000080;
                                 border-width: 1.5px;
                                 border-color: Theme.accent;
                                 HorizontalLayout {
-                                    padding-left: 12px;
-                                    padding-right: 12px;
-                                    spacing: 7px;
-                                    Text { text: root.detail-kp-rating; color: Theme.accent; font-size: 15px; font-weight: 800; vertical-alignment: center; }
-                                    Text { text: "КП"; color: #CBD5E1; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                                    padding-left: 0.8 * AdaptiveMetrics.em;
+                                    padding-right: 0.8 * AdaptiveMetrics.em;
+                                    spacing: 0.45 * AdaptiveMetrics.em;
+                                    Text { text: root.detail-kp-rating; color: Theme.accent; font-size: AdaptiveMetrics.font-body; font-weight: 800; vertical-alignment: center; }
+                                    Text { text: "КП"; color: #CBD5E1; font-size: 0.74 * AdaptiveMetrics.em; font-weight: 700; vertical-alignment: center; }
                                 }
                             }
                             if root.detail-age-limit != "": Rectangle {
-                                height: 34px;
-                                border-radius: 8px;
+                                height: AdaptiveMetrics.btn-h-sm;
+                                border-radius: 0.55 * AdaptiveMetrics.em;
                                 background: #00000080;
                                 border-width: 1px;
-                                border-color: #FFFFFF66;
+                                border-color: #FFFFFF44;
                                 HorizontalLayout {
-                                    padding-left: 12px;
-                                    padding-right: 12px;
-                                    Text { text: root.detail-age-limit; color: #FFFFFF; font-size: 14px; font-weight: 700; vertical-alignment: center; }
+                                    padding-left: 0.8 * AdaptiveMetrics.em;
+                                    padding-right: 0.8 * AdaptiveMetrics.em;
+                                    Text { text: root.detail-age-limit; color: #FFFFFF; font-size: AdaptiveMetrics.font-small; font-weight: 700; vertical-alignment: center; }
                                 }
                             }
                         }
@@ -204,21 +205,21 @@ export component DetailView inherits ScrollView {
                         if root.detail-runtime != "" || root.detail-genres != "": Text {
                             text: root.detail-runtime + (root.detail-runtime != "" && root.detail-genres != "" ? "  •  " : "") + root.detail-genres;
                             color: Theme.text-secondary;
-                            font-size: clamp(avail-w * 0.014, 13px, 16px);
+                            font-size: AdaptiveMetrics.font-body;
                             wrap: word-wrap;
                         }
 
                         if root.detail-card.overview != "": Rectangle {
-                            border-radius: 12px;
+                            border-radius: 0.8 * AdaptiveMetrics.em;
                             background: #00000075;
                             VerticalLayout {
-                                padding: 14px;
-                                spacing: 6px;
-                                Text { text: "Подробно"; color: #FFFFFF; font-size: 18px; font-weight: 700; }
+                                padding: 0.9 * AdaptiveMetrics.em;
+                                spacing: 0.4 * AdaptiveMetrics.em;
+                                Text { text: "Подробно"; color: #FFFFFF; font-size: AdaptiveMetrics.font-subtitle; font-weight: 700; }
                                 Text {
                                     text: root.detail-card.overview;
                                     color: #F1F5F9;
-                                    font-size: clamp(avail-w * 0.014, 13px, 16px);
+                                    font-size: AdaptiveMetrics.font-body;
                                     wrap: word-wrap;
                                 }
                             }
@@ -226,22 +227,23 @@ export component DetailView inherits ScrollView {
 
                         HorizontalLayout {
                             spacing: pad;
-                            padding-top: 4px;
+                            padding-top: 0.25 * AdaptiveMetrics.em;
                             alignment: start;
                             if root.detail-release-date != "": VerticalLayout {
-                                spacing: 3px;
-                                Text { text: "Дата релиза"; color: Theme.text-muted; font-size: 12px; }
-                                Text { text: root.detail-release-date; color: #FFFFFF; font-size: 14px; font-weight: 600; }
+                                spacing: 0.2 * AdaptiveMetrics.em;
+                                Text { text: "Дата релиза"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; }
+                                Text { text: root.detail-release-date; color: #FFFFFF; font-size: AdaptiveMetrics.font-body; font-weight: 600; overflow: elide; }
                             }
                             if root.detail-budget != "": VerticalLayout {
-                                spacing: 3px;
-                                Text { text: "Бюджет"; color: Theme.text-muted; font-size: 12px; }
-                                Text { text: root.detail-budget; color: #FFFFFF; font-size: 14px; font-weight: 600; }
+                                spacing: 0.2 * AdaptiveMetrics.em;
+                                Text { text: "Бюджет"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; }
+                                Text { text: root.detail-budget; color: #FFFFFF; font-size: AdaptiveMetrics.font-body; font-weight: 600; overflow: elide; }
                             }
                             if root.detail-director != "": VerticalLayout {
-                                spacing: 3px;
-                                Text { text: "Режиссёр"; color: Theme.text-muted; font-size: 12px; }
-                                Text { text: root.detail-director; color: #FFFFFF; font-size: 14px; font-weight: 600; }
+                                horizontal-stretch: 1;
+                                spacing: 0.2 * AdaptiveMetrics.em;
+                                Text { text: "Режиссёр"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; }
+                                Text { text: root.detail-director; color: #FFFFFF; font-size: AdaptiveMetrics.font-body; font-weight: 600; overflow: elide; }
                             }
                         }
                     }
@@ -256,12 +258,10 @@ export component DetailView inherits ScrollView {
                         Rectangle {
                             width: root.poster-w;
                             height: root.poster-h;
-                            border-radius: 14px;
+                            border-radius: 0.9 * AdaptiveMetrics.em;
                             clip: true;
                             background: Theme.surface;
-                            border-width: 1px;
-                            border-color: Theme.border;
-                            drop-shadow-blur: 18px;
+                            drop-shadow-blur: 1.2 * AdaptiveMetrics.em;
                             drop-shadow-color: #000000AA;
 
                             Image {
@@ -276,7 +276,7 @@ export component DetailView inherits ScrollView {
                     Text {
                         text: root.detail-card.title;
                         color: #FFFFFF;
-                        font-size: clamp(avail-w * 0.052, 20px, 28px);
+                        font-size: clamp(avail-w * 0.052, 1.3 * AdaptiveMetrics.em, 1.85 * AdaptiveMetrics.em);
                         font-weight: 800;
                         wrap: word-wrap;
                         horizontal-alignment: center;
@@ -285,52 +285,52 @@ export component DetailView inherits ScrollView {
                     if root.detail-card.year != "" || root.detail-countries != "": Text {
                         text: root.detail-card.year + (root.detail-countries != "" ? ",  " + root.detail-countries : "");
                         color: Theme.text-secondary;
-                        font-size: 13px;
+                        font-size: AdaptiveMetrics.font-small;
                         wrap: word-wrap;
                         horizontal-alignment: center;
                     }
 
                     HorizontalLayout {
-                        spacing: 8px;
+                        spacing: 0.55 * AdaptiveMetrics.em;
                         alignment: center;
                         if root.detail-card.rating != "": Rectangle {
-                            height: 30px;
-                            border-radius: 8px;
+                            height: AdaptiveMetrics.btn-h-sm;
+                            border-radius: 0.55 * AdaptiveMetrics.em;
                             background: #00000080;
                             border-width: 1px;
-                            border-color: #FFFFFF66;
+                            border-color: #FFFFFF44;
                             HorizontalLayout {
-                                padding-left: 10px;
-                                padding-right: 10px;
-                                spacing: 6px;
-                                Text { text: root.detail-card.rating; color: #FFFFFF; font-size: 14px; font-weight: 800; vertical-alignment: center; }
-                                Text { text: "TMDB"; color: #CBD5E1; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                                padding-left: 0.65 * AdaptiveMetrics.em;
+                                padding-right: 0.65 * AdaptiveMetrics.em;
+                                spacing: 0.4 * AdaptiveMetrics.em;
+                                Text { text: root.detail-card.rating; color: #FFFFFF; font-size: AdaptiveMetrics.font-body; font-weight: 800; vertical-alignment: center; }
+                                Text { text: "TMDB"; color: #CBD5E1; font-size: 0.72 * AdaptiveMetrics.em; font-weight: 700; vertical-alignment: center; }
                             }
                         }
                         if root.detail-kp-rating != "": Rectangle {
-                            height: 30px;
-                            border-radius: 8px;
+                            height: AdaptiveMetrics.btn-h-sm;
+                            border-radius: 0.55 * AdaptiveMetrics.em;
                             background: #00000080;
                             border-width: 1.5px;
                             border-color: Theme.accent;
                             HorizontalLayout {
-                                padding-left: 10px;
-                                padding-right: 10px;
-                                spacing: 6px;
-                                Text { text: root.detail-kp-rating; color: Theme.accent; font-size: 14px; font-weight: 800; vertical-alignment: center; }
-                                Text { text: "КП"; color: #CBD5E1; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                                padding-left: 0.65 * AdaptiveMetrics.em;
+                                padding-right: 0.65 * AdaptiveMetrics.em;
+                                spacing: 0.4 * AdaptiveMetrics.em;
+                                Text { text: root.detail-kp-rating; color: Theme.accent; font-size: AdaptiveMetrics.font-body; font-weight: 800; vertical-alignment: center; }
+                                Text { text: "КП"; color: #CBD5E1; font-size: 0.72 * AdaptiveMetrics.em; font-weight: 700; vertical-alignment: center; }
                             }
                         }
                         if root.detail-age-limit != "": Rectangle {
-                            height: 30px;
-                            border-radius: 8px;
+                            height: AdaptiveMetrics.btn-h-sm;
+                            border-radius: 0.55 * AdaptiveMetrics.em;
                             background: #00000080;
                             border-width: 1px;
-                            border-color: #FFFFFF66;
+                            border-color: #FFFFFF44;
                             HorizontalLayout {
-                                padding-left: 10px;
-                                padding-right: 10px;
-                                Text { text: root.detail-age-limit; color: #FFFFFF; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                                padding-left: 0.65 * AdaptiveMetrics.em;
+                                padding-right: 0.65 * AdaptiveMetrics.em;
+                                Text { text: root.detail-age-limit; color: #FFFFFF; font-size: AdaptiveMetrics.font-small; font-weight: 700; vertical-alignment: center; }
                             }
                         }
                     }
@@ -338,22 +338,22 @@ export component DetailView inherits ScrollView {
                     if root.detail-runtime != "" || root.detail-genres != "": Text {
                         text: root.detail-runtime + (root.detail-runtime != "" && root.detail-genres != "" ? "  •  " : "") + root.detail-genres;
                         color: Theme.text-secondary;
-                        font-size: 13px;
+                        font-size: AdaptiveMetrics.font-small;
                         wrap: word-wrap;
                         horizontal-alignment: center;
                     }
 
                     if root.detail-card.overview != "": Rectangle {
-                        border-radius: 12px;
+                        border-radius: 0.8 * AdaptiveMetrics.em;
                         background: #00000075;
                         VerticalLayout {
-                            padding: 12px;
-                            spacing: 6px;
-                            Text { text: "Подробно"; color: #FFFFFF; font-size: 16px; font-weight: 700; }
+                            padding: 0.8 * AdaptiveMetrics.em;
+                            spacing: 0.4 * AdaptiveMetrics.em;
+                            Text { text: "Подробно"; color: #FFFFFF; font-size: AdaptiveMetrics.font-subtitle; font-weight: 700; }
                             Text {
                                 text: root.detail-card.overview;
                                 color: #F1F5F9;
-                                font-size: 13px;
+                                font-size: AdaptiveMetrics.font-small;
                                 wrap: word-wrap;
                             }
                         }
@@ -363,12 +363,12 @@ export component DetailView inherits ScrollView {
                 // Action buttons (wide: 1 row, compact: 2 full-width rows)
                 if !AdaptiveMetrics.is-compact: HorizontalLayout {
                     spacing: gap;
-                    padding-top: 4px;
+                    padding-top: 0.25 * AdaptiveMetrics.em;
                     alignment: start;
 
                     Rectangle {
                         height: AdaptiveMetrics.btn-h;
-                        width: watch_hl.preferred-width + AdaptiveMetrics.gap;
+                        width: watch_hl.preferred-width;
                         border-radius: self.height / 2;
                         background: watch_ta.has-hover ? #E5E7EB : #FFFFFF;
                         watch_hl := HorizontalLayout {
@@ -377,12 +377,14 @@ export component DetailView inherits ScrollView {
                             spacing: AdaptiveMetrics.gap * 0.8;
                             alignment: center;
                             Rectangle {
-                                width: 12px;
-                                height: 14px;
+                                width: 0.8 * AdaptiveMetrics.em;
+                                height: 0.92 * AdaptiveMetrics.em;
                                 y: (parent.height - self.height) / 2;
                                 Path {
-                                    width: 12px;
-                                    height: 14px;
+                                    width: 100%;
+                                    height: 100%;
+                                    viewbox-width: 12;
+                                    viewbox-height: 14;
                                     fill: #141517;
                                     MoveTo { x: 0; y: 0; }
                                     LineTo { x: 12; y: 7; }
@@ -450,22 +452,24 @@ export component DetailView inherits ScrollView {
                     HorizontalLayout {
                         spacing: gap;
                         Rectangle {
-                            height: 42px;
+                            height: AdaptiveMetrics.btn-h;
                             horizontal-stretch: 1;
-                            border-radius: 21px;
+                            border-radius: self.height / 2;
                             background: cwatch_ta.has-hover ? #E5E7EB : #FFFFFF;
                             HorizontalLayout {
-                                padding-left: 14px;
-                                padding-right: 14px;
-                                spacing: 8px;
+                                padding-left: 0.9 * AdaptiveMetrics.em;
+                                padding-right: 0.9 * AdaptiveMetrics.em;
+                                spacing: 0.55 * AdaptiveMetrics.em;
                                 alignment: center;
                                 Rectangle {
-                                    width: 11px;
-                                    height: 13px;
-                                    y: 14px;
+                                    width: 0.75 * AdaptiveMetrics.em;
+                                    height: 0.88 * AdaptiveMetrics.em;
+                                    y: (parent.height - self.height) / 2;
                                     Path {
-                                        width: 11px;
-                                        height: 13px;
+                                        width: 100%;
+                                        height: 100%;
+                                        viewbox-width: 11;
+                                        viewbox-height: 13;
                                         fill: #141517;
                                         MoveTo { x: 0; y: 0; }
                                         LineTo { x: 11; y: 6.5; }
@@ -476,7 +480,7 @@ export component DetailView inherits ScrollView {
                                 Text {
                                     text: root.detail-resume-label != "" ? "Продолжить (" + root.detail-resume-label + ")" : "Смотреть";
                                     color: #141517;
-                                    font-size: 14px;
+                                    font-size: AdaptiveMetrics.font-body;
                                     font-weight: 800;
                                     vertical-alignment: center;
                                     overflow: elide;
@@ -495,9 +499,9 @@ export component DetailView inherits ScrollView {
                         }
                         if root.detail-resume-label != "": GhostButton {
                             text: "Сначала";
-                            height: 42px;
-                            border-radius: 21px;
-                            min-width: 90px;
+                            height: AdaptiveMetrics.btn-h;
+                            border-radius: self.height / 2;
+                            min-width: 6.0 * AdaptiveMetrics.em;
                             clicked => { root.quick-watch(); }
                         }
                     }
@@ -505,8 +509,8 @@ export component DetailView inherits ScrollView {
                         spacing: gap;
                         GhostButton {
                             text: "Раздачи";
-                            height: 40px;
-                            border-radius: 20px;
+                            height: AdaptiveMetrics.btn-h;
+                            border-radius: self.height / 2;
                             horizontal-stretch: 1;
                             clicked => { root.open-torrent-picker(); }
                         }
@@ -543,18 +547,18 @@ export component DetailView inherits ScrollView {
         if root.is-loading: HorizontalLayout {
             alignment: center;
             padding: gap;
-            spacing: 12px;
+            spacing: 0.8 * AdaptiveMetrics.em;
             Image {
                 source: @image-url("../../assets/lamp_loader.png");
-                width: 40px;
-                height: 52px;
+                width: 2.6 * AdaptiveMetrics.em;
+                height: 3.4 * AdaptiveMetrics.em;
                 image-fit: contain;
                 opacity: 0.2 + 0.8 * abs(sin(animation-tick() * 180deg / 1s));
             }
             Text {
                 text: "Загрузка информации...";
                 color: Theme.text-secondary;
-                font-size: 15px;
+                font-size: AdaptiveMetrics.font-body;
                 font-weight: 600;
                 vertical-alignment: center;
             }
@@ -576,12 +580,12 @@ export component DetailView inherits ScrollView {
             if root.detail-ai-recs-loading: Text {
                 text: "AI подбирает похожие фильмы...";
                 color: Theme.text-muted;
-                font-size: 14px;
+                font-size: AdaptiveMetrics.font-body;
             }
             if root.detail-ai-recs-error != "": Text {
                 text: root.detail-ai-recs-error;
                 color: Theme.accent;
-                font-size: 14px;
+                font-size: AdaptiveMetrics.font-body;
                 wrap: word-wrap;
             }
             if root.detail-ai-recs.length > 0: CinemaRow {
@@ -597,37 +601,37 @@ export component DetailView inherits ScrollView {
             spacing: gap;
 
             Rectangle {
-                height: 44px;
-                border-radius: 10px;
+                height: AdaptiveMetrics.btn-h;
+                border-radius: 0.65 * AdaptiveMetrics.em;
                 background: cast_hdr_ta.has-hover ? Theme.surface-hover : Theme.surface;
                 border-width: 1px;
-                border-color: root.cast-expanded ? Theme.accent : Theme.border;
+                border-color: root.cast-expanded ? Theme.accent : Theme.border-subtle;
 
                 HorizontalLayout {
-                    padding-left: 14px;
-                    padding-right: 14px;
-                    spacing: 10px;
+                    padding-left: 0.9 * AdaptiveMetrics.em;
+                    padding-right: 0.9 * AdaptiveMetrics.em;
+                    spacing: 0.65 * AdaptiveMetrics.em;
                     alignment: space-between;
 
                     Text {
                         horizontal-stretch: 1;
                         text: "Создатели и актёры (" + (root.detail-crew.length + root.detail-cast-people.length) + ")";
                         color: Theme.text;
-                        font-size: 15px;
+                        font-size: AdaptiveMetrics.font-body;
                         font-weight: 700;
                         vertical-alignment: center;
                         overflow: elide;
                     }
 
                     Rectangle {
-                        width: 14px;
-                        height: 14px;
-                        y: 15px;
+                        width: 0.9 * AdaptiveMetrics.em;
+                        height: 0.9 * AdaptiveMetrics.em;
+                        y: (parent.height - self.height) / 2;
                         Path {
-                            width: 10px;
-                            height: 10px;
-                            x: 2px;
-                            y: 2px;
+                            width: 0.65 * AdaptiveMetrics.em;
+                            height: 0.65 * AdaptiveMetrics.em;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
                             viewbox-width: 10;
                             viewbox-height: 10;
                             stroke: Theme.text-muted;
@@ -646,18 +650,18 @@ export component DetailView inherits ScrollView {
 
             if root.cast-expanded && root.detail-crew.length > 0: VerticalLayout {
                 spacing: gap;
-                Text { text: "Создатели"; color: Theme.text-secondary; font-size: 15px; font-weight: 700; }
+                Text { text: "Создатели"; color: Theme.text-secondary; font-size: AdaptiveMetrics.font-body; font-weight: 700; }
                 VerticalLayout {
                     spacing: gap;
                     for ridx in 4: HorizontalLayout {
                         visible: ridx * root.person-cols < root.detail-crew.length;
-                        height: ridx * root.person-cols < root.detail-crew.length ? 162px : 0px;
+                        height: ridx * root.person-cols < root.detail-crew.length ? root.person-cell-h : 0px;
                         spacing: gap;
                         alignment: start;
                         for col in root.person-cols: Rectangle {
                             visible: (ridx * root.person-cols + col) < root.detail-crew.length;
-                            width: (ridx * root.person-cols + col) < root.detail-crew.length ? 112px : 0px;
-                            height: (ridx * root.person-cols + col) < root.detail-crew.length ? 162px : 0px;
+                            width: (ridx * root.person-cols + col) < root.detail-crew.length ? root.person-cell-w : 0px;
+                            height: (ridx * root.person-cols + col) < root.detail-crew.length ? root.person-cell-h : 0px;
                             if (ridx * root.person-cols + col) < root.detail-crew.length: PersonCard {
                                 person: root.detail-crew[ridx * root.person-cols + col];
                                 clicked => { root.open-person(root.detail-crew[ridx * root.person-cols + col]); }
@@ -669,18 +673,18 @@ export component DetailView inherits ScrollView {
 
             if root.cast-expanded && root.detail-cast-people.length > 0: VerticalLayout {
                 spacing: gap;
-                Text { text: "Актёры"; color: Theme.text-secondary; font-size: 15px; font-weight: 700; }
+                Text { text: "Актёры"; color: Theme.text-secondary; font-size: AdaptiveMetrics.font-body; font-weight: 700; }
                 VerticalLayout {
                     spacing: gap;
                     for ridx in 6: HorizontalLayout {
                         visible: ridx * root.person-cols < root.detail-cast-people.length;
-                        height: ridx * root.person-cols < root.detail-cast-people.length ? 162px : 0px;
+                        height: ridx * root.person-cols < root.detail-cast-people.length ? root.person-cell-h : 0px;
                         spacing: gap;
                         alignment: start;
                         for col in root.person-cols: Rectangle {
                             visible: (ridx * root.person-cols + col) < root.detail-cast-people.length;
-                            width: (ridx * root.person-cols + col) < root.detail-cast-people.length ? 112px : 0px;
-                            height: (ridx * root.person-cols + col) < root.detail-cast-people.length ? 162px : 0px;
+                            width: (ridx * root.person-cols + col) < root.detail-cast-people.length ? root.person-cell-w : 0px;
+                            height: (ridx * root.person-cols + col) < root.detail-cast-people.length ? root.person-cell-h : 0px;
                             if (ridx * root.person-cols + col) < root.detail-cast-people.length: PersonCard {
                                 person: root.detail-cast-people[ridx * root.person-cols + col];
                                 clicked => { root.open-person(root.detail-cast-people[ridx * root.person-cols + col]); }
@@ -708,14 +712,14 @@ export component DetailView inherits ScrollView {
                 spacing: 0px;
                 for ridx in 10: HorizontalLayout {
                     visible: ridx * root.season-cols < root.detail-seasons.length;
-                    height: ridx * root.season-cols < root.detail-seasons.length ? (34px + gap) : 0px;
+                    height: ridx * root.season-cols < root.detail-seasons.length ? (AdaptiveMetrics.btn-h-sm + gap) : 0px;
                     padding-bottom: ridx * root.season-cols < root.detail-seasons.length ? gap : 0px;
                     spacing: gap;
                     alignment: start;
                     for col in root.season-cols: Rectangle {
                         visible: (ridx * root.season-cols + col) < root.detail-seasons.length;
                         width: (ridx * root.season-cols + col) < root.detail-seasons.length ? root.season-w : 0px;
-                        height: (ridx * root.season-cols + col) < root.detail-seasons.length ? 34px : 0px;
+                        height: (ridx * root.season-cols + col) < root.detail-seasons.length ? AdaptiveMetrics.btn-h-sm : 0px;
                         if (ridx * root.season-cols + col) < root.detail-seasons.length: FilterChip {
                             width: 100%;
                             text: "Сезон " + root.detail-seasons[ridx * root.season-cols + col];
@@ -729,11 +733,11 @@ export component DetailView inherits ScrollView {
             VerticalLayout {
                 spacing: gap;
                 for ep in root.detail-episodes: Rectangle {
-                    height: 50px;
-                    border-radius: 10px;
+                    height: AdaptiveMetrics.row-h;
+                    border-radius: 0.65 * AdaptiveMetrics.em;
                     background: ep.current ? #FF6B001C : (ep_ta.has-hover ? Theme.surface-hover : Theme.surface);
                     border-width: 1px;
-                    border-color: ep.current ? Theme.accent : Theme.border;
+                    border-color: ep.current ? Theme.accent : Theme.border-subtle;
                     ep_ta := TouchArea {
                         width: 100%;
                         height: 100%;
@@ -741,40 +745,42 @@ export component DetailView inherits ScrollView {
                         clicked => { root.select-episode(ep.season, ep.episode); }
                     }
                     HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: 12px;
+                        padding-left: 0.9 * AdaptiveMetrics.em;
+                        padding-right: 0.9 * AdaptiveMetrics.em;
+                        spacing: 0.8 * AdaptiveMetrics.em;
                         alignment: space-between;
 
                         Text {
                             horizontal-stretch: 1;
                             text: ep.episode + ". " + ep.title;
                             color: ep.watched ? Theme.text-muted : Theme.text;
-                            font-size: 14px;
+                            font-size: AdaptiveMetrics.font-body;
                             font-weight: ep.current ? 700 : 500;
                             vertical-alignment: center;
                             overflow: elide;
                         }
 
                         HorizontalLayout {
-                            spacing: 10px;
+                            spacing: 0.65 * AdaptiveMetrics.em;
                             if !AdaptiveMetrics.is-compact: Text {
                                 text: ep.air-date;
                                 color: Theme.text-muted;
-                                font-size: 12px;
+                                font-size: AdaptiveMetrics.font-small;
                                 vertical-alignment: center;
                             }
                             Rectangle {
-                                width: 28px;
-                                height: 28px;
-                                y: 11px;
-                                border-radius: 14px;
+                                width: 1.85 * AdaptiveMetrics.em;
+                                height: 1.85 * AdaptiveMetrics.em;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: self.height / 2;
                                 background: ep.watched ? Theme.rating-good : (chk_ta.has-hover ? #FFFFFF22 : #FFFFFF10);
                                 Path {
-                                    width: 12px;
-                                    height: 10px;
-                                    x: 8px;
-                                    y: 9px;
+                                    width: 0.8 * AdaptiveMetrics.em;
+                                    height: 0.65 * AdaptiveMetrics.em;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    viewbox-width: 12;
+                                    viewbox-height: 10;
                                     stroke: ep.watched ? #FFFFFF : Theme.text-muted;
                                     stroke-width: 2px;
                                     MoveTo { x: 1; y: 5; }

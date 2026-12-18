@@ -1,6 +1,6 @@
 [package]
 name = "kinolampa-android"
-version = "0.6.0"
+version = "0.7.0-alpha.1"
 edition = "2021"
 authors = ["npantyukhin@gmail.com"]
 license = "MIT"

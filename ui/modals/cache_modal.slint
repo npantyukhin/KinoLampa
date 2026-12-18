@@ -12,13 +12,13 @@ export component CacheModal inherits BaseModal {
     callback clear-all();
 
     title: "Кэш фильмов и сериалов на диске";
-    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.52, 360px, 640px);
-    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.66, 360px, 520px);
+    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.52, 23.5 * AdaptiveMetrics.em, 42 * AdaptiveMetrics.em);
+    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.66, 23.5 * AdaptiveMetrics.em, 34 * AdaptiveMetrics.em);
 
     Text {
         text: root.cache-summary;
         color: Theme.accent;
-        font-size: 12px;
+        font-size: AdaptiveMetrics.font-small;
         font-weight: 600;
     }
 
@@ -27,7 +27,7 @@ export component CacheModal inherits BaseModal {
         Text {
             text: "Кэш пуст. Загруженные при просмотре фильмы и серии будут отображаться здесь.";
             color: Theme.text-muted;
-            font-size: 13px;
+            font-size: AdaptiveMetrics.font-body;
             horizontal-alignment: center;
             vertical-alignment: center;
             wrap: word-wrap;
@@ -37,46 +37,44 @@ export component CacheModal inherits BaseModal {
     if root.cache-items.length > 0: ScrollView {
         vertical-stretch: 1;
         VerticalLayout {
-            spacing: 8px;
+            spacing: AdaptiveMetrics.gap * 0.6;
             alignment: start;
             for ci in root.cache-items: Rectangle {
-                height: 58px;
-                border-radius: 10px;
+                height: 3.8 * AdaptiveMetrics.em;
+                border-radius: 0.65 * AdaptiveMetrics.em;
                 background: #24272D;
-                border-width: 1px;
-                border-color: Theme.border-subtle;
                 HorizontalLayout {
-                    padding-left: 14px;
-                    padding-right: 12px;
-                    spacing: 12px;
+                    padding-left: 0.9 * AdaptiveMetrics.em;
+                    padding-right: 0.8 * AdaptiveMetrics.em;
+                    spacing: 0.8 * AdaptiveMetrics.em;
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
-                        spacing: 2px;
+                        spacing: 0.15 * AdaptiveMetrics.em;
                         Text {
                             text: ci.title;
                             color: #FFFFFF;
-                            font-size: 13px;
+                            font-size: AdaptiveMetrics.font-body;
                             font-weight: 700;
                             overflow: elide;
                         }
                         Text {
                             text: ci.subtitle + "  •  " + ci.size-label;
                             color: Theme.text-muted;
-                            font-size: 11px;
+                            font-size: AdaptiveMetrics.font-small;
                             overflow: elide;
                         }
                     }
                     Rectangle {
-                        width: 78px;
-                        height: 30px;
-                        y: 14px;
-                        border-radius: 8px;
+                        width: 5.1 * AdaptiveMetrics.em;
+                        height: 2.0 * AdaptiveMetrics.em;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 0.55 * AdaptiveMetrics.em;
                         background: del_ci_ta.has-hover ? #EF4444 : #3A1C1C;
                         Text {
                             text: "Удалить";
                             color: #FFFFFF;
-                            font-size: 11px;
+                            font-size: AdaptiveMetrics.font-small;
                             font-weight: 700;
                             horizontal-alignment: center;
                             vertical-alignment: center;

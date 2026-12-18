@@ -11,13 +11,13 @@ export component NotificationsModal inherits BaseModal {
     callback mark-read();
 
     title: "Новые серии";
-    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.45, 340px, 540px);
-    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.66, 360px, 520px);
+    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.45, 22.5 * AdaptiveMetrics.em, 35.5 * AdaptiveMetrics.em);
+    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.66, 23.5 * AdaptiveMetrics.em, 34 * AdaptiveMetrics.em);
 
     if root.loading: Text {
         text: "Проверка новых серий...";
         color: Theme.text-secondary;
-        font-size: 14px;
+        font-size: AdaptiveMetrics.font-body;
         horizontal-alignment: center;
     }
 
@@ -27,7 +27,7 @@ export component NotificationsModal inherits BaseModal {
         Text {
             text: "Новых серий за последние 30 дней не найдено.";
             color: Theme.text-muted;
-            font-size: 14px;
+            font-size: AdaptiveMetrics.font-body;
             wrap: word-wrap;
             horizontal-alignment: center;
         }
@@ -36,40 +36,40 @@ export component NotificationsModal inherits BaseModal {
     if root.items.length > 0: ScrollView {
         vertical-stretch: 1;
         VerticalLayout {
-            spacing: 8px;
+            spacing: AdaptiveMetrics.gap * 0.6;
             for n in root.items: Rectangle {
-                height: 58px;
-                border-radius: 10px;
+                height: 3.8 * AdaptiveMetrics.em;
+                border-radius: 0.65 * AdaptiveMetrics.em;
                 background: n.unread ? #FF6B0020 : (nt_ta.has-hover ? Theme.surface-hover : Theme.surface);
                 border-width: 1px;
-                border-color: n.unread ? Theme.accent : Theme.border-subtle;
+                border-color: n.unread ? Theme.accent : transparent;
                 HorizontalLayout {
-                    padding-left: 14px;
-                    padding-right: 14px;
-                    spacing: 12px;
+                    padding-left: 0.9 * AdaptiveMetrics.em;
+                    padding-right: 0.9 * AdaptiveMetrics.em;
+                    spacing: 0.8 * AdaptiveMetrics.em;
                     alignment: space-between;
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
-                        spacing: 3px;
+                        spacing: 0.2 * AdaptiveMetrics.em;
                         Text {
                             text: n.title;
                             color: Theme.text;
-                            font-size: 15px;
+                            font-size: AdaptiveMetrics.font-body;
                             font-weight: n.unread ? 700 : 500;
                             overflow: elide;
                         }
                         Text {
                             text: n.episode-label;
                             color: Theme.text-secondary;
-                            font-size: 12px;
+                            font-size: AdaptiveMetrics.font-small;
                             overflow: elide;
                         }
                     }
                     Text {
                         text: n.air-date;
                         color: n.unread ? Theme.accent : Theme.text-muted;
-                        font-size: 12px;
+                        font-size: AdaptiveMetrics.font-small;
                         font-weight: 600;
                         vertical-alignment: center;
                     }

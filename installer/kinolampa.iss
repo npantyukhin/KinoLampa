@@ -2,7 +2,7 @@
 ; Author: npantyukhin@gmail.com
 
 #define MyAppName "Kinolampa"
-#define MyAppVersion "0.6.0"
+#define MyAppVersion "0.7.0-alpha.1"
 #define MyAppPublisher "npantyukhin@gmail.com"
 #define MyAppExeName "kinolampa.exe"
 

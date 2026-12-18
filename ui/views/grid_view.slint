@@ -14,8 +14,8 @@ export component GridView inherits ScrollView {
     in property <string> catalog-origin: "";
     in property <string> catalog-genre: "";
     in property <int> grid-cols: 4;
-    in property <length> card-width: 196px;
-    in property <length> card-height: 346px;
+    in property <length> card-width: 12.8 * AdaptiveMetrics.em;
+    in property <length> card-height: 22.8 * AdaptiveMetrics.em;
     in-out property <length> scroll-y <=> self.content-y;
 
     callback load-catalog(string, string, string, string, int);
@@ -25,9 +25,9 @@ export component GridView inherits ScrollView {
     callback remove-from-history(CardData);
     callback load-more();
 
-    property <length> avail-w: max(220px, root.visible-width - AdaptiveMetrics.page-padding * 2);
+    property <length> avail-w: max(14 * AdaptiveMetrics.em, root.visible-width - AdaptiveMetrics.page-padding * 2 - 1.1 * AdaptiveMetrics.em);
     property <length> chip-gap: AdaptiveMetrics.gap;
-    property <length> chip-min-w: clamp(avail-w * 0.115, 108px, 132px);
+    property <length> chip-min-w: clamp(avail-w * 0.115, 7.1 * AdaptiveMetrics.em, 8.8 * AdaptiveMetrics.em);
     property <int> chip-cols: max(2, min(8, floor((avail-w + chip-gap) / (chip-min-w + chip-gap))));
     property <length> chip-w: (avail-w - (chip-cols - 1) * chip-gap) / chip-cols;
 
@@ -62,6 +62,7 @@ export component GridView inherits ScrollView {
     vertical-scrollbar-policy: always-on;
 
     VerticalLayout {
+        width: root.visible-width;
         padding: AdaptiveMetrics.page-padding;
         spacing: AdaptiveMetrics.gap * 1.4;
 
@@ -70,20 +71,21 @@ export component GridView inherits ScrollView {
             color: Theme.text;
             font-size: AdaptiveMetrics.font-title;
             font-weight: 700;
+            overflow: elide;
         }
 
         if root.active-tab == "movies" || root.active-tab == "series": VerticalLayout {
             spacing: 0px;
             for ridx in 4: HorizontalLayout {
                 visible: ridx * root.chip-cols < root.filters.length;
-                height: ridx * root.chip-cols < root.filters.length ? (34px + root.chip-gap) : 0px;
+                height: ridx * root.chip-cols < root.filters.length ? (AdaptiveMetrics.btn-h-sm + root.chip-gap) : 0px;
                 padding-bottom: ridx * root.chip-cols < root.filters.length ? root.chip-gap : 0px;
                 spacing: root.chip-gap;
                 alignment: start;
                 for col in root.chip-cols: Rectangle {
                     visible: (ridx * root.chip-cols + col) < root.filters.length;
                     width: (ridx * root.chip-cols + col) < root.filters.length ? root.chip-w : 0px;
-                    height: (ridx * root.chip-cols + col) < root.filters.length ? 34px : 0px;
+                    height: (ridx * root.chip-cols + col) < root.filters.length ? AdaptiveMetrics.btn-h-sm : 0px;
                     if (ridx * root.chip-cols + col) < root.filters.length: FilterChip {
                         width: 100%;
                         text: root.filters[ridx * root.chip-cols + col].label;
@@ -105,7 +107,7 @@ export component GridView inherits ScrollView {
         if !root.is-loading && root.items.length == 0: Text {
             text: "Список пока пуст.";
             color: Theme.text-muted;
-            font-size: 15px;
+            font-size: AdaptiveMetrics.font-subtitle;
         }
 
         // Responsive fluid grid rows
@@ -142,11 +144,11 @@ export component GridView inherits ScrollView {
 
         if root.can-load-more && !root.is-loading: HorizontalLayout {
             alignment: center;
-            padding-top: 10px;
-            padding-bottom: 16px;
+            padding-top: AdaptiveMetrics.gap;
+            padding-bottom: AdaptiveMetrics.page-padding;
             GhostButton {
                 text: "Загрузить ещё";
-                min-width: 200px;
+                min-width: 13 * AdaptiveMetrics.em;
                 clicked => { root.load-more(); }
             }
         }

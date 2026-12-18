@@ -28,8 +28,8 @@ export component StatusDropdownButton inherits Rectangle {
         padding-right: AdaptiveMetrics.gap;
         spacing: AdaptiveMetrics.gap * 0.7;
         Rectangle {
-            width: 8px * AdaptiveMetrics.ui-scale;
-            height: 8px * AdaptiveMetrics.ui-scale;
+            width: 0.55 * AdaptiveMetrics.em;
+            height: 0.55 * AdaptiveMetrics.em;
             y: (parent.height - self.height) / 2;
             border-radius: self.height / 2;
             background: root.is-all ? Theme.accent : (root.alive ? #22C55E : #EF4444);
@@ -44,14 +44,14 @@ export component StatusDropdownButton inherits Rectangle {
             overflow: elide;
         }
         Rectangle {
-            width: 12px;
-            height: 12px;
+            width: 0.8 * AdaptiveMetrics.em;
+            height: 0.8 * AdaptiveMetrics.em;
             y: (parent.height - self.height) / 2;
             Path {
-                width: 10px;
-                height: 6px;
-                x: 1px;
-                y: 3px;
+                width: 0.65 * AdaptiveMetrics.em;
+                height: 0.4 * AdaptiveMetrics.em;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
                 viewbox-width: 10;
                 viewbox-height: 6;
                 stroke: Theme.text-muted;
@@ -76,13 +76,13 @@ export component DropdownPopup inherits Rectangle {
     callback select(DropdownItem);
     callback close();
 
-    width: clamp(AdaptiveMetrics.window-width * 0.25, 220px, 340px);
-    height: min(AdaptiveMetrics.gap * 2 + root.items.length * (AdaptiveMetrics.btn-h-sm + 4px), root.max-popup-height);
-    border-radius: 12px;
+    width: clamp(AdaptiveMetrics.window-width * 0.25, 14.5 * AdaptiveMetrics.em, 22.5 * AdaptiveMetrics.em);
+    height: min(AdaptiveMetrics.gap * 2 + root.items.length * (AdaptiveMetrics.btn-h-sm + 0.3 * AdaptiveMetrics.em), root.max-popup-height);
+    border-radius: 0.8 * AdaptiveMetrics.em;
     background: #1B1E2B;
     border-width: 1px;
     border-color: Theme.border;
-    drop-shadow-blur: 18px;
+    drop-shadow-blur: 1.2 * AdaptiveMetrics.em;
     drop-shadow-color: #00000099;
 
     TouchArea {}
@@ -91,32 +91,32 @@ export component DropdownPopup inherits Rectangle {
         width: 100%;
         height: 100%;
         VerticalLayout {
-            padding: 6px;
-            spacing: 4px;
+            padding: 0.4 * AdaptiveMetrics.em;
+            spacing: 0.28 * AdaptiveMetrics.em;
             for item[idx] in root.items: Rectangle {
-                height: 36px;
-                border-radius: 8px;
+                height: AdaptiveMetrics.btn-h-sm;
+                border-radius: 0.55 * AdaptiveMetrics.em;
                 background: root.focused-idx == idx ? Theme.surface-hover
                     : (root.active-value == item.value ? #FF6B0028 : (ita.has-hover ? Theme.surface-hover : transparent));
                 border-width: root.focused-idx == idx ? 2px : 0px;
                 border-color: #FFFFFF;
 
                 HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 10px;
-                    spacing: 10px;
+                    padding-left: 0.65 * AdaptiveMetrics.em;
+                    padding-right: 0.65 * AdaptiveMetrics.em;
+                    spacing: 0.65 * AdaptiveMetrics.em;
                     if item.has-status: Rectangle {
-                        width: 9px;
-                        height: 9px;
+                        width: 0.6 * AdaptiveMetrics.em;
+                        height: 0.6 * AdaptiveMetrics.em;
                         y: (parent.height - self.height) / 2;
-                        border-radius: 5px;
+                        border-radius: self.height / 2;
                         background: item.value == "all" ? Theme.accent : (item.alive ? #22C55E : #EF4444);
                     }
                     Text {
                         horizontal-stretch: 1;
                         text: item.label;
                         color: Theme.text;
-                        font-size: 13px;
+                        font-size: AdaptiveMetrics.font-body;
                         font-weight: root.active-value == item.value ? 700 : 500;
                         vertical-alignment: center;
                         overflow: elide;
@@ -124,7 +124,7 @@ export component DropdownPopup inherits Rectangle {
                     if item.badge != "": Text {
                         text: item.badge;
                         color: item.has-status && !item.alive ? #EF4444 : Theme.text-muted;
-                        font-size: 12px;
+                        font-size: AdaptiveMetrics.font-small;
                         vertical-alignment: center;
                     }
                 }

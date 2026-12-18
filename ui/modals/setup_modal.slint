@@ -21,47 +21,46 @@ export component SetupModal inherits BaseModal {
     callback finish-setup();
 
     title: "Настройка Kinolampa";
-    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.62, 420px, 740px);
-    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.88, 500px, 780px);
+    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.62, 28 * AdaptiveMetrics.em, 48.5 * AdaptiveMetrics.em);
+    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.88, 32.5 * AdaptiveMetrics.em, 51 * AdaptiveMetrics.em);
 
     Text {
         text: "Скачайте необходимые компоненты в один клик (или выберите внешний плеер) и задайте режим кэширования торрентов.";
         color: Theme.text-muted;
-        font-size: 13px;
+        font-size: AdaptiveMetrics.font-small;
         wrap: word-wrap;
     }
 
     ScrollView {
         vertical-stretch: 1;
         VerticalLayout {
-            spacing: 12px;
+            spacing: AdaptiveMetrics.gap;
 
             // 1. TorrServer block
             Rectangle {
-                border-radius: 10px;
+                border-radius: 0.65 * AdaptiveMetrics.em;
                 background: Theme.surface;
-                border-width: 1px;
-                border-color: Theme.border;
 
                 HorizontalLayout {
-                    padding: 14px;
-                    spacing: 14px;
+                    padding: 0.9 * AdaptiveMetrics.em;
+                    spacing: 0.9 * AdaptiveMetrics.em;
                     alignment: space-between;
 
                     VerticalLayout {
                         horizontal-stretch: 1;
-                        spacing: 4px;
+                        alignment: center;
+                        spacing: 0.25 * AdaptiveMetrics.em;
                         Text {
                             text: "1. TorrServer — " + (root.has-torrserver ? "Установлен ✓" : "Не найден");
                             color: root.has-torrserver ? Theme.rating-good : Theme.text;
-                            font-size: 14px;
+                            font-size: AdaptiveMetrics.font-body;
                             font-weight: 600;
                             wrap: word-wrap;
                         }
                         Text {
                             text: "Движок потокового воспроизведения торрентов (1080p и 4K Remux).";
                             color: Theme.text-muted;
-                            font-size: 12px;
+                            font-size: AdaptiveMetrics.font-small;
                             wrap: word-wrap;
                         }
                     }
@@ -69,7 +68,9 @@ export component SetupModal inherits BaseModal {
                     if !root.has-torrserver: AccentButton {
                         text: "Скачать";
                         enabled: !root.setup-busy;
-                        min-width: 110px;
+                        height: AdaptiveMetrics.btn-h-sm;
+                        y: (parent.height - self.height) / 2;
+                        min-width: 7.2 * AdaptiveMetrics.em;
                         clicked => { root.download-torrserver(); }
                     }
                 }
@@ -77,19 +78,17 @@ export component SetupModal inherits BaseModal {
 
             // 2. libmpv / External player block
             Rectangle {
-                border-radius: 10px;
+                border-radius: 0.65 * AdaptiveMetrics.em;
                 background: Theme.surface;
-                border-width: 1px;
-                border-color: Theme.border;
 
                 VerticalLayout {
-                    padding: 14px;
-                    spacing: 8px;
+                    padding: 0.9 * AdaptiveMetrics.em;
+                    spacing: 0.55 * AdaptiveMetrics.em;
 
                     Text {
                         text: "2. Видеоплеер — " + (root.has-libmpv && !root.use-external-player ? "Встроенный libmpv установлен ✓" : (root.use-external-player ? "Выбран внешний плеер ✓" : "libmpv-2.dll не найден"));
                         color: (root.has-libmpv || root.use-external-player) ? Theme.rating-good : Theme.text;
-                        font-size: 14px;
+                        font-size: AdaptiveMetrics.font-body;
                         font-weight: 600;
                         wrap: word-wrap;
                     }
@@ -97,79 +96,34 @@ export component SetupModal inherits BaseModal {
                     Text {
                         text: "Скачайте libmpv-2.dll для встроенного плеера или выберите внешний плеер (VLC, MPC-HC, PotPlayer).";
                         color: Theme.text-muted;
-                        font-size: 12px;
+                        font-size: AdaptiveMetrics.font-small;
                         wrap: word-wrap;
                     }
 
-                    if !AdaptiveMetrics.is-compact: HorizontalLayout {
-                        spacing: 8px;
-                        if !root.has-libmpv: AccentButton {
-                            text: "Скачать libmpv";
-                            enabled: !root.setup-busy;
-                            height: 32px;
-                            min-width: 136px;
-                            clicked => { root.download-libmpv(); }
-                        }
-                        GhostButton {
-                            text: "Внешний плеер";
-                            active: root.use-external-player;
-                            height: 32px;
-                            min-width: 140px;
-                            clicked => { root.choose-external-player(); }
-                        }
-                        GhostButton {
-                            text: "VLC";
-                            height: 32px;
-                            min-width: 60px;
-                            clicked => {
-                                root.cfg-vlc-path = "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe";
-                                root.choose-external-player();
-                            }
-                        }
-                        GhostButton {
-                            text: "MPC-HC";
-                            height: 32px;
-                            min-width: 74px;
-                            clicked => {
-                                root.cfg-vlc-path = "C:\\Program Files\\MPC-HC\\mpc-hc64.exe";
-                                root.choose-external-player();
-                            }
-                        }
-                        GhostButton {
-                            text: "PotPlayer";
-                            height: 32px;
-                            min-width: 82px;
-                            clicked => {
-                                root.cfg-vlc-path = "C:\\Program Files\\DAUM\\PotPlayer\\PotPlayerMini64.exe";
-                                root.choose-external-player();
-                            }
-                        }
-                    }
-
-                    if AdaptiveMetrics.is-compact: VerticalLayout {
-                        spacing: 6px;
+                    VerticalLayout {
+                        spacing: AdaptiveMetrics.gap * 0.5;
                         HorizontalLayout {
-                            spacing: 8px;
+                            spacing: AdaptiveMetrics.gap * 0.6;
                             if !root.has-libmpv: AccentButton {
                                 text: "Скачать libmpv";
                                 enabled: !root.setup-busy;
-                                height: 32px;
+                                height: AdaptiveMetrics.btn-h-sm;
                                 horizontal-stretch: 1;
                                 clicked => { root.download-libmpv(); }
                             }
                             GhostButton {
                                 text: "Внешний плеер";
                                 active: root.use-external-player;
-                                height: 32px;
+                                height: AdaptiveMetrics.btn-h-sm;
                                 horizontal-stretch: 1;
                                 clicked => { root.choose-external-player(); }
                             }
                         }
                         HorizontalLayout {
-                            spacing: 8px;
+                            spacing: AdaptiveMetrics.gap * 0.6;
                             GhostButton {
                                 text: "VLC";
-                                height: 32px;
+                                height: AdaptiveMetrics.btn-h-sm;
                                 horizontal-stretch: 1;
                                 clicked => {
                                     root.cfg-vlc-path = "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe";
@@ -178,7 +132,7 @@ export component SetupModal inherits BaseModal {
                             }
                             GhostButton {
                                 text: "MPC-HC";
-                                height: 32px;
+                                height: AdaptiveMetrics.btn-h-sm;
                                 horizontal-stretch: 1;
                                 clicked => {
                                     root.cfg-vlc-path = "C:\\Program Files\\MPC-HC\\mpc-hc64.exe";
@@ -187,7 +141,7 @@ export component SetupModal inherits BaseModal {
                             }
                             GhostButton {
                                 text: "PotPlayer";
-                                height: 32px;
+                                height: AdaptiveMetrics.btn-h-sm;
                                 horizontal-stretch: 1;
                                 clicked => {
                                     root.cfg-vlc-path = "C:\\Program Files\\DAUM\\PotPlayer\\PotPlayerMini64.exe";
@@ -201,29 +155,27 @@ export component SetupModal inherits BaseModal {
 
             // 3. Cache mode block
             Rectangle {
-                border-radius: 10px;
+                border-radius: 0.65 * AdaptiveMetrics.em;
                 background: Theme.surface;
-                border-width: 1px;
-                border-color: Theme.border;
 
                 VerticalLayout {
-                    padding: 14px;
-                    spacing: 8px;
+                    padding: 0.9 * AdaptiveMetrics.em;
+                    spacing: 0.55 * AdaptiveMetrics.em;
 
                     Text {
                         text: "3. Где хранить кэш фильма во время просмотра?";
                         color: Theme.text;
-                        font-size: 14px;
+                        font-size: AdaptiveMetrics.font-body;
                         font-weight: 600;
                         wrap: word-wrap;
                     }
 
                     HorizontalLayout {
-                        spacing: 8px;
+                        spacing: AdaptiveMetrics.gap * 0.6;
                         GhostButton {
                             text: AdaptiveMetrics.is-compact ? "RAM" : "В памяти (RAM)";
                             active: !root.cfg-torrserve-use-disk;
-                            height: 34px;
+                            height: AdaptiveMetrics.btn-h-sm;
                             horizontal-stretch: 1;
                             clicked => {
                                 root.cfg-torrserve-use-disk = false;
@@ -231,9 +183,9 @@ export component SetupModal inherits BaseModal {
                             }
                         }
                         GhostButton {
-                            text: AdaptiveMetrics.is-compact ? "Диск (удалять)" : "На диск и удалять";
+                            text: AdaptiveMetrics.is-compact ? "Диск (удал.)" : "На диск и удалять";
                             active: root.cfg-torrserve-use-disk && root.cfg-torrserve-remove-on-drop;
-                            height: 34px;
+                            height: AdaptiveMetrics.btn-h-sm;
                             horizontal-stretch: 1;
                             clicked => {
                                 root.cfg-torrserve-use-disk = true;
@@ -243,7 +195,7 @@ export component SetupModal inherits BaseModal {
                         GhostButton {
                             text: AdaptiveMetrics.is-compact ? "Диск (сохр.)" : "На диск и сохранять";
                             active: root.cfg-torrserve-use-disk && !root.cfg-torrserve-remove-on-drop;
-                            height: 34px;
+                            height: AdaptiveMetrics.btn-h-sm;
                             horizontal-stretch: 1;
                             clicked => {
                                 root.cfg-torrserve-use-disk = true;
@@ -259,7 +211,7 @@ export component SetupModal inherits BaseModal {
                                 ? "Фильм временно кэшируется на диск и удаляется после просмотра."
                                 : "Фильм скачивается на диск и остаётся в папке кэша.");
                         color: Theme.text-muted;
-                        font-size: 12px;
+                        font-size: AdaptiveMetrics.font-small;
                         wrap: word-wrap;
                     }
                 }
@@ -267,37 +219,50 @@ export component SetupModal inherits BaseModal {
 
             // 4. Kinopoisk API Key block
             Rectangle {
-                border-radius: 10px;
+                border-radius: 0.65 * AdaptiveMetrics.em;
                 background: Theme.surface;
-                border-width: 1px;
-                border-color: Theme.border;
 
                 VerticalLayout {
-                    padding: 14px;
-                    spacing: 6px;
+                    padding: 0.9 * AdaptiveMetrics.em;
+                    spacing: 0.45 * AdaptiveMetrics.em;
 
-                    HorizontalLayout {
+                    if !AdaptiveMetrics.is-compact: HorizontalLayout {
                         alignment: space-between;
-                        spacing: 8px;
+                        spacing: AdaptiveMetrics.gap * 0.6;
                         Text {
                             horizontal-stretch: 1;
                             text: "4. Личный ключ Кинопоиска";
                             color: Theme.text;
-                            font-size: 14px;
+                            font-size: AdaptiveMetrics.font-body;
                             font-weight: 600;
                             vertical-alignment: center;
                             wrap: word-wrap;
                         }
                         GhostButton {
                             text: "kinopoiskapiunofficial.tech ↗";
-                            height: 26px;
+                            height: AdaptiveMetrics.btn-h-sm;
+                            clicked => { root.open-url("https://kinopoiskapiunofficial.tech"); }
+                        }
+                    }
+                    if AdaptiveMetrics.is-compact: VerticalLayout {
+                        spacing: AdaptiveMetrics.gap * 0.4;
+                        Text {
+                            text: "4. Личный ключ Кинопоиска";
+                            color: Theme.text;
+                            font-size: AdaptiveMetrics.font-body;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                        GhostButton {
+                            text: "kinopoiskapiunofficial.tech ↗";
+                            height: AdaptiveMetrics.btn-h-sm;
                             clicked => { root.open-url("https://kinopoiskapiunofficial.tech"); }
                         }
                     }
                     Text {
                         text: "Без ключа не будут работать рейтинг «КП» и подборка «Топ-250».";
                         color: Theme.text-muted;
-                        font-size: 12px;
+                        font-size: AdaptiveMetrics.font-small;
                         wrap: word-wrap;
                     }
                     DarkInput {
@@ -312,7 +277,7 @@ export component SetupModal inherits BaseModal {
     if root.setup-status != "": Text {
         text: root.setup-status;
         color: Theme.accent;
-        font-size: 13px;
+        font-size: AdaptiveMetrics.font-small;
         wrap: word-wrap;
     }
 

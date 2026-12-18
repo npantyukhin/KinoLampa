@@ -17,6 +17,10 @@ export component TorrentPickerModal inherits Rectangle {
     in property <[JacredServerData]> jacred-servers: [];
     in property <[TorrentData]> torrents: [];
 
+    private property <int> hovered-index: -1;
+    private property <TorrentData> hovered-tor;
+    private property <length> hover-y: 0px;
+
     callback filter-quality(string);
     callback filter-text(string);
     callback search-query(string);
@@ -29,36 +33,14 @@ export component TorrentPickerModal inherits Rectangle {
 
     BaseModal {
         title: "Выбор раздачи — " + root.media-title;
-        modal-max-width: clamp(AdaptiveMetrics.window-width * 0.78, 440px, 980px);
-        modal-max-height: clamp(AdaptiveMetrics.window-height * 0.84, 480px, 720px);
+        drawer-mode: true;
         close => { root.close(); }
 
-    // Quality + Server selector (2 lines in compact mode)
-    if !AdaptiveMetrics.is-compact: HorizontalLayout {
-        spacing: 8px;
-        alignment: space-between;
+    // Quality + Server selector (clean 2-line layout inside drawer)
+    VerticalLayout {
+        spacing: AdaptiveMetrics.gap * 0.7;
         HorizontalLayout {
-            spacing: 8px;
-            for q in ["all", "4K", "1080p", "720p"]: FilterChip {
-                text: q == "all" ? "Все" : q;
-                active: root.torrent-filter == q;
-                clicked => { root.filter-quality(q); }
-            }
-        }
-        StatusDropdownButton {
-            width: clamp(AdaptiveMetrics.window-width * 0.22, 180px, 280px);
-            label: root.active-jacred-label;
-            open: root.dropdown-open;
-            is-all: root.active-jacred-server == "all";
-            alive: root.active-jacred-alive;
-            clicked => { root.dropdown-open = !root.dropdown-open; }
-        }
-    }
-
-    if AdaptiveMetrics.is-compact: VerticalLayout {
-        spacing: 8px;
-        HorizontalLayout {
-            spacing: 6px;
+            spacing: AdaptiveMetrics.gap * 0.6;
             for q in ["all", "4K", "1080p", "720p"]: FilterChip {
                 horizontal-stretch: 1;
                 text: q == "all" ? "Все" : q;
@@ -78,16 +60,16 @@ export component TorrentPickerModal inherits Rectangle {
 
     // Filter & custom JacRed search bar
     HorizontalLayout {
-        spacing: 8px;
+        spacing: AdaptiveMetrics.gap * 0.6;
         DarkInput {
             horizontal-stretch: 1;
             text <=> root.torrent-text-filter;
-            placeholder: AdaptiveMetrics.is-compact ? "Фильтр или запрос JacRed" : "Фильтр (год 2007, озвучка...) или свой запрос для JacRed";
+            placeholder: AdaptiveMetrics.is-compact ? "Фильтр или запрос JacRed" : "Фильтр (год 2007, озвучка...) или запрос JacRed";
             edited(t) => { root.filter-text(t); }
             accepted(t) => { root.search-query(t); }
         }
         GhostButton {
-            text: AdaptiveMetrics.is-compact ? "Искать" : "Искать на JacRed";
+            text: AdaptiveMetrics.is-compact ? "Искать" : "Искать";
             height: AdaptiveMetrics.btn-h-sm;
             clicked => { root.search-query(root.torrent-text-filter); }
         }
@@ -105,48 +87,59 @@ export component TorrentPickerModal inherits Rectangle {
     if root.loading: Text {
         text: "Поиск раздач на JacRed...";
         color: Theme.accent;
-        font-size: 14px;
+        font-size: AdaptiveMetrics.font-body;
     }
 
     if !root.loading && root.torrents.length == 0: Text {
         text: "Раздачи не найдены.";
         color: Theme.text-muted;
-        font-size: 14px;
+        font-size: AdaptiveMetrics.font-body;
     }
 
-    ScrollView {
+    tor_sv := ScrollView {
         vertical-stretch: 1;
         VerticalLayout {
-            spacing: 8px;
-            for tor in root.torrents: Rectangle {
-                height: 68px;
-                border-radius: 10px;
+            width: tor_sv.visible-width;
+            spacing: AdaptiveMetrics.gap * 0.6;
+            for tor[idx] in root.torrents: Rectangle {
+                width: 100%;
+                height: 4.5 * AdaptiveMetrics.em;
+                border-radius: 0.65 * AdaptiveMetrics.em;
                 background: tor_ta.has-hover ? Theme.surface-hover : Theme.surface;
-                border-width: 1px;
-                border-color: Theme.border;
 
                 tor_ta := TouchArea {
                     width: 100%;
                     height: 100%;
                     mouse-cursor: pointer;
                     clicked => { root.play-torrent(tor, false); }
+                    changed has-hover => {
+                        if self.has-hover {
+                            root.hovered-index = idx;
+                            root.hovered-tor = tor;
+                            root.hover-y = self.absolute-position.y - root.absolute-position.y;
+                        } else if root.hovered-index == idx {
+                            root.hovered-index = -1;
+                        }
+                    }
                 }
 
                 HorizontalLayout {
-                    padding: 12px;
-                    spacing: 12px;
-                    alignment: space-between;
+                    width: 100%;
+                    height: 100%;
+                    padding: 0.8 * AdaptiveMetrics.em;
+                    spacing: 0.8 * AdaptiveMetrics.em;
 
                     Rectangle {
-                        width: 58px;
-                        height: 28px;
-                        y: 8px;
-                        border-radius: 6px;
+                        width: 3.8 * AdaptiveMetrics.em;
+                        height: 1.85 * AdaptiveMetrics.em;
+                        y: (parent.height - self.height) / 2;
+                        horizontal-stretch: 0;
+                        border-radius: 0.4 * AdaptiveMetrics.em;
                         background: tor.quality == "4K" ? Theme.accent : #2A3042;
                         Text {
                             text: tor.quality;
                             color: #FFFFFF;
-                            font-size: 12px;
+                            font-size: AdaptiveMetrics.font-small;
                             font-weight: 700;
                             horizontal-alignment: center;
                             vertical-alignment: center;
@@ -155,28 +148,122 @@ export component TorrentPickerModal inherits Rectangle {
 
                     VerticalLayout {
                         horizontal-stretch: 1;
-                        spacing: 4px;
+                        min-width: 0px;
+                        alignment: center;
+                        spacing: 0.28 * AdaptiveMetrics.em;
                         Text {
+                            width: 100%;
                             text: tor.title;
                             color: Theme.text;
-                            font-size: 13px;
+                            font-size: AdaptiveMetrics.font-body;
                             font-weight: 600;
+                            horizontal-alignment: left;
                             overflow: elide;
                         }
-                        Text {
-                            text: "👤 " + tor.seeders + "   💾 " + tor.size + "   [" + tor.tracker + "]" + (tor.voices != "" ? "   🔊 " + tor.voices : "");
-                            color: Theme.text-muted;
-                            font-size: 12px;
-                            overflow: elide;
+                        HorizontalLayout {
+                            width: 100%;
+                            alignment: start;
+                            spacing: 0.9 * AdaptiveMetrics.em;
+                            HorizontalLayout {
+                                horizontal-stretch: 0;
+                                spacing: 0.28 * AdaptiveMetrics.em;
+                                Rectangle {
+                                    width: 0.9 * AdaptiveMetrics.em;
+                                    height: 0.9 * AdaptiveMetrics.em;
+                                    y: (parent.height - self.height) / 2;
+                                    Path {
+                                        width: 100%;
+                                        height: 100%;
+                                        viewbox-width: 24;
+                                        viewbox-height: 24;
+                                        fill: Theme.text-muted;
+                                        commands: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z";
+                                    }
+                                }
+                                Text {
+                                    text: tor.seeders;
+                                    color: Theme.text-muted;
+                                    font-size: AdaptiveMetrics.font-small;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            HorizontalLayout {
+                                horizontal-stretch: 0;
+                                spacing: 0.28 * AdaptiveMetrics.em;
+                                Rectangle {
+                                    width: 0.9 * AdaptiveMetrics.em;
+                                    height: 0.9 * AdaptiveMetrics.em;
+                                    y: (parent.height - self.height) / 2;
+                                    Path {
+                                        width: 100%;
+                                        height: 100%;
+                                        viewbox-width: 24;
+                                        viewbox-height: 24;
+                                        fill: Theme.text-muted;
+                                        commands: "M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z";
+                                    }
+                                }
+                                Text {
+                                    text: tor.size;
+                                    color: Theme.text-muted;
+                                    font-size: AdaptiveMetrics.font-small;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            if tor.voices != "": HorizontalLayout {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                spacing: 0.28 * AdaptiveMetrics.em;
+                                Rectangle {
+                                    width: 0.9 * AdaptiveMetrics.em;
+                                    height: 0.9 * AdaptiveMetrics.em;
+                                    y: (parent.height - self.height) / 2;
+                                    horizontal-stretch: 0;
+                                    Path {
+                                        width: 100%;
+                                        height: 100%;
+                                        viewbox-width: 24;
+                                        viewbox-height: 24;
+                                        fill: Theme.text-muted;
+                                        commands: "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z";
+                                    }
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    text: tor.voices;
+                                    color: Theme.text-muted;
+                                    font-size: AdaptiveMetrics.font-small;
+                                    horizontal-alignment: left;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
                         }
                     }
 
-                    GhostButton {
-                        text: "VLC";
-                        height: 32px;
-                        y: 6px;
-                        min-width: 58px;
-                        clicked => { root.play-torrent(tor, true); }
+                    Rectangle {
+                        width: AdaptiveMetrics.btn-h-sm;
+                        height: AdaptiveMetrics.btn-h-sm;
+                        y: (parent.height - self.height) / 2;
+                        horizontal-stretch: 0;
+                        border-radius: 0.55 * AdaptiveMetrics.em;
+                        background: ext_ta.has-hover ? Theme.focus-bg : Theme.pill-bg;
+                        animate background { duration: 120ms; }
+                        Path {
+                            width: 1.05 * AdaptiveMetrics.em;
+                            height: 1.05 * AdaptiveMetrics.em;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            fill: ext_ta.has-hover ? Theme.focus-fg : Theme.text;
+                            commands: "M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z";
+                        }
+                        ext_ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.play-torrent(tor, true); }
+                        }
                     }
                 }
             }
@@ -184,25 +271,125 @@ export component TorrentPickerModal inherits Rectangle {
     }
     }
 
-    // Dropdown overlay (centered in compact mode, top-right on desktop)
+    // Hover details tooltip (shows full title, all voices, peers, size, tracker)
+    if root.hovered-index >= 0 && !root.dropdown-open && !root.loading: Rectangle {
+        property <length> drawer-w: AdaptiveMetrics.is-compact ? root.width : clamp(root.width * 0.38, 28 * AdaptiveMetrics.em, 38 * AdaptiveMetrics.em);
+        property <length> drawer-x: AdaptiveMetrics.is-compact ? 0px : root.width - drawer-w;
+        width: AdaptiveMetrics.is-compact
+            ? (root.width - AdaptiveMetrics.page-padding * 2)
+            : min(26 * AdaptiveMetrics.em, max(16 * AdaptiveMetrics.em, drawer-x - AdaptiveMetrics.gap * 2));
+        height: tooltip_layout.preferred-height;
+        x: AdaptiveMetrics.is-compact
+            ? AdaptiveMetrics.page-padding
+            : max(AdaptiveMetrics.gap, drawer-x - self.width - AdaptiveMetrics.gap * 0.7);
+        y: AdaptiveMetrics.is-compact
+            ? AdaptiveMetrics.gap
+            : clamp(root.hover-y, AdaptiveMetrics.gap, max(AdaptiveMetrics.gap, root.height - self.height - AdaptiveMetrics.gap));
+        border-radius: 0.75 * AdaptiveMetrics.em;
+        background: #181A24;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 1.1 * AdaptiveMetrics.em;
+        drop-shadow-color: #000000AA;
+
+        tooltip_layout := VerticalLayout {
+            padding: 0.85 * AdaptiveMetrics.em;
+            spacing: 0.5 * AdaptiveMetrics.em;
+
+            Text {
+                width: 100%;
+                text: root.hovered-tor.title;
+                color: Theme.text;
+                font-size: AdaptiveMetrics.font-body;
+                font-weight: 600;
+                wrap: word-wrap;
+                horizontal-alignment: left;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: 0.75 * AdaptiveMetrics.em;
+
+                Rectangle {
+                    width: 3.4 * AdaptiveMetrics.em;
+                    height: 1.6 * AdaptiveMetrics.em;
+                    horizontal-stretch: 0;
+                    border-radius: 0.35 * AdaptiveMetrics.em;
+                    background: root.hovered-tor.quality == "4K" ? Theme.accent : #2A3042;
+                    Text {
+                        text: root.hovered-tor.quality;
+                        color: #FFFFFF;
+                        font-size: AdaptiveMetrics.font-small;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: "Пиры: " + root.hovered-tor.seeders;
+                    color: Theme.text-secondary;
+                    font-size: AdaptiveMetrics.font-small;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: root.hovered-tor.size;
+                    color: Theme.text-secondary;
+                    font-size: AdaptiveMetrics.font-small;
+                    vertical-alignment: center;
+                }
+
+                if root.hovered-tor.tracker != "": Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: "[" + root.hovered-tor.tracker + "]";
+                    color: Theme.text-muted;
+                    font-size: AdaptiveMetrics.font-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+
+            if root.hovered-tor.voices != "": VerticalLayout {
+                spacing: 0.2 * AdaptiveMetrics.em;
+                Text {
+                    text: "Озвучка:";
+                    color: Theme.text-muted;
+                    font-size: AdaptiveMetrics.font-small;
+                    horizontal-alignment: left;
+                }
+                Text {
+                    width: 100%;
+                    text: root.hovered-tor.voices;
+                    color: Theme.text;
+                    font-size: AdaptiveMetrics.font-small;
+                    wrap: word-wrap;
+                    horizontal-alignment: left;
+                }
+            }
+        }
+    }
+
+    // Dropdown overlay (aligned to drawer on desktop, bottom-sheet on compact)
     if root.dropdown-open: TouchArea {
         clicked => { root.dropdown-open = false; }
     }
 
     if root.dropdown-open: Rectangle {
-        property <length> modal-w: min(clamp(AdaptiveMetrics.window-width * 0.78, 440px, 980px), root.width - AdaptiveMetrics.modal-margin);
-        property <length> modal-h: min(clamp(AdaptiveMetrics.window-height * 0.84, 480px, 720px), root.height - AdaptiveMetrics.modal-margin);
-        property <length> modal-x: (root.width - modal-w) / 2;
-        property <length> modal-y: (root.height - modal-h) / 2;
-        width: min(clamp(modal-w * 0.36, 220px, 340px), modal-w - AdaptiveMetrics.page-padding * 2);
-        height: min(AdaptiveMetrics.gap * 2 + (root.jacred-servers.length + 1) * (AdaptiveMetrics.btn-h-sm + 4px), modal-h * 0.55);
-        x: AdaptiveMetrics.is-compact ? (root.width - self.width) / 2 : (modal-x + modal-w - self.width - AdaptiveMetrics.page-padding);
-        y: modal-y + AdaptiveMetrics.page-padding * 2 + AdaptiveMetrics.btn-h-sm * (AdaptiveMetrics.is-compact ? 2.8 : 1.5);
-        border-radius: 12px;
+        property <length> drawer-w: AdaptiveMetrics.is-compact ? root.width : clamp(root.width * 0.38, 28 * AdaptiveMetrics.em, 38 * AdaptiveMetrics.em);
+        property <length> drawer-h: AdaptiveMetrics.is-compact ? root.height * 0.84 : root.height;
+        property <length> drawer-x: AdaptiveMetrics.is-compact ? 0px : root.width - drawer-w;
+        property <length> drawer-y: AdaptiveMetrics.is-compact ? root.height - drawer-h : 0px;
+        width: min(drawer-w - AdaptiveMetrics.page-padding * 2, 24 * AdaptiveMetrics.em);
+        height: min(AdaptiveMetrics.gap * 2 + (root.jacred-servers.length + 1) * (AdaptiveMetrics.btn-h-sm + 0.25 * AdaptiveMetrics.em), drawer-h * 0.52);
+        x: drawer-x + AdaptiveMetrics.page-padding;
+        y: drawer-y + AdaptiveMetrics.page-padding + AdaptiveMetrics.btn-h-sm * 2 + AdaptiveMetrics.gap * 2.5;
+        border-radius: 0.8 * AdaptiveMetrics.em;
         background: #1B1E2B;
         border-width: 1px;
         border-color: Theme.border;
-        drop-shadow-blur: 18px;
+        drop-shadow-blur: 1.2 * AdaptiveMetrics.em;
         drop-shadow-color: #00000099;
 
         TouchArea {}
@@ -211,31 +398,32 @@ export component TorrentPickerModal inherits Rectangle {
             width: 100%;
             height: 100%;
             VerticalLayout {
-                padding: 6px;
-                spacing: 4px;
+                padding: 0.4 * AdaptiveMetrics.em;
+                spacing: 0.25 * AdaptiveMetrics.em;
 
                 Rectangle {
-                    height: 36px;
-                    border-radius: 8px;
+                    height: AdaptiveMetrics.btn-h-sm;
+                    border-radius: 0.55 * AdaptiveMetrics.em;
                     background: root.active-jacred-server == "all" ? #FF6B0028 : (jall_ta.has-hover ? Theme.surface-hover : transparent);
                     HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 10px;
+                        padding-left: 0.65 * AdaptiveMetrics.em;
+                        padding-right: 0.65 * AdaptiveMetrics.em;
+                        spacing: 0.65 * AdaptiveMetrics.em;
                         Rectangle {
-                            width: 9px;
-                            height: 9px;
-                            y: 13px;
-                            border-radius: 5px;
+                            width: 0.6 * AdaptiveMetrics.em;
+                            height: 0.6 * AdaptiveMetrics.em;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: self.height / 2;
                             background: Theme.accent;
                         }
                         Text {
                             horizontal-stretch: 1;
                             text: "Все серверы";
                             color: Theme.text;
-                            font-size: 13px;
+                            font-size: AdaptiveMetrics.font-small;
                             font-weight: root.active-jacred-server == "all" ? 700 : 500;
                             vertical-alignment: center;
+                            overflow: elide;
                         }
                     }
                     jall_ta := TouchArea {
@@ -250,25 +438,25 @@ export component TorrentPickerModal inherits Rectangle {
                 }
 
                 for srv in root.jacred-servers: Rectangle {
-                    height: 36px;
-                    border-radius: 8px;
+                    height: AdaptiveMetrics.btn-h-sm;
+                    border-radius: 0.55 * AdaptiveMetrics.em;
                     background: root.active-jacred-server == srv.url ? #FF6B0028 : (jsrv_ta.has-hover ? Theme.surface-hover : transparent);
                     HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 10px;
+                        padding-left: 0.65 * AdaptiveMetrics.em;
+                        padding-right: 0.65 * AdaptiveMetrics.em;
+                        spacing: 0.65 * AdaptiveMetrics.em;
                         Rectangle {
-                            width: 9px;
-                            height: 9px;
-                            y: 13px;
-                            border-radius: 5px;
+                            width: 0.6 * AdaptiveMetrics.em;
+                            height: 0.6 * AdaptiveMetrics.em;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: self.height / 2;
                             background: srv.alive ? #22C55E : #EF4444;
                         }
                         Text {
                             horizontal-stretch: 1;
                             text: srv.label;
                             color: Theme.text;
-                            font-size: 13px;
+                            font-size: AdaptiveMetrics.font-small;
                             font-weight: root.active-jacred-server == srv.url ? 700 : 500;
                             vertical-alignment: center;
                             overflow: elide;
@@ -276,7 +464,7 @@ export component TorrentPickerModal inherits Rectangle {
                         Text {
                             text: srv.alive ? (srv.count + "") : "оффлайн";
                             color: srv.alive ? Theme.text-muted : #EF4444;
-                            font-size: 12px;
+                            font-size: AdaptiveMetrics.font-small;
                             vertical-alignment: center;
                         }
                     }

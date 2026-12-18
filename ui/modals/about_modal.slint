@@ -6,8 +6,8 @@ export component AboutModal inherits BaseModal {
     callback open-setup();
 
     title: "О программе";
-    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.44, 340px, 520px);
-    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.7, 420px, 560px);
+    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.44, 22.5 * AdaptiveMetrics.em, 34 * AdaptiveMetrics.em);
+    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.7, 27.5 * AdaptiveMetrics.em, 36.5 * AdaptiveMetrics.em);
 
     VerticalLayout {
         vertical-stretch: 1;
@@ -18,7 +18,7 @@ export component AboutModal inherits BaseModal {
             alignment: center;
             Image {
                 source: @image-url("../../assets/about_emblem.png");
-                height: clamp(AdaptiveMetrics.window-height * 0.24, 130px, 210px);
+                height: clamp(AdaptiveMetrics.window-height * 0.24, 8.5 * AdaptiveMetrics.em, 13.8 * AdaptiveMetrics.em);
                 width: self.height * 1.42;
                 image-fit: contain;
             }
@@ -33,7 +33,7 @@ export component AboutModal inherits BaseModal {
         }
 
         Text {
-            text: "Версия 0.6.0  •  Автор: npantyukhin@gmail.com  •  Лицензия: MIT";
+            text: "Версия 0.7.0-alpha.1  •  Автор: npantyukhin@gmail.com  •  Лицензия: MIT";
             color: Theme.accent;
             font-size: AdaptiveMetrics.font-body;
             font-weight: 600;

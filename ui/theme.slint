@@ -4,24 +4,26 @@ export global AdaptiveMetrics {
     in-out property <length> window-width: 1280px;
     in-out property <length> window-height: 760px;
 
+    // Lampa unified em base: max(windowWidth / 84.17, 10.6px)
+    out property <length> em: max(window-width / 84.17, 10.6px);
     out property <float> ui-scale: clamp(min(window-width / 1280px, window-height / 760px), 0.78, 1.15);
     out property <bool> is-compact: window-width < 700px || window-height < 520px;
 
-    out property <length> page-padding: clamp(window-width * 0.02, 10px, 28px);
-    out property <length> gap: clamp(window-width * 0.01, 6px, 12px);
-    out property <length> modal-margin: clamp(window-width * 0.03, 12px, 32px);
+    out property <length> page-padding: 1.5 * em;
+    out property <length> gap: 0.85 * em;
+    out property <length> modal-margin: 1.8 * em;
 
-    out property <length> sidebar-collapsed-w: clamp(window-width * 0.055, 56px, 68px);
-    out property <length> sidebar-expanded-w: clamp(window-width * 0.18, 196px, 240px);
+    out property <length> sidebar-collapsed-w: 4.8 * em;
+    out property <length> sidebar-expanded-w: 15.0 * em;
 
-    out property <length> font-small: clamp(window-width * 0.0095, 11px, 12px);
-    out property <length> font-body: clamp(window-width * 0.011, 12px, 14px);
-    out property <length> font-subtitle: clamp(window-width * 0.014, 14px, 18px);
-    out property <length> font-title: clamp(window-width * 0.02, 18px, 24px);
+    out property <length> font-small: 0.88 * em;
+    out property <length> font-body: 1.0 * em;
+    out property <length> font-subtitle: 1.3 * em;
+    out property <length> font-title: 1.65 * em;
 
-    out property <length> btn-h: 40px * ui-scale;
-    out property <length> btn-h-sm: 32px * ui-scale;
-    out property <length> row-h: 54px * ui-scale;
-    out property <length> nav-h: 40px * ui-scale;
-    out property <length> bottom-nav-h: 56px * ui-scale;
+    out property <length> btn-h: 2.8 * em;
+    out property <length> btn-h-sm: 2.2 * em;
+    out property <length> row-h: 3.4 * em;
+    out property <length> nav-h: 2.8 * em;
+    out property <length> bottom-nav-h: window-height / 8;
 }

@@ -36,25 +36,32 @@ export component BaseModal inherits Rectangle {
     in property <length> modal-max-height: AdaptiveMetrics.window-height * 0.82;
     in property <length> modal-padding: AdaptiveMetrics.page-padding;
     in property <bool> close-focused: false;
+    in property <bool> drawer-mode: false;
     callback close();
 
     width: 100%;
     height: 100%;
-    background: #000000B8;
+    background: #00000099;
 
     TouchArea {
         clicked => { root.close(); }
     }
 
     Rectangle {
-        width: min(root.modal-max-width, parent.width - AdaptiveMetrics.modal-margin);
-        height: min(root.modal-max-height, parent.height - AdaptiveMetrics.modal-margin);
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: 14px;
-        background: #14161F;
-        border-width: 1px;
-        border-color: Theme.border;
+        width: root.drawer-mode
+            ? (AdaptiveMetrics.is-compact ? parent.width : clamp(parent.width * 0.38, 28 * AdaptiveMetrics.em, 38 * AdaptiveMetrics.em))
+            : min(root.modal-max-width, parent.width - AdaptiveMetrics.modal-margin);
+        height: root.drawer-mode
+            ? (AdaptiveMetrics.is-compact ? parent.height * 0.84 : parent.height)
+            : min(root.modal-max-height, parent.height - AdaptiveMetrics.modal-margin);
+        x: root.drawer-mode
+            ? (AdaptiveMetrics.is-compact ? 0px : parent.width - self.width)
+            : (parent.width - self.width) / 2;
+        y: root.drawer-mode
+            ? (AdaptiveMetrics.is-compact ? parent.height - self.height : 0px)
+            : (parent.height - self.height) / 2;
+        border-radius: root.drawer-mode && !AdaptiveMetrics.is-compact ? 0px : 1.1 * AdaptiveMetrics.em;
+        background: Theme.bg-drawer;
         clip: true;
 
         TouchArea {} // absorb clicks inside modal
@@ -70,8 +77,8 @@ export component BaseModal inherits Rectangle {
                     horizontal-stretch: 1;
                     text: root.title;
                     color: Theme.text;
-                    font-size: clamp(parent.width * 0.024, 15px, 19px);
-                    font-weight: 700;
+                    font-size: AdaptiveMetrics.font-subtitle;
+                    font-weight: 600;
                     vertical-alignment: center;
                     overflow: elide;
                 }

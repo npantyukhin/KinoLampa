@@ -4795,6 +4795,140 @@ fn main() {
         });
     }
 
+    // Auto-update: background check on startup + manual check & install
+    {
+        let st_bg = Arc::clone(&state);
+        let weak_bg = win.as_weak();
+        let (rt_bg, client_bg) = {
+            let st = st_bg.lock().unwrap();
+            (st.rt.handle().clone(), st.client.clone())
+        };
+        rt_bg.spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+            let current = env!("CARGO_PKG_VERSION");
+            if let Ok(rel) = kinolampa_core::updater::fetch_latest_release(&client_bg).await {
+                if kinolampa_core::updater::is_newer_version(current, &rel.version)
+                    && kinolampa_core::updater::pick_windows_asset(&rel).is_some()
+                {
+                    let ver = rel.version.clone();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(w) = weak_bg.upgrade() {
+                            w.set_update_available_version(SharedString::from(ver.as_str()));
+                            w.set_update_status(SharedString::from(format!(
+                                "Доступна новая версия {ver} (текущая {current})"
+                            )));
+                            if w.get_status_banner().is_empty() {
+                                w.set_status_banner(SharedString::from(format!(
+                                    "Доступно обновление Kinolampa {ver} — откройте Настройки для установки"
+                                )));
+                            }
+                        }
+                    });
+                }
+            }
+        });
+    }
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_check_updates(move || {
+            let Some(w) = weak.upgrade() else { return };
+            w.set_update_busy(true);
+            w.set_update_status(SharedString::from("Проверка обновлений на GitHub..."));
+            let (rt_handle, client_c) = {
+                let st = st_arc.lock().unwrap();
+                (st.rt.handle().clone(), st.client.clone())
+            };
+            let weak2 = weak.clone();
+            rt_handle.spawn(async move {
+                let current = env!("CARGO_PKG_VERSION");
+                let res = kinolampa_core::updater::fetch_latest_release(&client_c).await;
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w2) = weak2.upgrade() {
+                        w2.set_update_busy(false);
+                        match res {
+                            Ok(rel) => {
+                                if kinolampa_core::updater::is_newer_version(current, &rel.version) {
+                                    if kinolampa_core::updater::pick_windows_asset(&rel).is_some() {
+                                        w2.set_update_available_version(SharedString::from(rel.version.as_str()));
+                                        w2.set_update_status(SharedString::from(format!(
+                                            "Доступна новая версия {} (текущая {current})",
+                                            rel.version
+                                        )));
+                                    } else {
+                                        w2.set_update_available_version(SharedString::default());
+                                        w2.set_update_status(SharedString::from(format!(
+                                            "Найден релиз {}, но .exe установщик ещё не загружен",
+                                            rel.version
+                                        )));
+                                    }
+                                } else {
+                                    w2.set_update_available_version(SharedString::default());
+                                    w2.set_update_status(SharedString::from(format!(
+                                        "Установлена актуальная версия ({current})"
+                                    )));
+                                }
+                            }
+                            Err(e) => {
+                                w2.set_update_status(SharedString::from(format!("Ошибка проверки: {e}")));
+                            }
+                        }
+                    }
+                });
+            });
+        });
+    }
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_install_update(move || {
+            let Some(w) = weak.upgrade() else { return };
+            w.set_update_busy(true);
+            w.set_update_status(SharedString::from("Скачивание установщика..."));
+            let (rt_handle, client_c) = {
+                let st = st_arc.lock().unwrap();
+                (st.rt.handle().clone(), st.client.clone())
+            };
+            let weak2 = weak.clone();
+            rt_handle.spawn(async move {
+                let res: Result<std::path::PathBuf, String> = async {
+                    let rel = kinolampa_core::updater::fetch_latest_release(&client_c).await?;
+                    let asset = kinolampa_core::updater::pick_windows_asset(&rel)
+                        .ok_or_else(|| "Установщик .exe не найден в релизе".to_string())?
+                        .clone();
+                    let dest = std::env::temp_dir().join(&asset.name);
+                    kinolampa_core::updater::download_asset(&client_c, &asset.download_url, &dest).await?;
+                    Ok(dest)
+                }
+                .await;
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w2) = weak2.upgrade() {
+                        w2.set_update_busy(false);
+                        match res {
+                            Ok(path) => {
+                                match std::process::Command::new(&path).spawn() {
+                                    Ok(_) => {
+                                        w2.set_update_status(SharedString::from(
+                                            "Установщик запущен. Следуйте инструкциям мастера установки."
+                                        ));
+                                    }
+                                    Err(e) => {
+                                        w2.set_update_status(SharedString::from(format!(
+                                            "Не удалось запустить установщик: {e}"
+                                        )));
+                                    }
+                                }
+                            }
+                            Err(e) => {
+                                w2.set_update_status(SharedString::from(format!("Ошибка загрузки: {e}")));
+                            }
+                        }
+                    }
+                });
+            });
+        });
+    }
+
     win.run().expect("Event loop error");
     torrserve::shutdown();
 }

@@ -91,7 +91,8 @@ pub extern "system" fn Java_com_kusanagitsurugi_kinolampa_MainActivity_onNativeS
                     "jacred" => w.set_cfg_jacred_urls(SharedString::from(v.as_str())),
                     "torrent_filter" => {
                         w.set_torrent_text_filter(SharedString::from(v.as_str()));
-                        w.invoke_search_torrents_query(SharedString::from(v.as_str()));
+                        let flt = w.get_torrent_filter();
+                        w.invoke_filter_torrents(flt);
                     }
                     _ => {}
                 }
@@ -2701,7 +2702,13 @@ pub fn android_main(app: AndroidApp) {
                         return true;
                     }
                     let hay = format!("{} {} {}", t.title, t.voices, t.tracker).to_lowercase();
-                    words.iter().all(|w| hay.contains(w))
+                    words.iter().all(|w| {
+                        if *w == "дубляж" {
+                            hay.contains("дубляж") || hay.contains("дублирован")
+                        } else {
+                            hay.contains(w)
+                        }
+                    })
                 })
                 .map(|t| TvTorrentData {
                     title: SharedString::from(t.title.as_str()),

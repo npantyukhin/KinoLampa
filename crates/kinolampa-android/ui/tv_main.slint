@@ -3052,12 +3052,12 @@ export component TvMainWindow inherits Window {
                         }
                         if !AdaptiveMetrics.is-compact: TvButton {
                             horizontal-stretch: 1;
-                            text: root.torrent-text-filter == "" ? "Фильтр / запрос" : "Запрос: " + root.torrent-text-filter;
+                            text: root.torrent-text-filter == "" ? "Фильтр" : "Фильтр: " + root.torrent-text-filter;
                             active: root.torrent-text-filter != "";
                             is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 5 && !root.jacred-dropdown-open;
                             clicked => {
                                 root.tv-tor-top-idx = 5;
-                                root.open-settings-input("torrent_filter", "Фильтр (год 2007, озвучка) или свой запрос на JacRed", root.torrent-text-filter);
+                                root.open-settings-input("torrent_filter", "Фильтр раздач (дубляж, lostfilm, 2024...)", root.torrent-text-filter);
                             }
                         }
                     }
@@ -3079,12 +3079,12 @@ export component TvMainWindow inherits Window {
                         }
                         TvButton {
                             horizontal-stretch: 1;
-                            text: root.torrent-text-filter == "" ? "Фильтр / запрос" : "Запрос: " + root.torrent-text-filter;
+                            text: root.torrent-text-filter == "" ? "Фильтр" : "Фильтр: " + root.torrent-text-filter;
                             active: root.torrent-text-filter != "";
                             is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 5 && !root.jacred-dropdown-open;
                             clicked => {
                                 root.tv-tor-top-idx = 5;
-                                root.open-settings-input("torrent_filter", "Фильтр (год 2007, озвучка) или свой запрос на JacRed", root.torrent-text-filter);
+                                root.open-settings-input("torrent_filter", "Фильтр раздач (дубляж, lostfilm, 2024...)", root.torrent-text-filter);
                             }
                         }
                     }

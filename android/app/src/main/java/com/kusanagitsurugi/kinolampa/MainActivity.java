@@ -62,6 +62,10 @@ public class MainActivity extends NativeActivity {
         runOnUiThread(() -> {
             final EditText input = new EditText(this);
             input.setSingleLine(true);
+            input.setTextColor(0xFFFFFFFF);
+            input.setHintTextColor(0xFF9AA0B4);
+            input.setBackgroundColor(0xFF10131C);
+            input.setPadding(32, 24, 32, 24);
             input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
             input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
             input.setHint("Название фильма или сериала");
@@ -113,6 +117,8 @@ public class MainActivity extends NativeActivity {
             input.setSingleLine(true);
             input.setTextColor(0xFFFFFFFF);
             input.setHintTextColor(0xFF9AA0B4);
+            input.setBackgroundColor(0xFF10131C);
+            input.setPadding(32, 24, 32, 24);
             input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
             input.setImeOptions(EditorInfo.IME_ACTION_DONE);
             if (initialValue != null && !initialValue.isEmpty()) {

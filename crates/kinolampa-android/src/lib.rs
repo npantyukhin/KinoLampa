@@ -1144,6 +1144,8 @@ pub fn android_main(app: AndroidApp) {
         let st_arc = Arc::clone(&state);
         win.on_navigate(move |tab| {
             let Some(w) = weak.upgrade() else { return };
+            w.set_mob_grid_scroll_y(0.0);
+            w.set_mob_det_scroll_y(0.0);
             w.set_active_tab(tab.clone());
             match tab.as_str() {
                 "home" => {

@@ -1,4 +1,5 @@
 import { AdaptiveMetrics } from "../../../ui/theme.slint";
+export { AdaptiveMetrics }
 
 export struct TvCardData {
     id: int,
@@ -519,6 +520,7 @@ export component TvMainWindow inherits Window {
     title: "Kinolampa";
     background: TvTheme.bg;
     default-font-family: "sans-serif";
+    property <int> logo-tap-count: 0;
 
     init => {
         AdaptiveMetrics.window-width = root.width;
@@ -1668,6 +1670,30 @@ export component TvMainWindow inherits Window {
                                 }
                                 mback_ta := TouchArea {
                                     clicked => { root.go-back(); }
+                                }
+                            }
+                            if AdaptiveMetrics.is-compact: Rectangle {
+                                width: 28px;
+                                height: 28px;
+                                y: 8px;
+                                Image {
+                                    source: @image-url("../../../assets/icon.png");
+                                    width: 100%;
+                                    height: 100%;
+                                    image-fit: contain;
+                                }
+                                TouchArea {
+                                    clicked => {
+                                        if (root.active-tab == "settings") {
+                                            root.logo-tap-count += 1;
+                                            if (root.logo-tap-count >= 5) {
+                                                root.logo-tap-count = 0;
+                                                root.show-about = true;
+                                            }
+                                        } else {
+                                            root.logo-tap-count = 0;
+                                        }
+                                    }
                                 }
                             }
                             Text {

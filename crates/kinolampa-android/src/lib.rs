@@ -624,17 +624,26 @@ fn open_external_player_android(
     Ok(())
 }
 
+fn grid_page_size(win: &TvMainWindow) -> usize {
+    if win.global::<AdaptiveMetrics>().get_is_compact() {
+        20
+    } else {
+        4
+    }
+}
+
 fn show_grid_page(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, page: usize) {
     let weak = win.as_weak();
     let st_arc = Arc::clone(state);
+    let page_sz = grid_page_size(win);
     let (rt_handle, client, lib_snap, slice, has_prev, has_next, title_str) = {
         let mut st = st_arc.lock().unwrap();
         let total = st.grid_all.len();
-        let max_page = if total == 0 { 0 } else { (total - 1) / 4 };
+        let max_page = if total == 0 { 0 } else { (total - 1) / page_sz };
         let p = page.min(max_page);
         st.grid_page = p;
-        let start = p * 4;
-        let end = (start + 4).min(total);
+        let start = p * page_sz;
+        let end = (start + page_sz).min(total);
         let slice = if start < total {
             st.grid_all[start..end].to_vec()
         } else {
@@ -757,7 +766,8 @@ fn load_home_async(win: &TvMainWindow, state: &Arc<Mutex<TvState>>) {
         let st = st_arc.lock().unwrap();
         (st.rt.handle().clone(), st.client.clone(), st.lib.clone())
     };
-    let cont: Vec<MediaCard> = lib_snap.history.iter().take(4).cloned().collect();
+    let limit = grid_page_size(win);
+    let cont: Vec<MediaCard> = lib_snap.history.iter().take(limit).cloned().collect();
     let pre_cards: Vec<TvCardData> = cont
         .iter()
         .map(|c| to_tv_card_with_lib(c, Image::default(), Image::default(), &lib_snap))
@@ -1321,10 +1331,11 @@ pub fn android_main(app: AndroidApp) {
         let st_arc = Arc::clone(&state);
         win.on_grid_next_page(move || {
             let Some(w) = weak.upgrade() else { return };
+            let page_sz = grid_page_size(&w);
             let (next, need_fetch, kind, col_id, next_api_page, rt_handle, client_c) = {
                 let mut st = st_arc.lock().unwrap();
                 let next = st.grid_page + 1;
-                let need = next * 4 >= st.grid_all.len();
+                let need = next * page_sz >= st.grid_all.len();
                 let should_fetch = need && !st.grid_api_exhausted && !st.grid_loading_more && !st.grid_kind.is_empty();
                 if should_fetch {
                     st.grid_loading_more = true;
@@ -2881,7 +2892,7 @@ pub fn android_main(app: AndroidApp) {
         win.on_install_app(move |which| {
             let Some(w) = weak.upgrade() else { return };
             let which_s = which.to_string();
-            let (rt_handle, client_c, root_c) = {
+            let (rt_handle, _client_c, root_c) = {
                 let st = st_arc.lock().unwrap();
                 (st.rt.handle().clone(), st.client.clone(), st.root.clone())
             };

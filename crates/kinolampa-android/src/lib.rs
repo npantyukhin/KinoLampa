@@ -669,6 +669,7 @@ fn show_grid_page(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, page: usize) 
     win.set_grid_has_prev(has_prev);
     win.set_grid_has_next(has_next);
     win.set_tv_grid_idx(0);
+    win.set_mob_grid_scroll_y(0.0);
     let pre: Vec<TvCardData> = slice
         .iter()
         .map(|c| to_tv_card_with_lib(c, Image::default(), Image::default(), &lib_snap))
@@ -1976,6 +1977,7 @@ pub fn android_main(app: AndroidApp) {
             w.set_tv_detail_tab_idx(0);
             w.set_tv_detail_zone(0);
             w.set_tv_detail_idx(0);
+            w.set_mob_det_scroll_y(0.0);
             w.set_detail_card(card.clone());
             w.set_detail_short_overview(SharedString::from(short_overview(card.overview.as_str())));
             w.set_hero_backdrop(Image::default());

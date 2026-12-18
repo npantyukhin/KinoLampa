@@ -93,6 +93,7 @@ public class MainActivity extends NativeActivity {
             });
 
             if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF181B26));
                 dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
             }
             dialog.show();
@@ -110,6 +111,8 @@ public class MainActivity extends NativeActivity {
         runOnUiThread(() -> {
             final EditText input = new EditText(this);
             input.setSingleLine(true);
+            input.setTextColor(0xFFFFFFFF);
+            input.setHintTextColor(0xFF9AA0B4);
             input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
             input.setImeOptions(EditorInfo.IME_ACTION_DONE);
             if (initialValue != null && !initialValue.isEmpty()) {
@@ -139,6 +142,7 @@ public class MainActivity extends NativeActivity {
             });
 
             if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF181B26));
                 dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
             }
             dialog.show();
@@ -289,6 +293,9 @@ public class MainActivity extends NativeActivity {
                 .setNegativeButton("Отмена", (d, w) -> cleanupVoice())
                 .setOnCancelListener(d -> cleanupVoice())
                 .create();
+        if (voiceDialog.getWindow() != null) {
+            voiceDialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF181B26));
+        }
         voiceDialog.show();
 
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);

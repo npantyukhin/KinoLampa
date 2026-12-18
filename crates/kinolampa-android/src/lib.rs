@@ -2893,76 +2893,90 @@ pub fn android_main(app: AndroidApp) {
             let weak2 = weak.clone();
             rt_handle.spawn(async move {
                 let res: Result<String, String> = async {
+                    let dl_client = api::http_client(120);
                     let dl_url = if which_s == "torrserve" {
-                        let rels: Vec<serde_json::Value> = client_c
-                            .get("https://api.github.com/repos/YouROK/TorrServe/releases?per_page=10")
+                        let fallback_url = "https://github.com/YouROK/TorrServe/releases/download/MatriX.145.Client/TorrServe_MatriX.145.Client.apk".to_string();
+                        let api_res = dl_client
+                            .get("https://api.github.com/repos/YouROK/TorrServe/releases?per_page=5")
                             .header("User-Agent", "Kinolampa-TV")
                             .send()
-                            .await
-                            .map_err(|e| e.to_string())?
-                            .json()
-                            .await
-                            .map_err(|e| e.to_string())?;
-                        rels.iter()
-                            .flat_map(|rel| {
-                                rel.get("assets")
-                                    .and_then(|a| a.as_array())
-                                    .into_iter()
-                                    .flatten()
-                            })
-                            .filter_map(|a| {
-                                let name = a.get("name")?.as_str()?.to_lowercase();
-                                let url = a.get("browser_download_url")?.as_str()?.to_string();
-                                if name.ends_with(".apk") && name.contains("matrix") {
-                                    Some(url)
-                                } else {
-                                    None
+                            .await;
+                        match api_res {
+                            Ok(resp) if resp.status().is_success() => {
+                                match resp.json::<serde_json::Value>().await {
+                                    Ok(val) => val
+                                        .as_array()
+                                        .into_iter()
+                                        .flatten()
+                                        .flat_map(|rel| {
+                                            rel.get("assets")
+                                                .and_then(|a| a.as_array())
+                                                .into_iter()
+                                                .flatten()
+                                        })
+                                        .filter_map(|a| {
+                                            let name = a.get("name")?.as_str()?.to_lowercase();
+                                            let url = a.get("browser_download_url")?.as_str()?.to_string();
+                                            if name.ends_with(".apk") && name.contains("matrix") {
+                                                Some(url)
+                                            } else {
+                                                None
+                                            }
+                                        })
+                                        .next()
+                                        .unwrap_or(fallback_url),
+                                    Err(_) => fallback_url,
                                 }
-                            })
-                            .next()
-                            .ok_or_else(|| "APK TorrServe MatriX не найден в релизах".to_string())?
+                            }
+                            _ => fallback_url,
+                        }
                     } else {
-                        let rel: serde_json::Value = client_c
+                        let fallback_url = "https://github.com/moneytoo/Player/releases/download/v0.220/Just.Player.v0.220.apk".to_string();
+                        let api_res = dl_client
                             .get("https://api.github.com/repos/MoneyToo/Player/releases/latest")
                             .header("User-Agent", "Kinolampa-TV")
                             .send()
-                            .await
-                            .map_err(|e| e.to_string())?
-                            .json()
-                            .await
-                            .map_err(|e| e.to_string())?;
-                        let assets = rel
-                            .get("assets")
-                            .and_then(|a| a.as_array())
-                            .ok_or_else(|| "Не найден список релизов".to_string())?;
-                        assets
-                            .iter()
-                            .filter_map(|a| {
-                                let name = a.get("name")?.as_str()?.to_lowercase();
-                                let url = a.get("browser_download_url")?.as_str()?.to_string();
-                                if !name.ends_with(".apk") {
-                                    return None;
+                            .await;
+                        match api_res {
+                            Ok(resp) if resp.status().is_success() => {
+                                match resp.json::<serde_json::Value>().await {
+                                    Ok(rel) => rel
+                                        .get("assets")
+                                        .and_then(|a| a.as_array())
+                                        .into_iter()
+                                        .flatten()
+                                        .filter_map(|a| {
+                                            let name = a.get("name")?.as_str()?.to_lowercase();
+                                            let url = a.get("browser_download_url")?.as_str()?.to_string();
+                                            if !name.ends_with(".apk") {
+                                                return None;
+                                            }
+                                            let score = if name.contains("universal") || (!name.contains("arm64") && !name.contains("legacy")) {
+                                                2
+                                            } else {
+                                                1
+                                            };
+                                            Some((score, url))
+                                        })
+                                        .max_by_key(|(s, _)| *s)
+                                        .map(|(_, u)| u)
+                                        .unwrap_or(fallback_url),
+                                    Err(_) => fallback_url,
                                 }
-                                let score = if name.contains("universal") || (!name.contains("arm64") && !name.contains("legacy")) {
-                                    2
-                                } else {
-                                    1
-                                };
-                                Some((score, url))
-                            })
-                            .max_by_key(|(s, _)| *s)
-                            .map(|(_, u)| u)
-                            .ok_or_else(|| "APK не найден в релизе".to_string())?
+                            }
+                            _ => fallback_url,
+                        }
                     };
-                    let bytes = client_c
+                    let resp = dl_client
                         .get(&dl_url)
                         .header("User-Agent", "Kinolampa-TV")
                         .send()
                         .await
-                        .map_err(|e| e.to_string())?
-                        .bytes()
-                        .await
                         .map_err(|e| e.to_string())?;
+                    if !resp.status().is_success() {
+                        return Err(format!("HTTP {} при загрузке APK", resp.status()));
+                    }
+                    let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
                     let cache_dir = root_c.join("cache");
                     let _ = std::fs::create_dir_all(&cache_dir);
                     let fname = if which_s == "torrserve" { "torrserve_latest.apk" } else { "justplayer_latest.apk" };

@@ -1,4 +1,3 @@
-import { ScrollView } from "std-widgets.slint";
 import { AdaptiveMetrics } from "../../../ui/theme.slint";
 
 export struct TvCardData {
@@ -455,15 +454,23 @@ component TvBottomNav inherits Rectangle {
     in property <string> active-tab: "home";
     callback navigate(string);
 
-    height: AdaptiveMetrics.bottom-nav-h;
+    property <length> nav-h: AdaptiveMetrics.window-height / 8;
+    property <length> nav-pad-bottom: nav-h * 0.12;
+    property <length> nav-inner-h: nav-h - nav-pad-bottom;
+    property <length> nav-item-w: (AdaptiveMetrics.window-width - AdaptiveMetrics.gap) / 6;
+    property <length> nav-icon-size: min(nav-inner-h * 0.42, nav-item-w * 0.45);
+    property <length> nav-font-size: min(nav-inner-h * 0.22, nav-item-w * 0.165);
+
+    height: nav-h;
     background: #111420;
     border-width: 1px;
     border-color: TvTheme.border;
 
     HorizontalLayout {
-        padding-left: 4px;
-        padding-right: 4px;
-        spacing: 2px;
+        padding-left: AdaptiveMetrics.gap * 0.5;
+        padding-right: AdaptiveMetrics.gap * 0.5;
+        padding-bottom: nav-pad-bottom;
+        spacing: AdaptiveMetrics.gap * 0.3;
 
         for item in [
             { id: "home", label: "Главная", icon: "M 3 11 L 12 3 L 21 11 L 21 21 L 15 21 L 15 14 L 9 14 L 9 21 L 3 21 Z" },
@@ -478,16 +485,16 @@ component TvBottomNav inherits Rectangle {
             border-radius: 10px;
             VerticalLayout {
                 alignment: center;
-                spacing: 3px;
+                spacing: nav-h * 0.04;
                 HorizontalLayout {
                     alignment: center;
                     Path {
-                        width: 18px;
-                        height: 18px;
+                        width: nav-icon-size;
+                        height: nav-icon-size;
                         viewbox-width: 24;
                         viewbox-height: 24;
                         stroke: root.active-tab == item.id ? TvTheme.accent : TvTheme.text-muted;
-                        stroke-width: 2px;
+                        stroke-width: 2.1px;
                         fill: transparent;
                         commands: item.icon;
                     }
@@ -495,7 +502,7 @@ component TvBottomNav inherits Rectangle {
                 Text {
                     text: item.label;
                     color: root.active-tab == item.id ? TvTheme.accent : TvTheme.text-muted;
-                    font-size: 10px;
+                    font-size: nav-font-size;
                     font-weight: root.active-tab == item.id ? 700 : 500;
                     horizontal-alignment: center;
                     overflow: elide;
@@ -1873,18 +1880,23 @@ export component TvMainWindow inherits Window {
                 }
 
                 // HOME (Mobile compact)
-                if root.active-tab == "home" && AdaptiveMetrics.is-compact: ScrollView {
+                if root.active-tab == "home" && AdaptiveMetrics.is-compact: Flickable {
                     vertical-stretch: 1;
-                    horizontal-scrollbar-policy: always-off;
+                    interactive: true;
+                    mouse-drag-pan-enabled: true;
+                    content-width: self.width;
+                    content-height: home_mob_vl.preferred-height;
                     property <length> pad: AdaptiveMetrics.page-padding;
                     property <length> gap: AdaptiveMetrics.gap;
-                    property <length> avail-w: max(220px, self.visible-width - pad * 2);
+                    property <length> avail-w: max(220px, AdaptiveMetrics.window-width - pad * 2);
                     property <int> cols: max(2, floor((avail-w + gap) / (150px + gap)));
                     property <length> card-w: (avail-w - (cols - 1) * gap) / cols;
                     property <length> card-h: card-w * 1.5 + 126px;
 
-                    VerticalLayout {
-                        width: parent.visible-width;
+                    home_mob_vl := VerticalLayout {
+                        x: 0;
+                        width: parent.width;
+                        height: self.preferred-height;
                         padding: pad;
                         spacing: gap * 1.4;
 
@@ -2097,18 +2109,23 @@ export component TvMainWindow inherits Window {
                 }
 
                 // MOBILE COMPACT GRID + SEARCH
-                if (root.active-tab == "movies" || root.active-tab == "series" || root.active-tab == "collections" || root.active-tab == "favorites" || root.active-tab == "watch_later" || root.active-tab == "search" || root.active-tab == "ai_search") && AdaptiveMetrics.is-compact: ScrollView {
+                if (root.active-tab == "movies" || root.active-tab == "series" || root.active-tab == "collections" || root.active-tab == "favorites" || root.active-tab == "watch_later" || root.active-tab == "search" || root.active-tab == "ai_search") && AdaptiveMetrics.is-compact: Flickable {
                     vertical-stretch: 1;
-                    horizontal-scrollbar-policy: always-off;
+                    interactive: true;
+                    mouse-drag-pan-enabled: true;
+                    content-width: self.width;
+                    content-height: grid_mob_vl.preferred-height;
                     property <length> pad: AdaptiveMetrics.page-padding;
                     property <length> gap: AdaptiveMetrics.gap;
-                    property <length> avail-w: max(220px, self.visible-width - pad * 2);
+                    property <length> avail-w: max(220px, AdaptiveMetrics.window-width - pad * 2);
                     property <int> cols: max(2, floor((avail-w + gap) / (150px + gap)));
                     property <length> card-w: (avail-w - (cols - 1) * gap) / cols;
                     property <length> card-h: card-w * 1.5 + 126px;
 
-                    VerticalLayout {
-                        width: parent.visible-width;
+                    grid_mob_vl := VerticalLayout {
+                        x: 0;
+                        width: parent.width;
+                        height: self.preferred-height;
                         padding: pad;
                         spacing: gap * 1.3;
 
@@ -2188,20 +2205,25 @@ export component TvMainWindow inherits Window {
                 }
 
                 // DETAILS (Mobile compact)
-                if root.active-tab == "details" && AdaptiveMetrics.is-compact: ScrollView {
+                if root.active-tab == "details" && AdaptiveMetrics.is-compact: Flickable {
                     vertical-stretch: 1;
-                    horizontal-scrollbar-policy: always-off;
+                    interactive: true;
+                    mouse-drag-pan-enabled: true;
+                    content-width: self.width;
+                    content-height: det_mob_vl.preferred-height;
                     property <length> pad: AdaptiveMetrics.page-padding;
                     property <length> gap: AdaptiveMetrics.gap;
-                    property <length> avail-w: max(220px, self.visible-width - pad * 2);
+                    property <length> avail-w: max(220px, AdaptiveMetrics.window-width - pad * 2);
                     property <length> poster-w: clamp(avail-w * 0.48, 140px, 220px);
                     property <length> poster-h: poster-w * 1.48;
                     property <length> season-min-w: clamp(avail-w * 0.22, 86px, 120px);
                     property <int> season-cols: max(2, min(max(1, root.detail-seasons.length), floor((avail-w + gap) / (season-min-w + gap))));
                     property <length> season-w: (avail-w - (season-cols - 1) * gap) / season-cols;
 
-                    VerticalLayout {
-                        width: parent.visible-width;
+                    det_mob_vl := VerticalLayout {
+                        x: 0;
+                        width: parent.width;
+                        height: self.preferred-height;
                         padding: pad;
                         spacing: gap * 1.2;
 
@@ -2659,11 +2681,15 @@ export component TvMainWindow inherits Window {
                 }
 
                 // SETTINGS (TV + Mobile)
-                if root.active-tab == "settings": settings_scroll := ScrollView {
+                if root.active-tab == "settings": settings_scroll := Flickable {
+                    interactive: AdaptiveMetrics.is-compact;
+                    mouse-drag-pan-enabled: AdaptiveMetrics.is-compact;
+                    content-width: self.width;
+                    content-height: settings_vl.preferred-height;
                     property <int> settings-row: root.tv-settings-idx <= 2 ? 0 : (root.tv-settings-idx == 3 ? 1 : (root.tv-settings-idx == 4 ? 2 : (root.tv-settings-idx <= 10 ? 3 : (root.tv-settings-idx <= 12 ? 4 : (root.tv-settings-idx <= 16 ? 5 : 6)))));
                     Rectangle {
-                        width: settings_scroll.visible-width;
-                        height: max(settings_scroll.visible-height, settings_vl.preferred-height);
+                        width: settings_scroll.width;
+                        height: max(settings_scroll.height, settings_vl.preferred-height);
                         clip: true;
 
                         settings_vl := VerticalLayout {
@@ -3057,10 +3083,15 @@ export component TvMainWindow inherits Window {
                         }
                     }
 
-                    if !root.torrents-loading && AdaptiveMetrics.is-compact: ScrollView {
+                    if !root.torrents-loading && AdaptiveMetrics.is-compact: Flickable {
                         vertical-stretch: 1;
-                        VerticalLayout {
+                        interactive: true;
+                        mouse-drag-pan-enabled: true;
+                        content-width: self.width;
+                        content-height: tor_mob_vl.preferred-height;
+                        tor_mob_vl := VerticalLayout {
                             width: parent.width;
+                            height: self.preferred-height;
                             spacing: 8px;
                             for tor[tidx] in root.torrents: TorrentRow {
                                 tor: tor;
@@ -3146,10 +3177,15 @@ export component TvMainWindow inherits Window {
                                 }
                             }
 
-                            if AdaptiveMetrics.is-compact: ScrollView {
+                            if AdaptiveMetrics.is-compact: Flickable {
                                 vertical-stretch: 1;
-                                VerticalLayout {
+                                interactive: true;
+                                mouse-drag-pan-enabled: true;
+                                content-width: self.width;
+                                content-height: jdrop_mob_vl.preferred-height;
+                                jdrop_mob_vl := VerticalLayout {
                                     width: parent.width;
+                                    height: self.preferred-height;
                                     spacing: 6px;
 
                                     JacRedDropdownItem {
@@ -3203,8 +3239,14 @@ export component TvMainWindow inherits Window {
                 border-width: 2px;
                 border-color: #2A3147;
 
-                ScrollView {
-                    VerticalLayout {
+                Flickable {
+                    interactive: true;
+                    mouse-drag-pan-enabled: true;
+                    content-width: self.width;
+                    content-height: about_vl.preferred-height;
+                    about_vl := VerticalLayout {
+                        width: parent.width;
+                        height: self.preferred-height;
                         padding: AdaptiveMetrics.page-padding;
                         spacing: AdaptiveMetrics.gap;
                         alignment: center;
@@ -3379,9 +3421,15 @@ export component TvMainWindow inherits Window {
                         color: TvTheme.text-muted;
                         font-size: AdaptiveMetrics.is-compact ? AdaptiveMetrics.font-subtitle : 18px;
                     }
-                    ScrollView {
+                    Flickable {
                         vertical-stretch: 1;
-                        VerticalLayout {
+                        interactive: true;
+                        mouse-drag-pan-enabled: true;
+                        content-width: self.width;
+                        content-height: cub_prof_vl.preferred-height;
+                        cub_prof_vl := VerticalLayout {
+                            width: parent.width;
+                            height: self.preferred-height;
                             spacing: AdaptiveMetrics.gap;
                             for prof[pidx] in root.cub-profiles: TvButton {
                                 text: prof.name + (prof.active ? "  ✓" : "");
@@ -3466,10 +3514,15 @@ export component TvMainWindow inherits Window {
                         }
                     }
 
-                    if AdaptiveMetrics.is-compact: ScrollView {
+                    if AdaptiveMetrics.is-compact: Flickable {
                         vertical-stretch: 1;
-                        VerticalLayout {
+                        interactive: true;
+                        mouse-drag-pan-enabled: true;
+                        content-width: self.width;
+                        content-height: notif_mob_vl.preferred-height;
+                        notif_mob_vl := VerticalLayout {
                             width: parent.width;
+                            height: self.preferred-height;
                             spacing: 8px;
                             for n[nidx] in root.notif-items: NotifRow {
                                 item: n;

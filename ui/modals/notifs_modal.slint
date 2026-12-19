@@ -10,12 +10,12 @@ export component NotificationsModal inherits BaseModal {
     callback open-series(int, string);
     callback mark-read();
 
-    title: "Новые серии";
-    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.45, 22.5 * AdaptiveMetrics.em, 35.5 * AdaptiveMetrics.em);
-    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.66, 23.5 * AdaptiveMetrics.em, 34 * AdaptiveMetrics.em);
+    title: "Уведомления";
+    modal-max-width: clamp(AdaptiveMetrics.window-width * 0.50, 24 * AdaptiveMetrics.em, 40 * AdaptiveMetrics.em);
+    modal-max-height: clamp(AdaptiveMetrics.window-height * 0.70, 25 * AdaptiveMetrics.em, 36 * AdaptiveMetrics.em);
 
-    if root.loading: Text {
-        text: "Проверка новых серий...";
+    if root.loading && root.items.length == 0: Text {
+        text: "Проверка уведомлений...";
         color: Theme.text-secondary;
         font-size: AdaptiveMetrics.font-body;
         horizontal-alignment: center;
@@ -25,7 +25,7 @@ export component NotificationsModal inherits BaseModal {
         vertical-stretch: 1;
         alignment: center;
         Text {
-            text: "Новых серий за последние 30 дней не найдено.";
+            text: "Новых уведомлений пока нет.";
             color: Theme.text-muted;
             font-size: AdaptiveMetrics.font-body;
             wrap: word-wrap;
@@ -38,47 +38,112 @@ export component NotificationsModal inherits BaseModal {
         VerticalLayout {
             spacing: AdaptiveMetrics.gap * 0.6;
             for n in root.items: Rectangle {
-                height: 3.8 * AdaptiveMetrics.em;
-                border-radius: 0.65 * AdaptiveMetrics.em;
-                background: n.unread ? #FF6B0020 : (nt_ta.has-hover ? Theme.surface-hover : Theme.surface);
-                border-width: 1px;
-                border-color: n.unread ? Theme.accent : transparent;
-                HorizontalLayout {
-                    padding-left: 0.9 * AdaptiveMetrics.em;
-                    padding-right: 0.9 * AdaptiveMetrics.em;
-                    spacing: 0.8 * AdaptiveMetrics.em;
-                    alignment: space-between;
+                height: item_hl.preferred-height;
+                border-radius: 0.75 * AdaptiveMetrics.em;
+                background: nt_ta.has-hover ? Theme.surface-hover : Theme.surface;
+
+                item_hl := HorizontalLayout {
+                    padding: 0.85 * AdaptiveMetrics.em;
+                    spacing: 0.85 * AdaptiveMetrics.em;
+                    alignment: start;
+
+                    // Left icon square with unread dot top-right
+                    Rectangle {
+                        width: 2.2 * AdaptiveMetrics.em;
+                        height: 2.2 * AdaptiveMetrics.em;
+                        border-radius: 0.55 * AdaptiveMetrics.em;
+                        background: n.kind == "dev" ? #FF6B0028 : #3B82F62E;
+
+                        if n.kind == "dev": Path {
+                            width: 1.15 * AdaptiveMetrics.em;
+                            height: 1.15 * AdaptiveMetrics.em;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            stroke: Theme.accent;
+                            stroke-width: 2.2px;
+                            fill: transparent;
+                            commands: "M 4 17 L 10 11 L 4 5 M 12 19 L 20 19";
+                        }
+
+                        if n.kind != "dev": Path {
+                            width: 1.15 * AdaptiveMetrics.em;
+                            height: 1.15 * AdaptiveMetrics.em;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            stroke: #60A5FA;
+                            stroke-width: 2.1px;
+                            fill: transparent;
+                            commands: "M 2 7 H 22 V 22 H 2 Z M 17 2 L 12 7 L 7 2";
+                        }
+
+                        if n.unread: Rectangle {
+                            width: 0.58 * AdaptiveMetrics.em;
+                            height: 0.58 * AdaptiveMetrics.em;
+                            border-radius: self.height / 2;
+                            x: parent.width - self.width * 0.72;
+                            y: -self.height * 0.28;
+                            background: Theme.accent;
+                            border-width: 1.5px;
+                            border-color: Theme.surface;
+                        }
+                    }
+
                     VerticalLayout {
                         horizontal-stretch: 1;
-                        alignment: center;
-                        spacing: 0.2 * AdaptiveMetrics.em;
+                        spacing: 0.3 * AdaptiveMetrics.em;
+                        HorizontalLayout {
+                            alignment: space-between;
+                            spacing: 0.5 * AdaptiveMetrics.em;
+                            Rectangle {
+                                width: tag_txt.preferred-width + 1.0 * AdaptiveMetrics.em;
+                                height: 1.35 * AdaptiveMetrics.em;
+                                border-radius: self.height / 2;
+                                background: n.kind == "dev" ? #FF6B0028 : #3B82F62E;
+                                tag_txt := Text {
+                                    text: n.kind == "dev" ? "Разработчик" : "Серия";
+                                    color: n.kind == "dev" ? Theme.accent : #60A5FA;
+                                    font-size: 0.72 * AdaptiveMetrics.em;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            Text {
+                                text: n.air-date;
+                                color: Theme.text-muted;
+                                font-size: AdaptiveMetrics.font-small;
+                                vertical-alignment: center;
+                            }
+                        }
                         Text {
+                            width: 100%;
                             text: n.title;
                             color: Theme.text;
                             font-size: AdaptiveMetrics.font-body;
-                            font-weight: n.unread ? 700 : 500;
-                            overflow: elide;
+                            font-weight: 700;
+                            wrap: word-wrap;
                         }
-                        Text {
-                            text: n.episode-label;
+                        if (n.kind == "dev" ? n.body : n.episode-label) != "": Text {
+                            width: 100%;
+                            text: n.kind == "dev" ? n.body : n.episode-label;
                             color: Theme.text-secondary;
                             font-size: AdaptiveMetrics.font-small;
-                            overflow: elide;
+                            wrap: word-wrap;
                         }
                     }
-                    Text {
-                        text: n.air-date;
-                        color: n.unread ? Theme.accent : Theme.text-muted;
-                        font-size: AdaptiveMetrics.font-small;
-                        font-weight: 600;
-                        vertical-alignment: center;
-                    }
                 }
+
                 nt_ta := TouchArea {
-                    mouse-cursor: pointer;
+                    mouse-cursor: n.kind == "dev" ? default : pointer;
                     clicked => {
-                        root.close();
-                        root.open-series(n.id, n.title);
+                        if (n.kind != "dev") {
+                            root.close();
+                            root.open-series(n.id, n.title);
+                        }
                     }
                 }
             }
@@ -89,7 +154,7 @@ export component NotificationsModal inherits BaseModal {
         alignment: space-between;
         spacing: AdaptiveMetrics.gap;
         GhostButton {
-            text: "Прочитано";
+            text: "Прочитать всё";
             horizontal-stretch: 1;
             height: AdaptiveMetrics.btn-h-sm;
             clicked => { root.mark-read(); }

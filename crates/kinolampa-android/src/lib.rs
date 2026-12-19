@@ -186,6 +186,7 @@ struct TvState {
     cub_bookmark_ids: HashMap<(String, i64), Vec<i64>>,
     cub_profiles_cache: Vec<api::cub::CubProfile>,
     notif_alerts: Vec<api::tmdb::TvEpisodeAlert>,
+    notif_dev_news: Vec<kinolampa_core::updater::DevNewsItem>,
     selected_season: i32,
     selected_episode: i32,
 }
@@ -1007,29 +1008,55 @@ fn check_notifs_async(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, open_moda
             }
         }
         alerts.sort_by(|a, b| b.air_date.cmp(&a.air_date));
+        let dev_news = kinolampa_core::updater::fetch_dev_news(&client).await;
+        let seen_news = cfg.seen_news_ids.clone();
         let mut unread = 0i32;
-        let ui_items: Vec<TvNotifItem> = alerts
+        let mut ui_items: Vec<TvNotifItem> = dev_news
             .iter()
-            .map(|a| {
-                let ek = format!("{}:S{:02}E{:02}", a.id, a.season, a.episode);
-                let seen = seen_keys.iter().any(|k| k == &ek);
+            .map(|dn| {
+                let seen = seen_news.iter().any(|k| k == &dn.id);
                 if !seen {
                     unread += 1;
                 }
                 TvNotifItem {
-                    id: a.id as i32,
-                    title: SharedString::from(a.title.as_str()),
-                    episode_label: SharedString::from(format!("S{:02}E{:02}", a.season, a.episode)),
-                    ep_name: SharedString::from(a.ep_name.as_str()),
-                    air_date: SharedString::from(a.air_date.as_str()),
-                    ended: a.ended,
+                    id: 0,
+                    kind: SharedString::from("dev"),
+                    title: SharedString::from(dn.title.as_str()),
+                    episode_label: SharedString::default(),
+                    body: SharedString::from(dn.body.as_str()),
+                    air_date: SharedString::from(dn.date.as_str()),
+                    ended: false,
                     seen,
                 }
             })
             .collect();
+
+        for a in &alerts {
+            let ek = format!("{}:S{:02}E{:02}", a.id, a.season, a.episode);
+            let seen = seen_keys.iter().any(|k| k == &ek);
+            if !seen {
+                unread += 1;
+            }
+            let ep_lbl = if a.ep_name.is_empty() {
+                format!("S{:02}E{:02}", a.season, a.episode)
+            } else {
+                format!("S{:02}E{:02} — {}", a.season, a.episode, a.ep_name)
+            };
+            ui_items.push(TvNotifItem {
+                id: a.id as i32,
+                kind: SharedString::from("ep"),
+                title: SharedString::from(a.title.as_str()),
+                episode_label: SharedString::from(ep_lbl),
+                body: SharedString::default(),
+                air_date: SharedString::from(a.air_date.as_str()),
+                ended: a.ended,
+                seen,
+            });
+        }
         {
             let mut st = st_arc.lock().unwrap();
             st.notif_alerts = alerts;
+            st.notif_dev_news = dev_news;
         }
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(w) = weak.upgrade() {
@@ -1092,6 +1119,7 @@ pub fn android_main(app: AndroidApp) {
         cub_bookmark_ids: HashMap::new(),
         cub_profiles_cache: Vec::new(),
         notif_alerts: Vec::new(),
+        notif_dev_news: Vec::new(),
         selected_season: 1,
         selected_episode: 1,
     }));
@@ -1099,6 +1127,7 @@ pub fn android_main(app: AndroidApp) {
     let win = TvMainWindow::new().expect("Failed to create TvMainWindow");
     let _ = TV_WINDOW.set(win.as_weak());
     let _ = TV_STATE.set(Arc::clone(&state));
+    win.set_app_version(SharedString::from(env!("CARGO_PKG_VERSION")));
     win.set_cfg_torrserve_url(SharedString::from(cfg.torrserve_url.as_str()));
     win.set_cfg_kp_key(SharedString::from(cfg.kinopoisk_api_key.as_str()));
     win.set_cfg_tmdb_key(SharedString::from(cfg.tmdb_api_key.as_str()));
@@ -1138,6 +1167,108 @@ pub fn android_main(app: AndroidApp) {
         cub_sync_async(&win, &state);
     }
     check_notifs_async(&win, &state, false);
+
+    // Background 3-minute scheduler for developer news & plans (Gist)
+    {
+        let st_news = Arc::clone(&state);
+        let weak_news = win.as_weak();
+        let (rt_news, client_news) = {
+            let st = st_news.lock().unwrap();
+            (st.rt.handle().clone(), st.client.clone())
+        };
+        rt_news.spawn(async move {
+            let mut announced: std::collections::HashSet<String> = std::collections::HashSet::new();
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(180)).await;
+                let dev_news = kinolampa_core::updater::fetch_dev_news(&client_news).await;
+                if dev_news.is_empty() {
+                    continue;
+                }
+                let (seen_news, alerts, seen_keys) = {
+                    let mut st = st_news.lock().unwrap();
+                    let seen_news = st.cfg.seen_news_ids.clone();
+                    let alerts = st.notif_alerts.clone();
+                    let seen_keys = st.lib.seen_episode_keys.clone();
+                    st.notif_dev_news = dev_news.clone();
+                    (seen_news, alerts, seen_keys)
+                };
+                let first_new = dev_news
+                    .iter()
+                    .find(|dn| !seen_news.iter().any(|s| s == &dn.id) && !announced.contains(&dn.id))
+                    .cloned();
+                if let Some(ref item) = first_new {
+                    announced.insert(item.id.clone());
+                }
+                let banner_msg = first_new.map(|dn| format!("Новость от разработчика: {} — откройте 🔔", dn.title));
+                let banner_msg_ui = banner_msg.clone();
+                let weak_ui = weak_news.clone();
+                let weak_clr = weak_news.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w) = weak_ui.upgrade() {
+                        let mut unread = 0i32;
+                        let mut ui_items: Vec<TvNotifItem> = dev_news
+                            .iter()
+                            .map(|dn| {
+                                let seen = seen_news.iter().any(|k| k == &dn.id);
+                                if !seen {
+                                    unread += 1;
+                                }
+                                TvNotifItem {
+                                    id: 0,
+                                    kind: SharedString::from("dev"),
+                                    title: SharedString::from(dn.title.as_str()),
+                                    episode_label: SharedString::default(),
+                                    body: SharedString::from(dn.body.as_str()),
+                                    air_date: SharedString::from(dn.date.as_str()),
+                                    ended: false,
+                                    seen,
+                                }
+                            })
+                            .collect();
+                        for a in &alerts {
+                            let ek = format!("{}:S{:02}E{:02}", a.id, a.season, a.episode);
+                            let seen = seen_keys.iter().any(|k| k == &ek);
+                            if !seen {
+                                unread += 1;
+                            }
+                            let ep_lbl = if a.ep_name.is_empty() {
+                                format!("S{:02}E{:02}", a.season, a.episode)
+                            } else {
+                                format!("S{:02}E{:02} — {}", a.season, a.episode, a.ep_name)
+                            };
+                            ui_items.push(TvNotifItem {
+                                id: a.id as i32,
+                                kind: SharedString::from("ep"),
+                                title: SharedString::from(a.title.as_str()),
+                                episode_label: SharedString::from(ep_lbl),
+                                body: SharedString::default(),
+                                air_date: SharedString::from(a.air_date.as_str()),
+                                ended: a.ended,
+                                seen,
+                            });
+                        }
+                        w.set_notif_items(ModelRc::new(VecModel::from(ui_items)));
+                        w.set_notif_unread(unread);
+                        if let Some(ref msg) = banner_msg_ui {
+                            if w.get_status_banner().is_empty() {
+                                w.set_status_banner(SharedString::from(msg.as_str()));
+                            }
+                        }
+                    }
+                });
+                if let Some(msg) = banner_msg {
+                    tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(w) = weak_clr.upgrade() {
+                            if w.get_status_banner().as_str() == msg {
+                                w.set_status_banner(SharedString::default());
+                            }
+                        }
+                    });
+                }
+            }
+        });
+    }
 
     // Navigate
     {
@@ -1836,25 +1967,51 @@ pub fn android_main(app: AndroidApp) {
             let ui_items: Vec<TvNotifItem> = {
                 let mut st = st_arc.lock().unwrap();
                 let alerts = st.notif_alerts.clone();
+                let dev_news = st.notif_dev_news.clone();
+                for dn in &dev_news {
+                    if !st.cfg.seen_news_ids.iter().any(|k| k == &dn.id) {
+                        st.cfg.seen_news_ids.push(dn.id.clone());
+                    }
+                }
                 for a in &alerts {
                     let ek = format!("{}:S{:02}E{:02}", a.id, a.season, a.episode);
                     if !st.lib.seen_episode_keys.iter().any(|k| k == &ek) {
                         st.lib.seen_episode_keys.push(ek);
                     }
                 }
+                let _ = save_config(&st.root, &st.cfg);
                 let _ = save_library(&st.root, &st.lib);
-                alerts
+                let mut items: Vec<TvNotifItem> = dev_news
                     .iter()
-                    .map(|a| TvNotifItem {
+                    .map(|dn| TvNotifItem {
+                        id: 0,
+                        kind: SharedString::from("dev"),
+                        title: SharedString::from(dn.title.as_str()),
+                        episode_label: SharedString::default(),
+                        body: SharedString::from(dn.body.as_str()),
+                        air_date: SharedString::from(dn.date.as_str()),
+                        ended: false,
+                        seen: true,
+                    })
+                    .collect();
+                for a in &alerts {
+                    let ep_lbl = if a.ep_name.is_empty() {
+                        format!("S{:02}E{:02}", a.season, a.episode)
+                    } else {
+                        format!("S{:02}E{:02} — {}", a.season, a.episode, a.ep_name)
+                    };
+                    items.push(TvNotifItem {
                         id: a.id as i32,
+                        kind: SharedString::from("ep"),
                         title: SharedString::from(a.title.as_str()),
-                        episode_label: SharedString::from(format!("S{:02}E{:02}", a.season, a.episode)),
-                        ep_name: SharedString::from(a.ep_name.as_str()),
+                        episode_label: SharedString::from(ep_lbl),
+                        body: SharedString::default(),
                         air_date: SharedString::from(a.air_date.as_str()),
                         ended: a.ended,
                         seen: true,
-                    })
-                    .collect()
+                    });
+                }
+                items
             };
             w.set_notif_items(ModelRc::new(VecModel::from(ui_items)));
             w.set_notif_unread(0);

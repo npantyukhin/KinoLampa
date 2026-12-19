@@ -580,6 +580,7 @@ fn push_player_log(st_arc: &Arc<Mutex<AppState>>, w: &MainWindow, msg: &str, upd
 }
 
 fn sync_settings_to_ui(win: &MainWindow, cfg: &AppConfig) {
+    win.set_app_version(SharedString::from(env!("CARGO_PKG_VERSION")));
     win.set_cfg_tmdb_key(SharedString::from(cfg.tmdb_api_key.as_str()));
     win.set_cfg_kp_key(SharedString::from(cfg.kinopoisk_api_key.as_str()));
     win.set_cfg_cub_email(SharedString::from(cfg.cub_email.as_str()));
@@ -825,34 +826,55 @@ fn check_new_episodes_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
             }
         }
         alerts.sort_by(|a, b| b.air_date.cmp(&a.air_date));
+        let dev_news = kinolampa_core::updater::fetch_dev_news(&client).await;
+        let seen_news = cfg.seen_news_ids.clone();
 
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(w) = weak.upgrade() {
                 w.set_notifs_loading(false);
                 let mut any_unread = false;
-                let ui_list: Vec<EpisodeNotifData> = alerts
+                let mut ui_list: Vec<EpisodeNotifData> = dev_news
                     .into_iter()
-                    .map(|al| {
-                        let ep_key = format!("{}:S{:02}E{:02}", al.id, al.season, al.episode);
-                        let unread = !seen_keys.iter().any(|s| s == &ep_key);
+                    .map(|dn| {
+                        let unread = !seen_news.iter().any(|s| s == &dn.id);
                         if unread {
                             any_unread = true;
                         }
-                        let ep_lbl = if al.ep_name.is_empty() {
-                            format!("Сезон {} • Серия {}", al.season, al.episode)
-                        } else {
-                            format!("S{:02}E{:02} — {}", al.season, al.episode, al.ep_name)
-                        };
                         EpisodeNotifData {
-                            id: al.id as i32,
-                            title: SharedString::from(al.title),
-                            episode_label: SharedString::from(ep_lbl),
-                            air_date: SharedString::from(al.air_date),
-                            ep_key: SharedString::from(ep_key),
+                            id: 0,
+                            kind: SharedString::from("dev"),
+                            title: SharedString::from(dn.title),
+                            episode_label: SharedString::default(),
+                            body: SharedString::from(dn.body),
+                            air_date: SharedString::from(dn.date),
+                            ep_key: SharedString::from(format!("dev:{}", dn.id)),
                             unread,
                         }
                     })
                     .collect();
+
+                for al in alerts {
+                    let ep_key = format!("{}:S{:02}E{:02}", al.id, al.season, al.episode);
+                    let unread = !seen_keys.iter().any(|s| s == &ep_key);
+                    if unread {
+                        any_unread = true;
+                    }
+                    let ep_lbl = if al.ep_name.is_empty() {
+                        format!("Сезон {} • Серия {}", al.season, al.episode)
+                    } else {
+                        format!("S{:02}E{:02} — {}", al.season, al.episode, al.ep_name)
+                    };
+                    ui_list.push(EpisodeNotifData {
+                        id: al.id as i32,
+                        kind: SharedString::from("ep"),
+                        title: SharedString::from(al.title),
+                        episode_label: SharedString::from(ep_lbl),
+                        body: SharedString::default(),
+                        air_date: SharedString::from(al.air_date),
+                        ep_key: SharedString::from(ep_key),
+                        unread,
+                    });
+                }
                 w.set_has_unread_notifs(any_unread);
                 w.set_episode_notifs(ModelRc::new(VecModel::from(ui_list)));
                 let _ = st_arc;
@@ -4388,7 +4410,7 @@ fn main() {
         win.on_open_notifs(move || {
             let Some(w) = weak.upgrade() else { return };
             w.set_show_notifs_modal(true);
-            if w.get_episode_notifs().row_count() == 0 && !w.get_notifs_loading() {
+            if !w.get_notifs_loading() {
                 check_new_episodes_async(&w, &st_arc);
             }
         });
@@ -4410,10 +4432,23 @@ fn main() {
             }
             {
                 let mut st = st_arc.lock().unwrap();
+                let mut cfg_changed = false;
                 for k in new_keys {
-                    if !st.lib.seen_episode_keys.contains(&k) {
+                    if let Some(dev_id) = k.strip_prefix("dev:") {
+                        if !st.cfg.seen_news_ids.iter().any(|x| x == dev_id) {
+                            st.cfg.seen_news_ids.push(dev_id.to_string());
+                            cfg_changed = true;
+                        }
+                    } else if !st.lib.seen_episode_keys.contains(&k) {
                         st.lib.seen_episode_keys.push(k);
                     }
+                }
+                if cfg_changed {
+                    if st.cfg.seen_news_ids.len() > 100 {
+                        let drain = st.cfg.seen_news_ids.len() - 100;
+                        st.cfg.seen_news_ids.drain(0..drain);
+                    }
+                    let _ = save_config(&st.root, &st.cfg);
                 }
                 if st.lib.seen_episode_keys.len() > 200 {
                     let drain = st.lib.seen_episode_keys.len() - 200;
@@ -4804,6 +4839,95 @@ fn main() {
         win.invoke_cub_sync();
     } else {
         check_new_episodes_async(&win, &state);
+    }
+
+    // Background 3-minute scheduler for developer news & plans (Gist)
+    {
+        let st_news = Arc::clone(&state);
+        let weak_news = win.as_weak();
+        let (rt_news, client_news) = {
+            let st = st_news.lock().unwrap();
+            (st.rt.handle().clone(), st.client.clone())
+        };
+        rt_news.spawn(async move {
+            let mut announced: std::collections::HashSet<String> = std::collections::HashSet::new();
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(180)).await;
+                let dev_news = kinolampa_core::updater::fetch_dev_news(&client_news).await;
+                if dev_news.is_empty() {
+                    continue;
+                }
+                let seen_news = {
+                    let st = st_news.lock().unwrap();
+                    st.cfg.seen_news_ids.clone()
+                };
+                let first_new = dev_news
+                    .iter()
+                    .find(|dn| !seen_news.iter().any(|s| s == &dn.id) && !announced.contains(&dn.id))
+                    .cloned();
+                if let Some(ref item) = first_new {
+                    announced.insert(item.id.clone());
+                }
+                let weak_ui = weak_news.clone();
+                let weak_clr = weak_news.clone();
+                let banner_msg = first_new.map(|dn| format!("Новость от разработчика: {} — откройте 🔔", dn.title));
+                let banner_msg_ui = banner_msg.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w) = weak_ui.upgrade() {
+                        let model = w.get_episode_notifs();
+                        let mut existing_eps = Vec::new();
+                        let mut any_unread = false;
+                        for i in 0..model.row_count() {
+                            if let Some(row) = model.row_data(i) {
+                                if row.kind != "dev" {
+                                    if row.unread {
+                                        any_unread = true;
+                                    }
+                                    existing_eps.push(row);
+                                }
+                            }
+                        }
+                        let mut merged: Vec<EpisodeNotifData> = dev_news
+                            .into_iter()
+                            .map(|dn| {
+                                let unread = !seen_news.iter().any(|s| s == &dn.id);
+                                if unread {
+                                    any_unread = true;
+                                }
+                                EpisodeNotifData {
+                                    id: 0,
+                                    kind: SharedString::from("dev"),
+                                    title: SharedString::from(dn.title),
+                                    episode_label: SharedString::default(),
+                                    body: SharedString::from(dn.body),
+                                    air_date: SharedString::from(dn.date),
+                                    ep_key: SharedString::from(format!("dev:{}", dn.id)),
+                                    unread,
+                                }
+                            })
+                            .collect();
+                        merged.extend(existing_eps);
+                        w.set_episode_notifs(ModelRc::new(VecModel::from(merged)));
+                        w.set_has_unread_notifs(any_unread);
+                        if let Some(ref msg) = banner_msg_ui {
+                            if w.get_status_banner().is_empty() {
+                                w.set_status_banner(SharedString::from(msg.as_str()));
+                            }
+                        }
+                    }
+                });
+                if let Some(msg) = banner_msg {
+                    tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(w) = weak_clr.upgrade() {
+                            if w.get_status_banner().as_str() == msg {
+                                w.set_status_banner(SharedString::default());
+                            }
+                        }
+                    });
+                }
+            }
+        });
     }
 
     // Disk Cache Manager

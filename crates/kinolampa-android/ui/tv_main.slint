@@ -28,9 +28,10 @@ export struct TvCubProfileData {
 
 export struct TvNotifItem {
     id: int,
+    kind: string,
     title: string,
     episode-label: string,
-    ep-name: string,
+    body: string,
     air-date: string,
     ended: bool,
     seen: bool,
@@ -459,33 +460,108 @@ component NotifRow inherits Rectangle {
     in property <bool> is-focused: false;
     callback clicked();
 
-    height: AdaptiveMetrics.row-h;
-    border-radius: 0.65 * AdaptiveMetrics.em;
+    height: nr_hl.preferred-height;
+    border-radius: 0.75 * AdaptiveMetrics.em;
     background: root.is-focused || nr_ta.has-hover
         ? TvTheme.focus-bg
-        : (root.item.seen ? #222426 : #2D3033);
-    border-width: !root.item.seen && !root.is-focused ? 1px : 0px;
-    border-color: TvTheme.accent;
+        : #262829;
 
-    HorizontalLayout {
-        padding-left: 0.9 * AdaptiveMetrics.em;
-        padding-right: 0.9 * AdaptiveMetrics.em;
-        spacing: 0.8 * AdaptiveMetrics.em;
-        Text {
-            text: root.item.title;
-            color: root.is-focused || nr_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
-            font-size: AdaptiveMetrics.font-body;
-            font-weight: 700;
-            horizontal-stretch: 1;
-            vertical-alignment: center;
-            overflow: elide;
+    nr_hl := HorizontalLayout {
+        padding: 0.85 * AdaptiveMetrics.em;
+        spacing: 0.85 * AdaptiveMetrics.em;
+        alignment: start;
+
+        // Left icon square with unread dot top-right
+        Rectangle {
+            width: 2.2 * AdaptiveMetrics.em;
+            height: 2.2 * AdaptiveMetrics.em;
+            border-radius: 0.55 * AdaptiveMetrics.em;
+            background: root.is-focused || nr_ta.has-hover
+                ? (root.item.kind == "dev" ? #FF6B0033 : #3B82F633)
+                : (root.item.kind == "dev" ? #FF6B0028 : #3B82F62E);
+
+            if root.item.kind == "dev": Path {
+                width: 1.15 * AdaptiveMetrics.em;
+                height: 1.15 * AdaptiveMetrics.em;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: TvTheme.accent;
+                stroke-width: 2.2px;
+                fill: transparent;
+                commands: "M 4 17 L 10 11 L 4 5 M 12 19 L 20 19";
+            }
+
+            if root.item.kind != "dev": Path {
+                width: 1.15 * AdaptiveMetrics.em;
+                height: 1.15 * AdaptiveMetrics.em;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: #60A5FA;
+                stroke-width: 2.1px;
+                fill: transparent;
+                commands: "M 2 7 H 22 V 22 H 2 Z M 17 2 L 12 7 L 7 2";
+            }
+
+            if !root.item.seen: Rectangle {
+                width: 0.58 * AdaptiveMetrics.em;
+                height: 0.58 * AdaptiveMetrics.em;
+                border-radius: self.height / 2;
+                x: parent.width - self.width * 0.72;
+                y: -self.height * 0.28;
+                background: TvTheme.accent;
+                border-width: 1.5px;
+                border-color: root.is-focused || nr_ta.has-hover ? TvTheme.focus-bg : #262829;
+            }
         }
-        Text {
-            text: root.item.episode-label + (root.item.air-date != "" ? "  •  " + root.item.air-date : "") + (root.item.ended ? " (завершён)" : "");
-            color: root.is-focused || nr_ta.has-hover ? TvTheme.focus-fg : (root.item.seen ? TvTheme.text-muted : TvTheme.accent);
-            font-size: AdaptiveMetrics.font-small;
-            font-weight: 700;
-            vertical-alignment: center;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 0.3 * AdaptiveMetrics.em;
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: 0.5 * AdaptiveMetrics.em;
+                Rectangle {
+                    width: ntag_txt.preferred-width + 1.0 * AdaptiveMetrics.em;
+                    height: 1.35 * AdaptiveMetrics.em;
+                    border-radius: self.height / 2;
+                    background: root.item.kind == "dev" ? #FF6B0028 : #3B82F62E;
+                    ntag_txt := Text {
+                        text: root.item.kind == "dev" ? "Разработчик" : "Серия";
+                        color: root.item.kind == "dev" ? TvTheme.accent : #60A5FA;
+                        font-size: 0.72 * AdaptiveMetrics.em;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: root.item.air-date;
+                    color: root.is-focused || nr_ta.has-hover ? #3f444d : TvTheme.text-muted;
+                    font-size: AdaptiveMetrics.font-small;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                width: 100%;
+                text: root.item.title;
+                color: root.is-focused || nr_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
+                font-size: AdaptiveMetrics.font-body;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            if (root.item.kind == "dev" ? root.item.body : root.item.episode-label) != "": Text {
+                width: 100%;
+                text: root.item.kind == "dev"
+                    ? root.item.body
+                    : (root.item.episode-label + (root.item.ended ? " (завершён)" : ""));
+                color: root.is-focused || nr_ta.has-hover ? #3f444d : #cfd4dd;
+                font-size: AdaptiveMetrics.font-small;
+                wrap: word-wrap;
+            }
         }
     }
     nr_ta := TouchArea {
@@ -803,6 +879,7 @@ export component TvMainWindow inherits Window {
     in-out property <int> tv-notif-idx: 0;
 
     in-out property <bool> show-about: false;
+    in property <string> app-version: "0.7.0-alpha.3";
     in-out property <string> launch-status: "";
     in-out property <bool> show-torrents: false;
     in-out property <bool> torrents-loading: false;
@@ -991,9 +1068,11 @@ export component TvMainWindow inherits Window {
                 }
                 if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
                     if (root.tv-notif-idx < nlen) {
-                        let sid = root.notif-items[root.tv-notif-idx].id;
-                        root.show-notifs = false;
-                        root.open-notif-series(sid);
+                        if (root.notif-items[root.tv-notif-idx].kind != "dev") {
+                            let sid = root.notif-items[root.tv-notif-idx].id;
+                            root.show-notifs = false;
+                            root.open-notif-series(sid);
+                        }
                     } else if (root.tv-notif-idx == nlen) {
                         root.mark-notifs-read();
                     } else {
@@ -3683,7 +3762,7 @@ export component TvMainWindow inherits Window {
                         }
 
                         Text {
-                            text: "Kinolampa TV  •  0.7.0-alpha.1  •  Автор: npantyukhin@gmail.com  •  Лицензия: MIT";
+                            text: "Kinolampa TV  •  " + root.app-version + "  •  Автор: npantyukhin@gmail.com  •  Лицензия: MIT";
                             color: TvTheme.text-muted;
                             font-size: AdaptiveMetrics.font-small;
                             font-weight: 700;
@@ -3891,19 +3970,19 @@ export component TvMainWindow inherits Window {
                     spacing: AdaptiveMetrics.gap;
 
                     Text {
-                        text: "Новые серии";
+                        text: "Уведомления";
                         color: #FFFFFF;
                         font-size: AdaptiveMetrics.font-title;
                         font-weight: 800;
                     }
-                    if root.notif-loading: Text {
-                        text: "Проверка новых серий сериалов...";
+                    if root.notif-loading && root.notif-items.length == 0: Text {
+                        text: "Проверка уведомлений...";
                         color: TvTheme.text-muted;
                         font-size: AdaptiveMetrics.font-body;
                         wrap: word-wrap;
                     }
                     if !root.notif-loading && root.notif-items.length == 0: Text {
-                        text: "Нет сериалов для отслеживания в Избранном, «Смотреть позже» или Истории.";
+                        text: "Новых уведомлений пока нет.";
                         color: TvTheme.text-muted;
                         font-size: AdaptiveMetrics.font-body;
                         wrap: word-wrap;
@@ -3922,8 +4001,10 @@ export component TvMainWindow inherits Window {
                                 item: n;
                                 is-focused: root.tv-notif-idx == nidx;
                                 clicked => {
-                                    root.show-notifs = false;
-                                    root.open-notif-series(n.id);
+                                    if (n.kind != "dev") {
+                                        root.show-notifs = false;
+                                        root.open-notif-series(n.id);
+                                    }
                                 }
                             }
                         }
@@ -3944,8 +4025,10 @@ export component TvMainWindow inherits Window {
                                 item: n;
                                 is-focused: root.tv-notif-idx == nidx;
                                 clicked => {
-                                    root.show-notifs = false;
-                                    root.open-notif-series(n.id);
+                                    if (n.kind != "dev") {
+                                        root.show-notifs = false;
+                                        root.open-notif-series(n.id);
+                                    }
                                 }
                             }
                         }

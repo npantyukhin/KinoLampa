@@ -3,6 +3,7 @@ import { BaseModal } from "../widgets/base_modal.slint";
 import { AccentButton, GhostButton } from "../widgets/buttons.slint";
 
 export component AboutModal inherits BaseModal {
+    in property <string> app-version: "0.7.0-alpha.2";
     callback open-setup();
 
     title: "О программе";
@@ -33,7 +34,7 @@ export component AboutModal inherits BaseModal {
         }
 
         Text {
-            text: "Версия 0.7.0-alpha.1  •  Автор: npantyukhin@gmail.com  •  Лицензия: MIT";
+            text: "Версия " + root.app-version + "  •  Автор: npantyukhin@gmail.com  •  Лицензия: MIT";
             color: Theme.accent;
             font-size: AdaptiveMetrics.font-body;
             font-weight: 600;

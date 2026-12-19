@@ -4,6 +4,38 @@ use std::path::Path;
 const RELEASES_LATEST_URL: &str = "https://api.github.com/repos/npantyukhin/KinoLampa/releases/latest";
 const RELEASES_WEB_LATEST_URL: &str = "https://github.com/npantyukhin/KinoLampa/releases/latest";
 const RELEASES_DL_PREFIX: &str = "/npantyukhin/KinoLampa/releases/download/";
+const DEV_NEWS_URL: &str = "https://gist.githubusercontent.com/npantyukhin/a1603ec36b6c1370b83e98ba88e55f34/raw/news.json";
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DevNewsItem {
+    pub id: String,
+    #[serde(default)]
+    pub date: String,
+    pub title: String,
+    #[serde(default)]
+    pub body: String,
+}
+
+pub async fn fetch_dev_news(client: &reqwest::Client) -> Vec<DevNewsItem> {
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let url = format!("{DEV_NEWS_URL}?t={ts}");
+    let Ok(resp) = client
+        .get(&url)
+        .header("User-Agent", "Kinolampa-Updater")
+        .header("Cache-Control", "no-cache")
+        .send()
+        .await
+    else {
+        return Vec::new();
+    };
+    if !resp.status().is_success() {
+        return Vec::new();
+    }
+    resp.json::<Vec<DevNewsItem>>().await.unwrap_or_default()
+}
 
 #[derive(Debug, Clone)]
 pub struct ReleaseAsset {

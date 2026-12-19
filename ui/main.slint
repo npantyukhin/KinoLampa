@@ -19,7 +19,8 @@ import { PlayerView } from "views/player_view.slint";
 import { AccentButton, GhostButton, FilterChip, PosterCard, DarkInput, CinemaRow, PersonCard } from "components.slint";
 
 export component MainWindow inherits Window {
-    title: "Kinolampa (0.7.0-alpha.2)";
+    title: "Kinolampa (" + root.app-version + ")";
+    in property <string> app-version: "0.7.0-alpha.4";
     icon: @image-url("../assets/icon.png");
     default-font-family: "Segoe UI";
     preferred-width: 1360px;
@@ -1164,6 +1165,7 @@ export component MainWindow inherits Window {
         }
 
         if root.show-about-modal: AboutModal {
+            app-version: root.app-version;
             open-setup => { root.show-setup-modal = true; }
             close => { root.show-about-modal = false; }
         }

@@ -30,6 +30,7 @@ pub struct AppConfig {
     pub pref_audio_lang: String,
     pub default_subs_enabled: bool,
     pub timeout_sec: u64,
+    pub seen_news_ids: Vec<String>,
 }
 
 pub fn default_jacred_urls() -> Vec<String> {
@@ -70,6 +71,7 @@ impl Default for AppConfig {
             pref_audio_lang: "rus".to_string(),
             default_subs_enabled: false,
             timeout_sec: 12,
+            seen_news_ids: Vec::new(),
         }
     }
 }

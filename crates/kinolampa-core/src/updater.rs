@@ -71,6 +71,74 @@ pub fn is_newer_version(current: &str, latest: &str) -> bool {
     parse_version(latest) > parse_version(current)
 }
 
+fn extract_release_notes_from_html(page_html: &str) -> String {
+    let marker = "markdown-body my-3\">";
+    let Some(start_idx) = page_html.find(marker) else {
+        return String::new();
+    };
+    let rest = &page_html[start_idx + marker.len()..];
+    // Find the closing </div> of markdown-body (tracking nested <div>)
+    let mut depth = 1usize;
+    let mut end_idx = rest.len();
+    let mut pos = 0usize;
+    while pos < rest.len() {
+        let next_open = rest[pos..].find("<div");
+        let next_close = rest[pos..].find("</div>");
+        match (next_open, next_close) {
+            (Some(o), Some(c)) if o < c => {
+                depth += 1;
+                pos += o + 4;
+            }
+            (_, Some(c)) => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    end_idx = pos + c;
+                    break;
+                }
+                pos += c + 6;
+            }
+            _ => break,
+        }
+    }
+
+    let raw = &rest[..end_idx]
+        .replace("<li>", "\n• ")
+        .replace("</li>", "")
+        .replace("<br>", "\n")
+        .replace("<br/>", "\n")
+        .replace("<br />", "\n")
+        .replace("</p>", "\n")
+        .replace("</h3>", "\n")
+        .replace("</h2>", "\n")
+        .replace("</h1>", "\n");
+
+    let mut plain = String::with_capacity(raw.len());
+    let mut in_tag = false;
+    for ch in raw.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => plain.push(ch),
+            _ => {}
+        }
+    }
+
+    let decoded = plain
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ");
+
+    decoded
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 async fn fetch_latest_release_web(client: &reqwest::Client) -> Result<ReleaseInfo, String> {
     let resp = client
         .get(RELEASES_WEB_LATEST_URL)
@@ -91,6 +159,9 @@ async fn fetch_latest_release_web(client: &reqwest::Client) -> Result<ReleaseInf
         .filter(|s| !s.is_empty())
         .ok_or_else(|| "Не удалось определить тег последнего релиза".to_string())?;
 
+    let page_html = resp.text().await.unwrap_or_default();
+    let notes = extract_release_notes_from_html(&page_html);
+
     let expanded_url = format!("https://github.com/npantyukhin/KinoLampa/releases/expanded_assets/{tag}");
     let exp_resp = client
         .get(&expanded_url)
@@ -102,7 +173,7 @@ async fn fetch_latest_release_web(client: &reqwest::Client) -> Result<ReleaseInf
     let html = if exp_resp.status().is_success() {
         exp_resp.text().await.unwrap_or_default()
     } else {
-        resp.text().await.unwrap_or_default()
+        page_html
     };
 
     let mut assets = Vec::new();
@@ -132,7 +203,7 @@ async fn fetch_latest_release_web(client: &reqwest::Client) -> Result<ReleaseInf
     Ok(ReleaseInfo {
         version,
         tag,
-        notes: String::new(),
+        notes,
         assets,
     })
 }

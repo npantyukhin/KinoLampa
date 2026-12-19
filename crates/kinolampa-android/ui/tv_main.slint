@@ -68,6 +68,12 @@ export struct TvJacredServerData {
     count: int,
 }
 
+export struct TvJacredConfigItem {
+    url: string,
+    label: string,
+    enabled: bool,
+}
+
 global TvTheme {
     out property <color> bg: #1d1f20;
     out property <color> bg-drawer: #262829;
@@ -723,8 +729,9 @@ export component TvMainWindow inherits Window {
     in-out property <int> tv-detail-tab-idx: 0; // 0..3 top bar cursor
     in-out property <int> tv-season-idx: 0;
     in-out property <int> tv-ep-idx: 0;
-    in-out property <int> tv-tor-zone: 1; // 0 = top bar (filters + server + query + close), 1 = torrent list
-    in-out property <int> tv-tor-top-idx: 0; // 0=all, 1=4k, 2=1080p, 3=720p, 4=server dropdown, 5=filter/query, 6=close
+    in-out property <int> tv-tor-zone: 1; // 0 = quality row, 1 = torrent list, 2 = server+filter row, 3 = close
+    in-out property <int> tv-tor-top-idx: 0; // 0=all, 1=4k, 2=1080p, 3=720p
+    in-out property <int> tv-tor-srv-idx: 0; // 0=server dropdown, 1=filter/query
     in-out property <int> tv-tor-idx: 0;
     in-out property <int> tv-jacred-idx: 0; // 0 = all, 1.. = servers
     in-out property <int> tv-settings-idx: 0; // 0 = localhost, 1 = kp_kb, 2 = check, 3 = save
@@ -813,10 +820,12 @@ export component TvMainWindow inherits Window {
     in-out property <string> cfg-kp-key: "";
     in-out property <string> cfg-tmdb-key: "";
     in-out property <string> cfg-jacred-urls: "https://jr.maxvol.pro, https://jacred.su, https://jac.black, https://ru.jac.black, https://jac.red";
+    in-out property <[TvJacredConfigItem]> cfg-jacred-items: [];
     in-out property <string> cfg-player-pkg: "";
     in-out property <bool> cfg-torrserve-use-disk: false;
     in-out property <string> update-available-version: "";
     in-out property <string> update-status: "";
+    in-out property <string> update-notes: "";
     in-out property <bool> update-busy: false;
 
     callback navigate(string);
@@ -856,6 +865,7 @@ export component TvMainWindow inherits Window {
     callback search-torrents-query(string);
     callback play-torrent(TvTorrentData);
     callback save-settings();
+    callback toggle-jacred-url(string);
     callback check-torrserve();
     callback install-app(string);
     callback open-url(string);
@@ -907,6 +917,10 @@ export component TvMainWindow inherits Window {
                 if (root.show-torrents) {
                     if (root.jacred-dropdown-open) {
                         root.jacred-dropdown-open = false;
+                        return accept;
+                    }
+                    if (root.tv-tor-zone == 1 && root.torrents.length > 0) {
+                        root.tv-tor-zone = 2;
                         return accept;
                     }
                     root.show-torrents = false;
@@ -1021,13 +1035,54 @@ export component TvMainWindow inherits Window {
                     }
                     return accept;
                 }
-                if (root.tv-tor-zone == 0 || root.torrents.length == 0) {
+                if (root.tv-tor-zone == 3) {
+                    if (ev.text == Key.DownArrow) {
+                        root.tv-tor-zone = 0;
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        root.show-torrents = false;
+                        return accept;
+                    }
+                    return accept;
+                }
+                if (root.tv-tor-zone == 0) {
                     if (ev.text == Key.LeftArrow && root.tv-tor-top-idx > 0) {
                         root.tv-tor-top-idx -= 1;
                         return accept;
                     }
-                    if (ev.text == Key.RightArrow && root.tv-tor-top-idx < 6) {
+                    if (ev.text == Key.RightArrow && root.tv-tor-top-idx < 3) {
                         root.tv-tor-top-idx += 1;
+                        return accept;
+                    }
+                    if (ev.text == Key.UpArrow) {
+                        root.tv-tor-zone = 3;
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow) {
+                        root.tv-tor-zone = 2;
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        if (root.tv-tor-top-idx == 0) { root.filter-torrents("all"); root.tv-tor-idx = 0; }
+                        else if (root.tv-tor-top-idx == 1) { root.filter-torrents("4k"); root.tv-tor-idx = 0; }
+                        else if (root.tv-tor-top-idx == 2) { root.filter-torrents("1080p"); root.tv-tor-idx = 0; }
+                        else { root.filter-torrents("720p"); root.tv-tor-idx = 0; }
+                        return accept;
+                    }
+                    return accept;
+                }
+                if (root.tv-tor-zone == 2 || root.torrents.length == 0) {
+                    if (ev.text == Key.LeftArrow && root.tv-tor-srv-idx > 0) {
+                        root.tv-tor-srv-idx -= 1;
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow && root.tv-tor-srv-idx < 1) {
+                        root.tv-tor-srv-idx += 1;
+                        return accept;
+                    }
+                    if (ev.text == Key.UpArrow) {
+                        root.tv-tor-zone = 0;
                         return accept;
                     }
                     if (ev.text == Key.DownArrow && root.torrents.length > 0) {
@@ -1036,18 +1091,12 @@ export component TvMainWindow inherits Window {
                         return accept;
                     }
                     if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
-                        if (root.tv-tor-top-idx == 0) { root.filter-torrents("all"); root.tv-tor-idx = 0; }
-                        else if (root.tv-tor-top-idx == 1) { root.filter-torrents("4k"); root.tv-tor-idx = 0; }
-                        else if (root.tv-tor-top-idx == 2) { root.filter-torrents("1080p"); root.tv-tor-idx = 0; }
-                        else if (root.tv-tor-top-idx == 3) { root.filter-torrents("720p"); root.tv-tor-idx = 0; }
-                        else if (root.tv-tor-top-idx == 4) {
+                        if (root.tv-tor-srv-idx == 0) {
                             root.tv-jacred-idx = 0;
                             root.jacred-dropdown-open = true;
-                        }
-                        else if (root.tv-tor-top-idx == 5) {
+                        } else {
                             root.open-settings-input("torrent_filter", "Фильтр (год 2007, озвучка) или свой запрос на JacRed", root.torrent-text-filter);
                         }
-                        else { root.show-torrents = false; }
                         return accept;
                     }
                     return accept;
@@ -1056,7 +1105,7 @@ export component TvMainWindow inherits Window {
                         if (root.tv-tor-idx > 0) {
                             root.tv-tor-idx -= 1;
                         } else {
-                            root.tv-tor-zone = 0;
+                            root.tv-tor-zone = 2;
                         }
                         return accept;
                     }
@@ -1206,18 +1255,13 @@ export component TvMainWindow inherits Window {
                     root.tv-del-focus = false;
                     if (root.tv-grid-idx + 1 < root.grid-items.length) {
                         root.tv-grid-idx += 1;
-                    } else if (root.grid-has-next && root.tv-grid-idx < root.grid-items.length) {
-                        root.tv-grid-idx = root.grid-items.length; // focus "Далее ›" arrow
-                    } else if (root.grid-has-next && root.tv-grid-idx == root.grid-items.length) {
+                    } else if (root.grid-has-next) {
                         root.grid-next-page();
                     }
                     return accept;
                 }
                 if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
-                    if (root.grid-has-next && root.tv-grid-idx == root.grid-items.length) {
-                        root.tv-del-focus = false;
-                        root.grid-next-page();
-                    } else if (root.grid-items.length > 0) {
+                    if (root.grid-items.length > 0) {
                         let cur = root.grid-items[clamp(root.tv-grid-idx, 0, root.grid-items.length - 1)];
                         if (root.active-tab == "favorites" && root.tv-del-focus) {
                             root.tv-del-focus = false;
@@ -1291,17 +1335,13 @@ export component TvMainWindow inherits Window {
                     if (ev.text == Key.RightArrow) {
                         if (root.tv-grid-idx + 1 < root.grid-items.length) {
                             root.tv-grid-idx += 1;
-                        } else if (root.grid-has-next && root.tv-grid-idx < root.grid-items.length) {
-                            root.tv-grid-idx = root.grid-items.length;
-                        } else if (root.grid-has-next && root.tv-grid-idx == root.grid-items.length) {
+                        } else if (root.grid-has-next) {
                             root.grid-next-page();
                         }
                         return accept;
                     }
                     if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
-                        if (root.grid-has-next && root.tv-grid-idx == root.grid-items.length) {
-                            root.grid-next-page();
-                        } else if (root.grid-items.length > 0) {
+                        if (root.grid-items.length > 0) {
                             root.open-card(root.grid-items[clamp(root.tv-grid-idx, 0, root.grid-items.length - 1)]);
                             root.tv-detail-idx = 0;
                         }
@@ -1515,17 +1555,13 @@ export component TvMainWindow inherits Window {
                     if (ev.text == Key.RightArrow) {
                         if (root.tv-rec-idx + 1 < root.detail-rec-items.length) {
                             root.tv-rec-idx += 1;
-                        } else if (root.detail-rec-has-next && root.tv-rec-idx < root.detail-rec-items.length) {
-                            root.tv-rec-idx = root.detail-rec-items.length;
-                        } else if (root.detail-rec-has-next && root.tv-rec-idx == root.detail-rec-items.length) {
+                        } else if (root.detail-rec-has-next) {
                             root.rec-next-page();
                         }
                         return accept;
                     }
                     if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
-                        if (root.detail-rec-has-next && root.tv-rec-idx == root.detail-rec-items.length) {
-                            root.rec-next-page();
-                        } else if (root.detail-rec-items.length > 0) {
+                        if (root.detail-rec-items.length > 0) {
                             root.open-card(root.detail-rec-items[clamp(root.tv-rec-idx, 0, root.detail-rec-items.length - 1)]);
                             root.tv-detail-idx = 0;
                         }
@@ -2281,44 +2317,6 @@ export component TvMainWindow inherits Window {
                                     }
                                 }
                             }
-
-                            if root.grid-has-next: Rectangle {
-                                width: 4.5 * AdaptiveMetrics.em;
-                                height: tv-card-w * 1.48;
-                                border-radius: 0.9 * AdaptiveMetrics.em;
-                                background: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length)
-                                    ? TvTheme.focus-bg
-                                    : TvTheme.pill-bg;
-                                VerticalLayout {
-                                    alignment: center;
-                                    spacing: 0.5 * AdaptiveMetrics.em;
-                                    Rectangle {
-                                        width: 1.6 * AdaptiveMetrics.em;
-                                        height: 1.6 * AdaptiveMetrics.em;
-                                        x: (parent.width - self.width) / 2;
-                                        Path {
-                                            width: 100%;
-                                            height: 100%;
-                                            viewbox-width: 24;
-                                            viewbox-height: 24;
-                                            stroke: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length) ? TvTheme.focus-fg : #FFFFFF;
-                                            stroke-width: 2.5px;
-                                            fill: transparent;
-                                            commands: "M 9 6 L 15 12 L 9 18";
-                                        }
-                                    }
-                                    Text {
-                                        text: "Далее";
-                                        color: (root.tv-zone == 1 && ((root.active-tab != "search" && root.active-tab != "ai_search") || root.tv-search-zone == 1) && root.tv-grid-idx == root.grid-items.length) ? TvTheme.focus-fg : #FFFFFF;
-                                        font-size: AdaptiveMetrics.font-small;
-                                        font-weight: 700;
-                                        horizontal-alignment: center;
-                                    }
-                                }
-                                TouchArea {
-                                    clicked => { root.grid-next-page(); }
-                                }
-                            }
                         }
                 }
 
@@ -2388,6 +2386,13 @@ export component TvMainWindow inherits Window {
                     content-width: self.width;
                     content-height: grid_mob_vl.preferred-height;
                     content-y <=> root.mob-grid-scroll-y;
+                    flicked => {
+                        if (root.grid-has-next && !root.is-loading && self.content-height > self.height) {
+                            if (-self.content-y + self.height >= self.content-height - 16 * AdaptiveMetrics.em) {
+                                root.grid-next-page();
+                            }
+                        }
+                    }
                     property <length> pad: AdaptiveMetrics.page-padding;
                     property <length> gap: AdaptiveMetrics.gap;
                     property <length> rail-w: (AdaptiveMetrics.window-width >= AdaptiveMetrics.window-height) ? 5.8 * AdaptiveMetrics.em : 0px;
@@ -2404,6 +2409,34 @@ export component TvMainWindow inherits Window {
                         spacing: gap * 1.3;
 
                         Text { text: root.grid-title; color: TvTheme.text; font-size: AdaptiveMetrics.font-title; font-weight: 800; }
+
+                        if root.active-tab == "ai_search" && root.cub-email == "": Text {
+                            text: "Для работы AI-поиска подключите аккаунт CUB в Настройках";
+                            color: #f59e0b;
+                            font-size: AdaptiveMetrics.font-body;
+                            wrap: word-wrap;
+                        }
+                        if root.active-tab == "ai_search" && root.ai-loading: Text {
+                            text: "ИИ подбирает фильмы и сериалы...";
+                            color: TvTheme.text-muted;
+                            font-size: AdaptiveMetrics.font-body;
+                        }
+                        if root.active-tab == "search" && root.is-loading: Text {
+                            text: "Поиск...";
+                            color: TvTheme.text-muted;
+                            font-size: AdaptiveMetrics.font-body;
+                        }
+                        if (root.active-tab == "search" || root.active-tab == "ai_search") && root.ai-error != "": Text {
+                            text: root.ai-error;
+                            color: #f87171;
+                            font-size: AdaptiveMetrics.font-body;
+                            wrap: word-wrap;
+                        }
+                        if (root.active-tab == "search" || root.active-tab == "ai_search") && !root.is-loading && !root.ai-loading && root.ai-error == "" && root.grid-items.length == 0 && (root.active-tab == "ai_search" ? root.ai-query != "" : root.search-query != ""): Text {
+                            text: "Ничего не найдено.";
+                            color: TvTheme.text-muted;
+                            font-size: AdaptiveMetrics.font-body;
+                        }
 
                         VerticalLayout {
                             spacing: 0px;
@@ -2426,9 +2459,11 @@ export component TvMainWindow inherits Window {
                             }
                         }
 
-                        if root.grid-has-next: TvButton {
-                            text: "Загрузить ещё";
-                            clicked => { root.grid-next-page(); }
+                        if root.is-loading && root.grid-items.length > 0: Text {
+                            text: "Загрузка...";
+                            color: TvTheme.text-muted;
+                            font-size: AdaptiveMetrics.font-body;
+                            horizontal-alignment: center;
                         }
                     }
                 }
@@ -2887,44 +2922,6 @@ export component TvMainWindow inherits Window {
                                 is-focused: root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == ridx;
                                 clicked => { root.open-card(item); }
                             }
-
-                            if root.detail-rec-has-next: Rectangle {
-                                width: 4.5 * AdaptiveMetrics.em;
-                                height: rec-card-w * 1.48;
-                                border-radius: 0.9 * AdaptiveMetrics.em;
-                                background: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length)
-                                    ? TvTheme.focus-bg
-                                    : TvTheme.pill-bg;
-                                VerticalLayout {
-                                    alignment: center;
-                                    spacing: 0.5 * AdaptiveMetrics.em;
-                                    Rectangle {
-                                        width: 1.6 * AdaptiveMetrics.em;
-                                        height: 1.6 * AdaptiveMetrics.em;
-                                        x: (parent.width - self.width) / 2;
-                                        Path {
-                                            width: 100%;
-                                            height: 100%;
-                                            viewbox-width: 24;
-                                            viewbox-height: 24;
-                                            stroke: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length) ? TvTheme.focus-fg : #FFFFFF;
-                                            stroke-width: 2.5px;
-                                            fill: transparent;
-                                            commands: "M 9 6 L 15 12 L 9 18";
-                                        }
-                                    }
-                                    Text {
-                                        text: "Далее";
-                                        color: (root.tv-zone == 1 && root.tv-detail-zone == 4 && root.tv-rec-idx == root.detail-rec-items.length) ? TvTheme.focus-fg : #FFFFFF;
-                                        font-size: AdaptiveMetrics.font-small;
-                                        font-weight: 700;
-                                        horizontal-alignment: center;
-                                    }
-                                }
-                                TouchArea {
-                                    clicked => { root.rec-next-page(); }
-                                }
-                            }
                         }
                     }
                 }
@@ -3025,6 +3022,27 @@ export component TvMainWindow inherits Window {
                                     text: "Добавить / изменить JacRed";
                                     is-focused: root.tv-zone == 1 && root.tv-settings-idx == 4;
                                     clicked => { root.open-settings-input("jacred", "Серверы JacRed (через запятую)", root.cfg-jacred-urls); }
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: 0.45 * AdaptiveMetrics.em;
+                                for ridx in 4: HorizontalLayout {
+                                    visible: ridx * 2 < root.cfg-jacred-items.length;
+                                    height: ridx * 2 < root.cfg-jacred-items.length ? (3.0 * AdaptiveMetrics.em + 0.45 * AdaptiveMetrics.em) : 0px;
+                                    padding-bottom: ridx * 2 < root.cfg-jacred-items.length ? 0.45 * AdaptiveMetrics.em : 0px;
+                                    spacing: 0.55 * AdaptiveMetrics.em;
+                                    for col in 2: Rectangle {
+                                        horizontal-stretch: 1;
+                                        visible: (ridx * 2 + col) < root.cfg-jacred-items.length;
+                                        height: (ridx * 2 + col) < root.cfg-jacred-items.length ? 3.0 * AdaptiveMetrics.em : 0px;
+                                        if (ridx * 2 + col) < root.cfg-jacred-items.length: TvButton {
+                                            width: 100%;
+                                            height: 100%;
+                                            text: (root.cfg-jacred-items[ridx * 2 + col].enabled ? "✓ " : "✕ ") + root.cfg-jacred-items[ridx * 2 + col].label;
+                                            accent: root.cfg-jacred-items[ridx * 2 + col].enabled;
+                                            clicked => { root.toggle-jacred-url(root.cfg-jacred-items[ridx * 2 + col].url); }
+                                        }
+                                    }
                                 }
                             }
 
@@ -3214,6 +3232,37 @@ export component TvMainWindow inherits Window {
                                         font-size: 0.85 * AdaptiveMetrics.em;
                                         wrap: word-wrap;
                                     }
+                                    if root.update-available-version != "" && root.update-notes != "": Rectangle {
+                                        background: #262829;
+                                        border-radius: 0.65 * AdaptiveMetrics.em;
+                                        height: min(12.5 * AdaptiveMetrics.em, notes_vl.preferred-height);
+                                        clip: true;
+                                        Flickable {
+                                            width: 100%;
+                                            height: 100%;
+                                            interactive: AdaptiveMetrics.is-compact;
+                                            content-width: self.width;
+                                            content-height: notes_vl.preferred-height;
+                                            notes_vl := VerticalLayout {
+                                                width: parent.width;
+                                                padding: 0.8 * AdaptiveMetrics.em;
+                                                spacing: 0.4 * AdaptiveMetrics.em;
+                                                Text {
+                                                    text: "Что нового в " + root.update-available-version;
+                                                    color: #9aa0ab;
+                                                    font-size: 0.78 * AdaptiveMetrics.em;
+                                                    font-weight: 700;
+                                                }
+                                                Text {
+                                                    width: 100%;
+                                                    text: root.update-notes;
+                                                    color: #d6dae2;
+                                                    font-size: 0.82 * AdaptiveMetrics.em;
+                                                    wrap: word-wrap;
+                                                }
+                                            }
+                                        }
+                                    }
                                     HorizontalLayout {
                                         spacing: 0.6 * AdaptiveMetrics.em;
                                         alignment: AdaptiveMetrics.is-compact ? stretch : start;
@@ -3311,12 +3360,13 @@ export component TvMainWindow inherits Window {
                             font-size: AdaptiveMetrics.font-small;
                             vertical-alignment: center;
                         }
-                        if root.torrents[root.tv-tor-idx].tracker != "": Text {
-                            text: "[" + root.torrents[root.tv-tor-idx].tracker + "]";
-                            color: TvTheme.text-muted;
-                            font-size: AdaptiveMetrics.font-small;
-                            vertical-alignment: center;
-                        }
+                    }
+                    if root.torrents[root.tv-tor-idx].tracker != "": Text {
+                        width: 100%;
+                        text: "Трекеры: [" + root.torrents[root.tv-tor-idx].tracker + "]";
+                        color: TvTheme.text-muted;
+                        font-size: AdaptiveMetrics.font-small;
+                        wrap: word-wrap;
                     }
                     if root.torrents[root.tv-tor-idx].voices != "": Text {
                         width: 100%;
@@ -3358,7 +3408,7 @@ export component TvMainWindow inherits Window {
                             width: AdaptiveMetrics.btn-h-sm;
                             height: AdaptiveMetrics.btn-h-sm;
                             border-radius: self.height / 2;
-                            background: ((root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 6 && !root.jacred-dropdown-open) || tor_cls_ta.has-hover
+                            background: (root.tv-tor-zone == 3 && !root.jacred-dropdown-open) || tor_cls_ta.has-hover
                                 ? TvTheme.focus-bg : TvTheme.pill-bg;
                             Path {
                                 width: 0.9 * AdaptiveMetrics.em;
@@ -3367,7 +3417,7 @@ export component TvMainWindow inherits Window {
                                 y: (parent.height - self.height) / 2;
                                 viewbox-width: 14;
                                 viewbox-height: 14;
-                                stroke: ((root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 6 && !root.jacred-dropdown-open) || tor_cls_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
+                                stroke: (root.tv-tor-zone == 3 && !root.jacred-dropdown-open) || tor_cls_ta.has-hover ? TvTheme.focus-fg : #FFFFFF;
                                 stroke-width: 2px;
                                 MoveTo { x: 0; y: 0; }
                                 LineTo { x: 14; y: 14; }
@@ -3388,8 +3438,9 @@ export component TvMainWindow inherits Window {
                             font-size: AdaptiveMetrics.font-small;
                             text: q == "all" ? "Все" : (q == "4k" ? "4K" : q);
                             active: root.torrent-filter == q;
-                            is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == qidx && !root.jacred-dropdown-open;
+                            is-focused: root.tv-tor-zone == 0 && root.tv-tor-top-idx == qidx && !root.jacred-dropdown-open;
                             clicked => {
+                                root.tv-tor-zone = 0;
                                 root.tv-tor-top-idx = qidx;
                                 root.filter-torrents(q);
                             }
@@ -3404,9 +3455,10 @@ export component TvMainWindow inherits Window {
                             label: root.active-jacred-label;
                             alive: root.active-jacred-alive;
                             dropdown-open: root.jacred-dropdown-open;
-                            is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 4 && !root.jacred-dropdown-open;
+                            is-focused: (root.tv-tor-zone == 2 || (root.tv-tor-zone == 1 && root.torrents.length == 0)) && root.tv-tor-srv-idx == 0 && !root.jacred-dropdown-open;
                             clicked => {
-                                root.tv-tor-top-idx = 4;
+                                root.tv-tor-zone = 2;
+                                root.tv-tor-srv-idx = 0;
                                 root.tv-jacred-idx = 0;
                                 root.jacred-dropdown-open = true;
                             }
@@ -3416,9 +3468,10 @@ export component TvMainWindow inherits Window {
                             font-size: AdaptiveMetrics.font-small;
                             text: root.torrent-text-filter == "" ? "Фильтр" : root.torrent-text-filter;
                             active: root.torrent-text-filter != "";
-                            is-focused: (root.tv-tor-zone == 0 || root.torrents.length == 0) && root.tv-tor-top-idx == 5 && !root.jacred-dropdown-open;
+                            is-focused: (root.tv-tor-zone == 2 || (root.tv-tor-zone == 1 && root.torrents.length == 0)) && root.tv-tor-srv-idx == 1 && !root.jacred-dropdown-open;
                             clicked => {
-                                root.tv-tor-top-idx = 5;
+                                root.tv-tor-zone = 2;
+                                root.tv-tor-srv-idx = 1;
                                 root.open-settings-input("torrent_filter", "Фильтр раздач (дубляж, lostfilm, 2024...)", root.torrent-text-filter);
                             }
                         }

@@ -1103,6 +1103,7 @@ pub fn android_main(app: AndroidApp) {
     win.set_cfg_kp_key(SharedString::from(cfg.kinopoisk_api_key.as_str()));
     win.set_cfg_tmdb_key(SharedString::from(cfg.tmdb_api_key.as_str()));
     win.set_cfg_jacred_urls(SharedString::from(cfg.jacred_urls.join(", ")));
+    sync_android_jacred_items(&win, &cfg);
     win.set_cfg_player_pkg(SharedString::from(cfg.android_player_pkg.as_str()));
     if !cfg.cub_token.trim().is_empty() {
         let label = if cfg.cub_email.trim().is_empty() { "CUB" } else { cfg.cub_email.as_str() };
@@ -1444,7 +1445,10 @@ pub fn android_main(app: AndroidApp) {
             }
             let query = q.trim().to_string();
             if query.is_empty() { return; }
+            w.set_is_loading(true);
+            w.set_ai_error(SharedString::default());
             w.set_grid_title(SharedString::from(format!("Поиск: {query}")));
+            w.set_grid_items(ModelRc::default());
             let weak2 = weak.clone();
             let st2 = Arc::clone(&st_arc);
             let (rt_handle, client_c, cfg_c) = {
@@ -1452,18 +1456,33 @@ pub fn android_main(app: AndroidApp) {
                 (st.rt.handle().clone(), st.client.clone(), st.cfg.clone())
             };
             rt_handle.spawn(async move {
-                if let Ok(items) = api::tmdb::search_multi(&client_c, &cfg_c, &query, 1).await {
-                    {
-                        let mut st = st2.lock().unwrap();
-                        st.grid_all = items;
-                        st.grid_base_title = format!("Поиск: {query}");
-                        st.grid_page = 0;
-                    }
-                    let _ = slint::invoke_from_event_loop(move || {
-                        if let Some(w2) = weak2.upgrade() {
-                            show_grid_page(&w2, &st2, 0);
+                match api::tmdb::search_multi(&client_c, &cfg_c, &query, 1).await {
+                    Ok(items) => {
+                        let empty = items.is_empty();
+                        {
+                            let mut st = st2.lock().unwrap();
+                            st.grid_all = items;
+                            st.grid_base_title = format!("Поиск: {query}");
+                            st.grid_page = 0;
                         }
-                    });
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w2) = weak2.upgrade() {
+                                w2.set_is_loading(false);
+                                if empty {
+                                    w2.set_ai_error(SharedString::from("Ничего не найдено."));
+                                }
+                                show_grid_page(&w2, &st2, 0);
+                            }
+                        });
+                    }
+                    Err(e) => {
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w2) = weak2.upgrade() {
+                                w2.set_is_loading(false);
+                                w2.set_ai_error(SharedString::from(format!("Ошибка поиска: {e}")));
+                            }
+                        });
+                    }
                 }
             });
         });
@@ -2851,12 +2870,41 @@ pub fn android_main(app: AndroidApp) {
                     .filter(|s| !s.is_empty())
                     .collect();
                 if !jr_list.is_empty() {
+                    st.cfg.jacred_disabled_urls.retain(|d| !jr_list.iter().any(|a| a.eq_ignore_ascii_case(d)));
                     st.cfg.jacred_urls = jr_list;
                 }
                 let _ = save_config(&st.root, &st.cfg);
+                sync_android_jacred_items(&w, &st.cfg);
             }
             w.set_status_banner(SharedString::from("Настройки сохранены!"));
             w.invoke_check_torrserve();
+        });
+    }
+
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_toggle_jacred_url(move |raw| {
+            let Some(w) = weak.upgrade() else { return };
+            let u = raw.trim().to_string();
+            let cfg_clone = {
+                let mut st = st_arc.lock().unwrap();
+                if let Some(pos) = st.cfg.jacred_urls.iter().position(|x| x.eq_ignore_ascii_case(&u)) {
+                    let removed = st.cfg.jacred_urls.remove(pos);
+                    if !st.cfg.jacred_disabled_urls.iter().any(|x| x.eq_ignore_ascii_case(&removed)) {
+                        st.cfg.jacred_disabled_urls.push(removed);
+                    }
+                } else if let Some(pos) = st.cfg.jacred_disabled_urls.iter().position(|x| x.eq_ignore_ascii_case(&u)) {
+                    let enabled = st.cfg.jacred_disabled_urls.remove(pos);
+                    if !st.cfg.jacred_urls.iter().any(|x| x.eq_ignore_ascii_case(&enabled)) {
+                        st.cfg.jacred_urls.push(enabled);
+                    }
+                }
+                let _ = save_config(&st.root, &st.cfg);
+                st.cfg.clone()
+            };
+            w.set_cfg_jacred_urls(SharedString::from(cfg_clone.jacred_urls.join(", ")));
+            sync_android_jacred_items(&w, &cfg_clone);
         });
     }
 
@@ -3041,10 +3089,12 @@ pub fn android_main(app: AndroidApp) {
                 let newer = kinolampa_core::updater::is_newer_version(current, &rel.version)
                     && kinolampa_core::updater::pick_android_asset(&rel, std::env::consts::ARCH).is_some();
                 let ver = rel.version;
+                let notes = rel.notes;
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(w) = weak.upgrade() {
                         if newer {
                             w.set_update_available_version(SharedString::from(&ver));
+                            w.set_update_notes(SharedString::from(&notes));
                             w.set_update_status(SharedString::from(format!(
                                 "Доступна новая версия {ver} (текущая {current})"
                             )));
@@ -3055,6 +3105,7 @@ pub fn android_main(app: AndroidApp) {
                             }
                         } else {
                             w.set_update_available_version(SharedString::default());
+                            w.set_update_notes(SharedString::default());
                             w.set_update_status(SharedString::from(format!(
                                 "Установлена актуальная версия ({current})"
                             )));
@@ -3094,12 +3145,14 @@ pub fn android_main(app: AndroidApp) {
                                     && has_asset
                                 {
                                     w.set_update_available_version(SharedString::from(&rel.version));
+                                    w.set_update_notes(SharedString::from(&rel.notes));
                                     w.set_update_status(SharedString::from(format!(
                                         "Доступна новая версия {} (текущая {current})",
                                         rel.version
                                     )));
                                 } else if kinolampa_core::updater::is_newer_version(current, &rel.version) {
                                     w.set_update_available_version(SharedString::default());
+                                    w.set_update_notes(SharedString::default());
                                     w.set_update_status(SharedString::from(format!(
                                         "Вышла версия {}, но APK для {} не найден",
                                         rel.version,
@@ -3107,6 +3160,7 @@ pub fn android_main(app: AndroidApp) {
                                     )));
                                 } else {
                                     w.set_update_available_version(SharedString::default());
+                                    w.set_update_notes(SharedString::default());
                                     w.set_update_status(SharedString::from(format!(
                                         "Установлена актуальная версия ({current})"
                                     )));
@@ -3177,4 +3231,33 @@ pub fn android_main(app: AndroidApp) {
     }
 
     win.run().expect("Android TV event loop error");
+}
+
+fn sync_android_jacred_items(win: &TvMainWindow, cfg: &AppConfig) {
+    let short_label = |u: &str| -> String {
+        u.trim()
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string()
+    };
+    let mut items: Vec<TvJacredConfigItem> = cfg
+        .jacred_urls
+        .iter()
+        .map(|u| TvJacredConfigItem {
+            url: SharedString::from(u.as_str()),
+            label: SharedString::from(short_label(u)),
+            enabled: true,
+        })
+        .collect();
+    for u in &cfg.jacred_disabled_urls {
+        if !cfg.jacred_urls.iter().any(|x| x.eq_ignore_ascii_case(u)) {
+            items.push(TvJacredConfigItem {
+                url: SharedString::from(u.as_str()),
+                label: SharedString::from(short_label(u)),
+                enabled: false,
+            });
+        }
+    }
+    win.set_cfg_jacred_items(ModelRc::new(VecModel::from(items)));
 }

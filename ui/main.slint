@@ -1,6 +1,6 @@
 import { ScrollView } from "std-widgets.slint";
-import { Theme, CardData, RowData, TorrentData, JacredServerData, EpisodeData, TrackData, PersonData, CubProfileData, EpisodeNotifData, CacheItemData } from "types.slint";
-export { CacheItemData }
+import { Theme, CardData, RowData, TorrentData, JacredServerData, EpisodeData, TrackData, PersonData, CubProfileData, EpisodeNotifData, CacheItemData, JacredConfigItem } from "types.slint";
+export { CacheItemData, JacredConfigItem }
 import { AdaptiveMetrics } from "theme.slint";
 import { AboutModal } from "modals/about_modal.slint";
 import { CacheModal } from "modals/cache_modal.slint";
@@ -19,7 +19,7 @@ import { PlayerView } from "views/player_view.slint";
 import { AccentButton, GhostButton, FilterChip, PosterCard, DarkInput, CinemaRow, PersonCard } from "components.slint";
 
 export component MainWindow inherits Window {
-    title: "Kinolampa (0.7.0-alpha.1)";
+    title: "Kinolampa (0.7.0-alpha.2)";
     icon: @image-url("../assets/icon.png");
     default-font-family: "Segoe UI";
     preferred-width: 1360px;
@@ -203,6 +203,7 @@ export component MainWindow inherits Window {
     in-out property <bool> cfg-default-subs: false;
     in-out property <string> cfg-timeout-sec: "12";
     in-out property <[string]> cfg-jacred-urls: [];
+    in-out property <[JacredConfigItem]> cfg-jacred-items: [];
     in-out property <string> new-jacred-url: "";
     in-out property <string> jacred-test-status: "";
     in-out property <bool> show-setup-modal: false;
@@ -214,6 +215,7 @@ export component MainWindow inherits Window {
     in-out property <string> setup-status: "";
     in-out property <string> update-available-version: "";
     in-out property <string> update-status: "";
+    in-out property <string> update-notes: "";
     in-out property <bool> update-busy: false;
 
     // Callbacks
@@ -261,6 +263,8 @@ export component MainWindow inherits Window {
     callback install-update();
     callback add-jacred-url(string);
     callback remove-jacred-url(int);
+    callback toggle-jacred-url(string);
+    callback remove-jacred-url-item(string);
     callback reset-jacred-urls();
     callback test-jacred-urls();
     callback finish-setup();
@@ -951,6 +955,7 @@ export component MainWindow inherits Window {
                 cfg-default-quality <=> root.cfg-default-quality;
                 cfg-hide-zero-seeds <=> root.cfg-hide-zero-seeds;
                 cfg-jacred-urls: root.cfg-jacred-urls;
+                cfg-jacred-items: root.cfg-jacred-items;
                 new-jacred-url <=> root.new-jacred-url;
                 jacred-test-status: root.jacred-test-status;
                 cfg-kp-key <=> root.cfg-kp-key;
@@ -964,10 +969,13 @@ export component MainWindow inherits Window {
                 cub-auth-status: root.cub-auth-status;
                 update-available-version: root.update-available-version;
                 update-status: root.update-status;
+                update-notes: root.update-notes;
                 update-busy: root.update-busy;
                 scroll-y <=> root.settings-scroll-y;
                 add-jacred-url(u) => { root.add-jacred-url(u); }
                 remove-jacred-url(i) => { root.remove-jacred-url(i); }
+                toggle-jacred-url(u) => { root.toggle-jacred-url(u); }
+                remove-jacred-url-item(u) => { root.remove-jacred-url-item(u); }
                 test-jacred-urls => { root.test-jacred-urls(); }
                 reset-jacred-urls => { root.reset-jacred-urls(); }
                 open-url(u) => { root.open-url(u); }

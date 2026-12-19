@@ -339,16 +339,15 @@ export component TorrentPickerModal inherits Rectangle {
                     font-size: AdaptiveMetrics.font-small;
                     vertical-alignment: center;
                 }
+            }
 
-                if root.hovered-tor.tracker != "": Text {
-                    horizontal-stretch: 1;
-                    min-width: 0px;
-                    text: "[" + root.hovered-tor.tracker + "]";
-                    color: Theme.text-muted;
-                    font-size: AdaptiveMetrics.font-small;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
+            if root.hovered-tor.tracker != "": Text {
+                width: 100%;
+                text: "Трекеры: [" + root.hovered-tor.tracker + "]";
+                color: Theme.text-muted;
+                font-size: AdaptiveMetrics.font-small;
+                wrap: word-wrap;
+                horizontal-alignment: left;
             }
 
             if root.hovered-tor.voices != "": VerticalLayout {

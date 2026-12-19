@@ -61,6 +61,14 @@ export component GridView inherits ScrollView {
     height: 100%;
     vertical-scrollbar-policy: always-on;
 
+    scrolled => {
+        if (root.can-load-more && !root.is-loading && root.content-height > root.visible-height) {
+            if (-root.content-y + root.visible-height >= root.content-height - 18 * AdaptiveMetrics.em) {
+                root.load-more();
+            }
+        }
+    }
+
     VerticalLayout {
         width: root.visible-width;
         padding: AdaptiveMetrics.page-padding;
@@ -142,14 +150,14 @@ export component GridView inherits ScrollView {
             }
         }
 
-        if root.can-load-more && !root.is-loading: HorizontalLayout {
+        if root.is-loading && root.items.length > 0: HorizontalLayout {
             alignment: center;
             padding-top: AdaptiveMetrics.gap;
             padding-bottom: AdaptiveMetrics.page-padding;
-            GhostButton {
-                text: "Загрузить ещё";
-                min-width: 13 * AdaptiveMetrics.em;
-                clicked => { root.load-more(); }
+            Text {
+                text: "Загрузка...";
+                color: Theme.text-muted;
+                font-size: AdaptiveMetrics.font-small;
             }
         }
     }

@@ -601,6 +601,27 @@ fn sync_settings_to_ui(win: &MainWindow, cfg: &AppConfig) {
     win.set_cfg_timeout_sec(SharedString::from(cfg.timeout_sec.to_string()));
     let jurls: Vec<SharedString> = cfg.jacred_urls.iter().map(|u| SharedString::from(u.as_str())).collect();
     win.set_cfg_jacred_urls(ModelRc::new(VecModel::from(jurls)));
+    sync_jacred_items_ui(win, cfg);
+}
+
+fn sync_jacred_items_ui(win: &MainWindow, cfg: &AppConfig) {
+    let mut items: Vec<JacredConfigItem> = cfg
+        .jacred_urls
+        .iter()
+        .map(|u| JacredConfigItem {
+            url: SharedString::from(u.as_str()),
+            enabled: true,
+        })
+        .collect();
+    for u in &cfg.jacred_disabled_urls {
+        if !cfg.jacred_urls.iter().any(|x| x.eq_ignore_ascii_case(u)) {
+            items.push(JacredConfigItem {
+                url: SharedString::from(u.as_str()),
+                enabled: false,
+            });
+        }
+    }
+    win.set_cfg_jacred_items(ModelRc::new(VecModel::from(items)));
 }
 
 fn push_search_history(win: &MainWindow, state: &Arc<Mutex<AppState>>, query: &str) {
@@ -4003,15 +4024,20 @@ fn main() {
             if !u.starts_with("http://") && !u.starts_with("https://") {
                 u = format!("https://{u}");
             }
-            let jurls = {
+            let (jurls, cfg_clone) = {
                 let mut st = st_arc.lock().unwrap();
+                st.cfg.jacred_disabled_urls.retain(|x| !x.eq_ignore_ascii_case(&u));
                 if !st.cfg.jacred_urls.iter().any(|x| x.eq_ignore_ascii_case(&u)) {
                     st.cfg.jacred_urls.push(u);
-                    let _ = save_config(&st.root, &st.cfg);
                 }
-                st.cfg.jacred_urls.iter().map(|s| SharedString::from(s.as_str())).collect::<Vec<_>>()
+                let _ = save_config(&st.root, &st.cfg);
+                (
+                    st.cfg.jacred_urls.iter().map(|s| SharedString::from(s.as_str())).collect::<Vec<_>>(),
+                    st.cfg.clone(),
+                )
             };
             w.set_cfg_jacred_urls(ModelRc::new(VecModel::from(jurls)));
+            sync_jacred_items_ui(&w, &cfg_clone);
         });
     }
     {
@@ -4019,15 +4045,68 @@ fn main() {
         let st_arc = Arc::clone(&state);
         win.on_remove_jacred_url(move |idx| {
             let Some(w) = weak.upgrade() else { return };
-            let jurls = {
+            let (jurls, cfg_clone) = {
                 let mut st = st_arc.lock().unwrap();
                 if idx >= 0 && (idx as usize) < st.cfg.jacred_urls.len() {
                     st.cfg.jacred_urls.remove(idx as usize);
                     let _ = save_config(&st.root, &st.cfg);
                 }
-                st.cfg.jacred_urls.iter().map(|s| SharedString::from(s.as_str())).collect::<Vec<_>>()
+                (
+                    st.cfg.jacred_urls.iter().map(|s| SharedString::from(s.as_str())).collect::<Vec<_>>(),
+                    st.cfg.clone(),
+                )
             };
             w.set_cfg_jacred_urls(ModelRc::new(VecModel::from(jurls)));
+            sync_jacred_items_ui(&w, &cfg_clone);
+        });
+    }
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_toggle_jacred_url(move |raw| {
+            let Some(w) = weak.upgrade() else { return };
+            let u = raw.trim().to_string();
+            let (jurls, cfg_clone) = {
+                let mut st = st_arc.lock().unwrap();
+                if let Some(pos) = st.cfg.jacred_urls.iter().position(|x| x.eq_ignore_ascii_case(&u)) {
+                    let removed = st.cfg.jacred_urls.remove(pos);
+                    if !st.cfg.jacred_disabled_urls.iter().any(|x| x.eq_ignore_ascii_case(&removed)) {
+                        st.cfg.jacred_disabled_urls.push(removed);
+                    }
+                } else if let Some(pos) = st.cfg.jacred_disabled_urls.iter().position(|x| x.eq_ignore_ascii_case(&u)) {
+                    let enabled = st.cfg.jacred_disabled_urls.remove(pos);
+                    if !st.cfg.jacred_urls.iter().any(|x| x.eq_ignore_ascii_case(&enabled)) {
+                        st.cfg.jacred_urls.push(enabled);
+                    }
+                }
+                let _ = save_config(&st.root, &st.cfg);
+                (
+                    st.cfg.jacred_urls.iter().map(|s| SharedString::from(s.as_str())).collect::<Vec<_>>(),
+                    st.cfg.clone(),
+                )
+            };
+            w.set_cfg_jacred_urls(ModelRc::new(VecModel::from(jurls)));
+            sync_jacred_items_ui(&w, &cfg_clone);
+        });
+    }
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_remove_jacred_url_item(move |raw| {
+            let Some(w) = weak.upgrade() else { return };
+            let u = raw.trim().to_string();
+            let (jurls, cfg_clone) = {
+                let mut st = st_arc.lock().unwrap();
+                st.cfg.jacred_urls.retain(|x| !x.eq_ignore_ascii_case(&u));
+                st.cfg.jacred_disabled_urls.retain(|x| !x.eq_ignore_ascii_case(&u));
+                let _ = save_config(&st.root, &st.cfg);
+                (
+                    st.cfg.jacred_urls.iter().map(|s| SharedString::from(s.as_str())).collect::<Vec<_>>(),
+                    st.cfg.clone(),
+                )
+            };
+            w.set_cfg_jacred_urls(ModelRc::new(VecModel::from(jurls)));
+            sync_jacred_items_ui(&w, &cfg_clone);
         });
     }
     {
@@ -4035,13 +4114,18 @@ fn main() {
         let st_arc = Arc::clone(&state);
         win.on_reset_jacred_urls(move || {
             let Some(w) = weak.upgrade() else { return };
-            let jurls = {
+            let (jurls, cfg_clone) = {
                 let mut st = st_arc.lock().unwrap();
                 st.cfg.jacred_urls = AppConfig::default().jacred_urls;
+                st.cfg.jacred_disabled_urls.clear();
                 let _ = save_config(&st.root, &st.cfg);
-                st.cfg.jacred_urls.iter().map(|s| SharedString::from(s.as_str())).collect::<Vec<_>>()
+                (
+                    st.cfg.jacred_urls.iter().map(|s| SharedString::from(s.as_str())).collect::<Vec<_>>(),
+                    st.cfg.clone(),
+                )
             };
             w.set_cfg_jacred_urls(ModelRc::new(VecModel::from(jurls)));
+            sync_jacred_items_ui(&w, &cfg_clone);
             w.set_jacred_test_status(SharedString::from("Список JacRed сброшен по умолчанию."));
         });
     }
@@ -4811,9 +4895,11 @@ fn main() {
                     && kinolampa_core::updater::pick_windows_asset(&rel).is_some()
                 {
                     let ver = rel.version.clone();
+                    let notes = rel.notes.clone();
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(w) = weak_bg.upgrade() {
                             w.set_update_available_version(SharedString::from(ver.as_str()));
+                            w.set_update_notes(SharedString::from(notes.as_str()));
                             w.set_update_status(SharedString::from(format!(
                                 "Доступна новая версия {ver} (текущая {current})"
                             )));
@@ -4851,12 +4937,14 @@ fn main() {
                                 if kinolampa_core::updater::is_newer_version(current, &rel.version) {
                                     if kinolampa_core::updater::pick_windows_asset(&rel).is_some() {
                                         w2.set_update_available_version(SharedString::from(rel.version.as_str()));
+                                        w2.set_update_notes(SharedString::from(rel.notes.as_str()));
                                         w2.set_update_status(SharedString::from(format!(
                                             "Доступна новая версия {} (текущая {current})",
                                             rel.version
                                         )));
                                     } else {
                                         w2.set_update_available_version(SharedString::default());
+                                        w2.set_update_notes(SharedString::default());
                                         w2.set_update_status(SharedString::from(format!(
                                             "Найден релиз {}, но .exe установщик ещё не загружен",
                                             rel.version
@@ -4864,6 +4952,7 @@ fn main() {
                                     }
                                 } else {
                                     w2.set_update_available_version(SharedString::default());
+                                    w2.set_update_notes(SharedString::default());
                                     w2.set_update_status(SharedString::from(format!(
                                         "Установлена актуальная версия ({current})"
                                     )));

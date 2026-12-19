@@ -13,6 +13,7 @@ pub struct AppConfig {
     pub cub_profile_id: i64,
     pub language: String,
     pub jacred_urls: Vec<String>,
+    pub jacred_disabled_urls: Vec<String>,
     pub torrserve_url: String,
     pub torrserve_cache_mb: u64,
     pub torrserve_use_disk: bool,
@@ -31,6 +32,16 @@ pub struct AppConfig {
     pub timeout_sec: u64,
 }
 
+pub fn default_jacred_urls() -> Vec<String> {
+    vec![
+        "https://jr.maxvol.pro".to_string(),
+        "https://jacred.su".to_string(),
+        "https://jac.black".to_string(),
+        "https://ru.jac.black".to_string(),
+        "https://jac.red".to_string(),
+    ]
+}
+
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
@@ -41,13 +52,8 @@ impl Default for AppConfig {
             cub_email: String::new(),
             cub_profile_id: 0,
             language: "ru-RU".to_string(),
-            jacred_urls: vec![
-                "https://jr.maxvol.pro".to_string(),
-                "https://jacred.su".to_string(),
-                "https://jac.black".to_string(),
-                "https://ru.jac.black".to_string(),
-                "https://jac.red".to_string(),
-            ],
+            jacred_urls: default_jacred_urls(),
+            jacred_disabled_urls: Vec::new(),
             torrserve_url: "http://127.0.0.1:8090".to_string(),
             torrserve_cache_mb: 384,
             torrserve_use_disk: true,
@@ -95,10 +101,33 @@ pub fn library_path(root: &Path) -> PathBuf {
     root.join("data").join("library.json")
 }
 
+fn norm_jacred_url(u: &str) -> String {
+    u.trim().trim_end_matches('/').to_ascii_lowercase()
+}
+
+/// Appends any newly introduced default JacRed mirrors without touching or removing
+/// user-added URLs or mirrors the user explicitly disabled.
+pub fn merge_default_jacred_urls(cfg: &mut AppConfig) -> bool {
+    let mut changed = false;
+    for def in default_jacred_urls() {
+        let key = norm_jacred_url(&def);
+        let in_active = cfg.jacred_urls.iter().any(|u| norm_jacred_url(u) == key);
+        let in_disabled = cfg.jacred_disabled_urls.iter().any(|u| norm_jacred_url(u) == key);
+        if !in_active && !in_disabled {
+            cfg.jacred_urls.push(def);
+            changed = true;
+        }
+    }
+    changed
+}
+
 pub fn load_config(root: &Path) -> AppConfig {
     let path = config_path(root);
     if let Ok(raw) = fs::read_to_string(&path) {
-        if let Ok(cfg) = serde_json::from_str::<AppConfig>(&raw) {
+        if let Ok(mut cfg) = serde_json::from_str::<AppConfig>(&raw) {
+            if merge_default_jacred_urls(&mut cfg) {
+                let _ = save_config(root, &cfg);
+            }
             return cfg;
         }
     }

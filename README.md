@@ -11,19 +11,19 @@
 ## Скриншоты
 
 ### Windows (ПК)
-| Каталог фильмов | Карточка фильма | Поиск (TMDB + AI CUB) |
-| :---: | :---: | :---: |
-| ![ПК — Каталог](docs/screenshots/pc_catalog.jpg) | ![ПК — Карточка](docs/screenshots/pc_details.jpg) | ![ПК — Поиск](docs/screenshots/pc_search.jpg) |
+| Каталог фильмов | Карточка фильма | Поиск (TMDB + AI CUB) | Выбор раздачи (JacRed) | Настройки |
+| :---: | :---: | :---: | :---: | :---: |
+| ![ПК — Каталог](docs/screenshots/pc_catalog.jpg) | ![ПК — Карточка](docs/screenshots/pc_details.jpg) | ![ПК — Поиск](docs/screenshots/pc_search.jpg) | ![ПК — Раздачи](docs/screenshots/pc_torrents.jpg) | ![ПК — Настройки](docs/screenshots/pc_settings.jpg) |
 
 ### Android TV
-| Каталог сериалов | Карточка сериала | Голосовой AI-поиск |
-| :---: | :---: | :---: |
-| ![ТВ — Каталог](docs/screenshots/tv_catalog.png) | ![ТВ — Карточка](docs/screenshots/tv_details.png) | ![ТВ — AI-поиск](docs/screenshots/tv_search.png) |
+| Каталог сериалов | Карточка сериала | Поиск | Выбор раздачи (JacRed) |
+| :---: | :---: | :---: | :---: |
+| ![ТВ — Каталог](docs/screenshots/tv_catalog.png) | ![ТВ — Карточка](docs/screenshots/tv_details.png) | ![ТВ — Поиск](docs/screenshots/tv_search.png) | ![ТВ — Раздачи](docs/screenshots/tv_torrents.png) |
 
 ### Android (Смартфон)
-| Коллекции | Карточка фильма | Поиск |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/mobile_catalog.jpg" width="240" alt="Телефон — Коллекции"> | <img src="docs/screenshots/mobile_details.jpg" width="240" alt="Телефон — Карточка"> | <img src="docs/screenshots/mobile_search.jpg" width="240" alt="Телефон — Поиск"> |
+| Коллекции (портрет) | Каталог (альбом) | Карточка фильма | Выбор раздачи (JacRed) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/mobile_catalog.jpg" width="210" alt="Телефон — Коллекции"> | <img src="docs/screenshots/mobile_landscape.jpg" width="320" alt="Телефон — Альбомный режим"> | <img src="docs/screenshots/mobile_details.jpg" width="210" alt="Телефон — Карточка"> | <img src="docs/screenshots/mobile_torrents.jpg" width="210" alt="Телефон — Раздачи"> |
 
 ---
 

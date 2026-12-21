@@ -86,6 +86,7 @@ struct AppState {
     voice_cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
     detail_stack: Vec<MediaCard>,
     skip_detail_push: bool,
+    jacred_ranked_urls: Vec<String>,
 }
 
 fn same_image_file(a: &str, b: &str) -> bool {
@@ -600,6 +601,8 @@ fn sync_settings_to_ui(win: &MainWindow, cfg: &AppConfig) {
     win.set_cfg_pref_audio(SharedString::from(cfg.pref_audio_lang.as_str()));
     win.set_cfg_default_subs(cfg.default_subs_enabled);
     win.set_cfg_timeout_sec(SharedString::from(cfg.timeout_sec.to_string()));
+    win.set_cfg_log_level(SharedString::from(cfg.log_level.as_str()));
+    win.set_cfg_auto_report(cfg.auto_report_crashes);
     let jurls: Vec<SharedString> = cfg.jacred_urls.iter().map(|u| SharedString::from(u.as_str())).collect();
     win.set_cfg_jacred_urls(ModelRc::new(VecModel::from(jurls)));
     sync_jacred_items_ui(win, cfg);
@@ -647,7 +650,7 @@ fn load_home_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
 
     let (rt_handle, client, cached_rec, continue_items, fav_items) = {
         let st = state.lock().unwrap();
-        let favs: Vec<MediaCard> = merged_favorites(&st).into_iter().take(10).collect();
+        let favs: Vec<MediaCard> = merged_watch_later(&st).into_iter().take(10).collect();
         (
             st.rt.handle().clone(),
             st.client.clone(),
@@ -827,7 +830,10 @@ fn check_new_episodes_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
         }
         alerts.sort_by(|a, b| b.air_date.cmp(&a.air_date));
         let dev_news = kinolampa_core::updater::fetch_dev_news(&client).await;
-        let seen_news = cfg.seen_news_ids.clone();
+        let (seen_news, seen_keys) = {
+            let st = st_arc.lock().unwrap();
+            (st.cfg.seen_news_ids.clone(), st.lib.seen_episode_keys.clone())
+        };
 
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(w) = weak.upgrade() {
@@ -924,7 +930,13 @@ fn show_grid_cards(
 fn main() {
     let root = app_root_dir();
     logger::init(&root);
+    logger::install_panic_hook(&root);
     let cfg = load_config(&root);
+    logger::set_level(if cfg.log_level.eq_ignore_ascii_case("debug") {
+        logger::LogLevel::Debug
+    } else {
+        logger::LogLevel::Info
+    });
     logger::log(&format!("Root: {}, has_tmdb_key: {}", root.display(), !cfg.tmdb_api_key.trim().is_empty()));
     let lib = load_library(&root);
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -932,6 +944,13 @@ fn main() {
         .build()
         .expect("Failed to create tokio runtime");
     let client = api::http_client(cfg.timeout_sec);
+    if cfg.auto_report_crashes {
+        let c_crash = client.clone();
+        let r_crash = root.clone();
+        rt.spawn(async move {
+            let _ = logger::send_pending_crash(&c_crash, "https://kinolampa-bot.npantyukhin.workers.dev", &r_crash).await;
+        });
+    }
     let mpv = MpvPlayer::new(&root).ok();
     let disk_cache = load_cache(&root);
     let init_cols = disk_cache
@@ -1024,10 +1043,35 @@ fn main() {
         player_poll_gen: 0,
         player_bitrate_history: Vec::new(),
         last_torrserve_speed_mbps: 0.0,
+        jacred_ranked_urls: cfg.jacred_urls.clone(),
     }));
 
     let win = MainWindow::new().expect("Failed to create MainWindow");
     sync_settings_to_ui(&win, &cfg);
+
+    // Background startup ping of all JacRed servers to rank by lowest latency
+    {
+        let st_ping = Arc::clone(&state);
+        let (rt_p, client_p, urls_p) = {
+            let st = st_ping.lock().unwrap();
+            let disabled = &st.cfg.jacred_disabled_urls;
+            let active: Vec<String> = st
+                .cfg
+                .jacred_urls
+                .iter()
+                .filter(|u| !disabled.iter().any(|d| d.eq_ignore_ascii_case(u)))
+                .cloned()
+                .collect();
+            (st.rt.handle().clone(), st.client.clone(), active)
+        };
+        rt_p.spawn(async move {
+            let pings = api::jacred::ping_jacred_servers(&client_p, &urls_p).await;
+            let ranked: Vec<String> = pings.iter().map(|r| r.url.clone()).collect();
+            if !ranked.is_empty() {
+                st_ping.lock().unwrap().jacred_ranked_urls = ranked;
+            }
+        });
+    }
     win.set_search_history(ModelRc::new(VecModel::from(
         state
             .lock()
@@ -2089,6 +2133,10 @@ fn main() {
                             if let Some(w2) = w_c.upgrade() {
                                 w2.set_cub_device_code(SharedString::from(ucode.as_str()));
                                 w2.set_cub_verify_url(SharedString::from(vuri.as_str()));
+                                if let Some((qw, qh, qbuf)) = kinolampa_core::qr::render_qr_rgba(&vuri, 6) {
+                                    let pb = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&qbuf, qw, qh);
+                                    w2.set_qr_cub_verify(slint::Image::from_rgba8(pb));
+                                }
                                 w2.set_cub_auth_status(SharedString::from("Ожидание подтверждения на сайте..."));
                             }
                         });
@@ -2883,14 +2931,27 @@ fn main() {
 
         let weak2 = w.as_weak();
         let st2 = Arc::clone(state);
-        let (rt_handle, client_c, cfg_c, season) = {
+        let (rt_handle, client_c, cfg_c, season, ranked_c) = {
             let st = state.lock().unwrap();
-            (st.rt.handle().clone(), st.client.clone(), st.cfg.clone(), st.selected_season)
+            (
+                st.rt.handle().clone(),
+                st.client.clone(),
+                st.cfg.clone(),
+                st.selected_season,
+                st.jacred_ranked_urls.clone(),
+            )
         };
         let def_q = w.get_torrent_filter().to_string();
         let srv_f = server_filter.clone();
         rt_handle.spawn(async move {
-            let res = api::jacred::search_torrents_with_opts(
+            let is_best_mode = srv_f == "best";
+            let best_url = if is_best_mode {
+                ranked_c.first().cloned().unwrap_or_else(|| "all".to_string())
+            } else {
+                srv_f.clone()
+            };
+            let mut effective_srv = best_url.clone();
+            let mut res = api::jacred::search_torrents_with_opts(
                 &client_c,
                 &cfg_c,
                 &title,
@@ -2898,13 +2959,33 @@ fn main() {
                 &year,
                 &mtype,
                 season,
-                &srv_f,
+                &best_url,
                 &custom_query,
             )
             .await;
             let mut items = res.items;
             if cfg_c.hide_zero_seeds {
                 items.retain(|t| t.seeders > 0);
+            }
+            // Fallback to all servers if the #1 fastest server returned 0 torrents
+            if is_best_mode && items.is_empty() && best_url != "all" {
+                effective_srv = "all".to_string();
+                res = api::jacred::search_torrents_with_opts(
+                    &client_c,
+                    &cfg_c,
+                    &title,
+                    &orig,
+                    &year,
+                    &mtype,
+                    season,
+                    "all",
+                    &custom_query,
+                )
+                .await;
+                items = res.items;
+                if cfg_c.hide_zero_seeds {
+                    items.retain(|t| t.seeders > 0);
+                }
             }
             {
                 let mut st = st2.lock().unwrap();
@@ -2922,7 +3003,7 @@ fn main() {
                         .to_string();
                     let (alive, count) = st_opt
                         .map(|(_, ok, cnt)| (*ok, *cnt as i32))
-                        .unwrap_or((false, 0));
+                        .unwrap_or_else(|| (ranked_c.iter().any(|r| r == u), 0));
                     JacredServerData {
                         url: SharedString::from(u.as_str()),
                         label: SharedString::from(label.as_str()),
@@ -2931,11 +3012,25 @@ fn main() {
                     }
                 })
                 .collect();
+            let eff_label = if effective_srv == "all" {
+                "Все серверы".to_string()
+            } else {
+                effective_srv
+                    .trim_start_matches("https://")
+                    .trim_start_matches("http://")
+                    .trim_end_matches('/')
+                    .to_string()
+            };
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(w2) = weak2.upgrade() {
                     w2.set_torrents_loading(false);
-                    if srv_f == "all" || w2.get_jacred_servers().row_count() == 0 {
+                    if effective_srv == "all" || is_best_mode || w2.get_jacred_servers().row_count() == 0 {
                         w2.set_jacred_servers(ModelRc::new(VecModel::from(srv_ui)));
+                    }
+                    if is_best_mode {
+                        w2.set_active_jacred_server(SharedString::from(effective_srv.as_str()));
+                        w2.set_active_jacred_label(SharedString::from(eff_label.as_str()));
+                        w2.set_active_jacred_alive(true);
                     }
                     w2.invoke_filter_torrents(SharedString::from(def_q.as_str()));
                 }
@@ -2953,7 +3048,7 @@ fn main() {
             w.set_torrent_filter(SharedString::from(def_q.as_str()));
             w.set_torrent_text_filter(SharedString::from(""));
             w.set_active_jacred_server(SharedString::from("all"));
-            run_torrent_search_async(&w, &st_arc, "all".to_string(), String::new());
+            run_torrent_search_async(&w, &st_arc, "best".to_string(), String::new());
         });
     }
 
@@ -4024,6 +4119,13 @@ fn main() {
                 st.cfg.pref_audio_lang = w.get_cfg_pref_audio().to_string();
                 st.cfg.default_subs_enabled = w.get_cfg_default_subs();
                 st.cfg.timeout_sec = w.get_cfg_timeout_sec().to_string().trim().parse().unwrap_or(12).clamp(3, 60);
+                st.cfg.log_level = w.get_cfg_log_level().to_string();
+                st.cfg.auto_report_crashes = w.get_cfg_auto_report();
+                logger::set_level(if st.cfg.log_level.eq_ignore_ascii_case("debug") {
+                    logger::LogLevel::Debug
+                } else {
+                    logger::LogLevel::Info
+                });
                 let _ = save_config(&st.root, &st.cfg);
                 (st.rt.handle().clone(), st.client.clone(), st.root.clone(), st.cfg.clone())
             };
@@ -4193,10 +4295,81 @@ fn main() {
         });
     }
     {
+        let make_qr = |url: &str| -> slint::Image {
+            if let Some((qw, qh, qbuf)) = kinolampa_core::qr::render_qr_rgba(url, 6) {
+                let pb = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&qbuf, qw, qh);
+                slint::Image::from_rgba8(pb)
+            } else {
+                slint::Image::default()
+            }
+        };
+        win.set_app_version(SharedString::from(env!("CARGO_PKG_VERSION")));
+        win.set_qr_kp(make_qr("https://kinopoiskapiunofficial.tech"));
+        win.set_qr_cub_reg(make_qr("https://cub.red"));
+        win.set_qr_bot(make_qr("https://t.me/Kinolampa_bot"));
+        win.set_qr_github(make_qr("https://github.com/npantyukhin/KinoLampa"));
+    }
+    {
+        let weak = win.as_weak();
+        win.on_copy_text(move |txt| {
+            let s = txt.to_string();
+            let ok = copy_text_to_clipboard(&s);
+            if let Some(w) = weak.upgrade() {
+                if ok {
+                    w.set_status_banner(SharedString::from(format!("Скопировано: {s}")));
+                }
+            }
+        });
+    }
+    {
         let st_arc = Arc::clone(&state);
         win.on_open_logs_folder(move || {
             let root = st_arc.lock().unwrap().root.clone();
-            let _ = std::process::Command::new("explorer").arg(root).spawn();
+            let dir = logger::logs_dir(&root);
+            let target = if dir.exists() { dir } else { root };
+            let _ = std::process::Command::new("explorer").arg(target).spawn();
+        });
+    }
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_send_diagnostic_report(move || {
+            let Some(w) = weak.upgrade() else { return };
+            w.set_report_busy(true);
+            w.set_report_status(SharedString::from("Сбор логов и отправка..."));
+            let (rt_h, client_c, root_c) = {
+                let st = st_arc.lock().unwrap();
+                (st.rt.handle().clone(), st.client.clone(), st.root.clone())
+            };
+            let w2 = w.as_weak();
+            rt_h.spawn(async move {
+                let hw = logger::collect_hardware_info("");
+                let tail = logger::log_tail(&root_c, 120);
+                let outcome = logger::send_report_to_bot(
+                    &client_c,
+                    "https://kinolampa-bot.npantyukhin.workers.dev",
+                    "manual",
+                    &hw,
+                    &tail,
+                    env!("CARGO_PKG_VERSION"),
+                )
+                .await;
+                let msg = match outcome {
+                    logger::ReportOutcome::Sent => "Отчёт отправлен разработчику!",
+                    logger::ReportOutcome::Duplicate => "Похожий отчёт уже отправлен за последние 24 часа.",
+                    logger::ReportOutcome::RateLimited => "Слишком много отчётов, попробуйте чуть позже.",
+                    logger::ReportOutcome::Failed(e) => {
+                        logger::log(&format!("Manual report failed: {e}"));
+                        "Не удалось отправить отчёт (проверьте сеть)."
+                    }
+                };
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(win2) = w2.upgrade() {
+                        win2.set_report_busy(false);
+                        win2.set_report_status(SharedString::from(msg));
+                    }
+                });
+            });
         });
     }
     {
@@ -5175,6 +5348,56 @@ fn build_episode_data_list(
             }
         })
         .collect()
+}
+
+fn copy_text_to_clipboard(text: &str) -> bool {
+    #[cfg(windows)]
+    {
+        use std::ffi::c_void;
+        const CF_UNICODETEXT: u32 = 13;
+        const GMEM_MOVEABLE: u32 = 0x0002;
+        #[link(name = "user32")]
+        extern "system" {
+            fn OpenClipboard(hwnd: *mut c_void) -> i32;
+            fn EmptyClipboard() -> i32;
+            fn SetClipboardData(fmt: u32, hmem: *mut c_void) -> *mut c_void;
+            fn CloseClipboard() -> i32;
+        }
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GlobalAlloc(flags: u32, bytes: usize) -> *mut c_void;
+            fn GlobalLock(hmem: *mut c_void) -> *mut u16;
+            fn GlobalUnlock(hmem: *mut c_void) -> i32;
+        }
+        let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+        let byte_len = wide.len() * 2;
+        unsafe {
+            if OpenClipboard(std::ptr::null_mut()) == 0 {
+                return false;
+            }
+            EmptyClipboard();
+            let hmem = GlobalAlloc(GMEM_MOVEABLE, byte_len);
+            if hmem.is_null() {
+                CloseClipboard();
+                return false;
+            }
+            let ptr = GlobalLock(hmem);
+            if ptr.is_null() {
+                CloseClipboard();
+                return false;
+            }
+            std::ptr::copy_nonoverlapping(wide.as_ptr(), ptr, wide.len());
+            GlobalUnlock(hmem);
+            let res = SetClipboardData(CF_UNICODETEXT, hmem);
+            CloseClipboard();
+            !res.is_null()
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = text;
+        false
+    }
 }
 
 fn mark_episode_watched(lib: &mut LocalLibrary, tv_id: i64, season: i32, episode: i32) -> bool {

@@ -50,7 +50,7 @@ export component MainWindow inherits Window {
     // Navigation & status
     in-out property <string> active-tab: "home"; // home | movies | series | collections | search | favorites | history | details | settings | player
     in-out property <string> previous-tab: "home";
-    in-out property <bool> sidebar-expanded: false;
+    in-out property <bool> sidebar-expanded: true;
     in-out property <string> page-title: "Главная";
     in-out property <bool> is-loading: false;
     in-out property <string> status-banner: "";
@@ -203,6 +203,10 @@ export component MainWindow inherits Window {
     in-out property <string> cfg-pref-audio: "rus";
     in-out property <bool> cfg-default-subs: false;
     in-out property <string> cfg-timeout-sec: "12";
+    in-out property <string> cfg-log-level: "info";
+    in-out property <bool> cfg-auto-report: true;
+    in-out property <string> report-status: "";
+    in-out property <bool> report-busy: false;
     in-out property <[string]> cfg-jacred-urls: [];
     in-out property <[JacredConfigItem]> cfg-jacred-items: [];
     in-out property <string> new-jacred-url: "";
@@ -218,6 +222,11 @@ export component MainWindow inherits Window {
     in-out property <string> update-status: "";
     in-out property <string> update-notes: "";
     in-out property <bool> update-busy: false;
+    in-out property <image> qr-kp;
+    in-out property <image> qr-cub-reg;
+    in-out property <image> qr-cub-verify;
+    in-out property <image> qr-bot;
+    in-out property <image> qr-github;
 
     // Callbacks
     callback navigate(string);
@@ -260,6 +269,7 @@ export component MainWindow inherits Window {
     callback player-close();
     callback player-activity();
     callback save-settings();
+    callback copy-text(string);
     callback check-updates();
     callback install-update();
     callback add-jacred-url(string);
@@ -271,6 +281,7 @@ export component MainWindow inherits Window {
     callback finish-setup();
     callback open-logs-folder();
     callback clear-watch-history();
+    callback send-diagnostic-report();
     callback cub-login();
     callback cub-device-login();
     callback cub-sync();
@@ -467,35 +478,6 @@ export component MainWindow inherits Window {
                             back_ta := TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => { root.go-back(); }
-                            }
-                        }
-
-                        if !AdaptiveMetrics.is-compact: Rectangle {
-                            width: head-btn;
-                            height: head-btn;
-                            y: (parent.height - self.height) / 2;
-                            border-radius: self.height / 2;
-                            background: menu_ta.has-hover ? Theme.focus-bg : (root.sidebar-expanded ? #FFFFFF26 : Theme.pill-bg);
-                            animate background { duration: 120ms; }
-                            Path {
-                                width: 1.2 * AdaptiveMetrics.em;
-                                height: 0.95 * AdaptiveMetrics.em;
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                                viewbox-width: 18;
-                                viewbox-height: 14;
-                                stroke: menu_ta.has-hover ? Theme.focus-fg : #FFFFFF;
-                                stroke-width: 2.2px;
-                                MoveTo { x: 0; y: 1; }
-                                LineTo { x: 18; y: 1; }
-                                MoveTo { x: 0; y: 7; }
-                                LineTo { x: 18; y: 7; }
-                                MoveTo { x: 0; y: 13; }
-                                LineTo { x: 18; y: 13; }
-                            }
-                            menu_ta := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.sidebar-expanded = !root.sidebar-expanded; }
                             }
                         }
 
@@ -798,7 +780,7 @@ export component MainWindow inherits Window {
                 vertical-stretch: 1;
 
                 if !AdaptiveMetrics.is-compact && root.active-tab != "player": Sidebar {
-                    expanded: root.sidebar-expanded;
+                    expanded: true;
                     active-tab: root.active-tab;
                     continue-items: root.continue-items;
                     sidebar-rec-card: root.sidebar-rec-card;
@@ -810,11 +792,9 @@ export component MainWindow inherits Window {
                         root.show-cache-modal = true;
                     }
                     open-settings => {
-                        root.sidebar-expanded = false;
                         root.navigate("settings");
                     }
                     open-about => {
-                        root.sidebar-expanded = false;
                         root.show-about-modal = true;
                     }
                 }
@@ -955,13 +935,15 @@ export component MainWindow inherits Window {
                 cfg-pref-audio <=> root.cfg-pref-audio;
                 cfg-default-quality <=> root.cfg-default-quality;
                 cfg-hide-zero-seeds <=> root.cfg-hide-zero-seeds;
-                cfg-jacred-urls: root.cfg-jacred-urls;
-                cfg-jacred-items: root.cfg-jacred-items;
                 new-jacred-url <=> root.new-jacred-url;
                 jacred-test-status: root.jacred-test-status;
                 cfg-kp-key <=> root.cfg-kp-key;
                 cfg-tmdb-key <=> root.cfg-tmdb-key;
                 cfg-timeout-sec <=> root.cfg-timeout-sec;
+                cfg-log-level <=> root.cfg-log-level;
+                cfg-auto-report <=> root.cfg-auto-report;
+                report-status: root.report-status;
+                report-busy: root.report-busy;
                 cfg-cub-email <=> root.cfg-cub-email;
                 cfg-cub-password <=> root.cfg-cub-password;
                 cfg-cub-token <=> root.cfg-cub-token;
@@ -972,14 +954,16 @@ export component MainWindow inherits Window {
                 update-status: root.update-status;
                 update-notes: root.update-notes;
                 update-busy: root.update-busy;
+                app-version: root.app-version;
+                qr-kp: root.qr-kp;
+                qr-cub-reg: root.qr-cub-reg;
+                qr-cub-verify: root.qr-cub-verify;
+                qr-bot: root.qr-bot;
+                qr-github: root.qr-github;
                 scroll-y <=> root.settings-scroll-y;
-                add-jacred-url(u) => { root.add-jacred-url(u); }
-                remove-jacred-url(i) => { root.remove-jacred-url(i); }
-                toggle-jacred-url(u) => { root.toggle-jacred-url(u); }
-                remove-jacred-url-item(u) => { root.remove-jacred-url-item(u); }
-                test-jacred-urls => { root.test-jacred-urls(); }
-                reset-jacred-urls => { root.reset-jacred-urls(); }
                 open-url(u) => { root.open-url(u); }
+                add-jacred-url(u) => { root.add-jacred-url(u); }
+                copy-text(t) => { root.copy-text(t); }
                 cub-login => { root.cub-login(); }
                 cub-device-login => { root.cub-device-login(); }
                 cub-sync => { root.cub-sync(); }
@@ -987,6 +971,7 @@ export component MainWindow inherits Window {
                 open-setup => { root.show-setup-modal = true; }
                 open-logs-folder => { root.open-logs-folder(); }
                 clear-watch-history => { root.clear-watch-history(); }
+                send-diagnostic-report => { root.send-diagnostic-report(); }
                 check-updates => { root.check-updates(); }
                 install-update => { root.install-update(); }
             }

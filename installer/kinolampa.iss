@@ -2,7 +2,7 @@
 ; Author: npantyukhin@gmail.com
 
 #define MyAppName "Kinolampa"
-#define MyAppVersion "0.7.0-alpha.4"
+#define MyAppVersion "0.7.0-alpha.5"
 #define MyAppPublisher "npantyukhin@gmail.com"
 #define MyAppExeName "kinolampa.exe"
 
@@ -43,7 +43,7 @@ Name: "vosk"; Description: "Голосовой поиск Vosk (русский �
 Name: "desktopicon"; Description: "Создать ярлык на Рабочем столе"; GroupDescription: "Дополнительные значки:"
 
 [Files]
-Source: "F:\Nick\Antigravity\KinoLampa\target\release\kinolampa.exe"; DestDir: "{app}"; DestName: "kinolampa.exe"; Components: core; Flags: ignoreversion
+Source: "F:\Nick\rust\target_cache\release\kinolampa.exe"; DestDir: "{app}"; DestName: "kinolampa.exe"; Components: core; Flags: ignoreversion
 Source: "F:\Nick\Antigravity\KinoLampa\README.md"; DestDir: "{app}"; Components: core; Flags: ignoreversion
 Source: "F:\Nick\Antigravity\KinoLampa\CHANGELOG.md"; DestDir: "{app}"; Components: core; Flags: ignoreversion
 Source: "F:\Nick\Antigravity\KinoLampa\LICENSE"; DestDir: "{app}"; Components: core; Flags: ignoreversion

@@ -142,6 +142,69 @@ pub struct JacRedSearchResult {
     pub server_statuses: Vec<(String, bool, usize)>,
 }
 
+#[derive(Debug, Clone)]
+pub struct JacRedPingResult {
+    pub url: String,
+    pub alive: bool,
+    pub latency_ms: u64,
+}
+
+/// Pings all configured JacRed servers in parallel (3.5s timeout each)
+/// and returns them sorted: alive servers first by lowest latency, then dead ones.
+pub async fn ping_jacred_servers(client: &Client, urls: &[String]) -> Vec<JacRedPingResult> {
+    let mut handles = Vec::new();
+    for raw in urls {
+        let base = raw.trim().trim_end_matches('/').to_string();
+        if base.is_empty() {
+            continue;
+        }
+        let c = client.clone();
+        handles.push(tokio::spawn(async move {
+            let probe_url = format!("{base}/api/v1.0/torrents?search=matrix");
+            let t0 = std::time::Instant::now();
+            let alive = match tokio::time::timeout(
+                std::time::Duration::from_millis(3500),
+                c.get(&probe_url).send(),
+            )
+            .await
+            {
+                Ok(Ok(resp)) => resp.status().is_success(),
+                _ => false,
+            };
+            let latency_ms = t0.elapsed().as_millis() as u64;
+            JacRedPingResult {
+                url: base,
+                alive,
+                latency_ms,
+            }
+        }));
+    }
+
+    let mut results = Vec::new();
+    for h in handles {
+        if let Ok(r) = h.await {
+            results.push(r);
+        }
+    }
+    results.sort_by(|a, b| {
+        b.alive
+            .cmp(&a.alive)
+            .then_with(|| a.latency_ms.cmp(&b.latency_ms))
+    });
+    let summary: Vec<String> = results
+        .iter()
+        .map(|r| {
+            if r.alive {
+                format!("{}({}ms)", r.url, r.latency_ms)
+            } else {
+                format!("{}(down)", r.url)
+            }
+        })
+        .collect();
+    crate::logger::log(&format!("JacRed startup ping: {}", summary.join(", ")));
+    results
+}
+
 fn title_exact_rank(tor_title: &str, query_title: &str, orig_title: &str) -> u8 {
     let t_low = tor_title.trim().to_lowercase();
     for q in [query_title, orig_title] {
@@ -215,32 +278,38 @@ async fn query_single_jacred(client: &Client, base_url: &str, queries: &[String]
     let mut any_ok = false;
     for q in queries {
         let url = format!("{base}/api/v1.0/torrents?search={}", urlencoding::encode(q));
-        if let Ok(resp) = client.get(&url).send().await {
-            if resp.status().is_success() {
-                any_ok = true;
-                if let Ok(val) = resp.json::<Value>().await {
-                    if let Some(arr) = val.as_array() {
-                        let parsed = parse_jacred_v1(arr);
+        match client.get(&url).send().await {
+            Ok(resp) => {
+                if resp.status().is_success() {
+                    any_ok = true;
+                    if let Ok(val) = resp.json::<Value>().await {
+                        if let Some(arr) = val.as_array() {
+                            let parsed = parse_jacred_v1(arr);
+                            if !parsed.is_empty() {
+                                return (true, parsed);
+                            }
+                        }
+                    }
+                }
+            }
+            Err(_) => return (false, Vec::new()),
+        }
+    }
+    for q in queries {
+        let url = format!("{base}/api/v2.0/indexers/all/results?Query={}", urlencoding::encode(q));
+        match client.get(&url).send().await {
+            Ok(resp) => {
+                if resp.status().is_success() {
+                    any_ok = true;
+                    if let Ok(val) = resp.json::<Value>().await {
+                        let parsed = parse_jackett_v2(&val);
                         if !parsed.is_empty() {
                             return (true, parsed);
                         }
                     }
                 }
             }
-        }
-    }
-    for q in queries {
-        let url = format!("{base}/api/v2.0/indexers/all/results?Query={}", urlencoding::encode(q));
-        if let Ok(resp) = client.get(&url).send().await {
-            if resp.status().is_success() {
-                any_ok = true;
-                if let Ok(val) = resp.json::<Value>().await {
-                    let parsed = parse_jackett_v2(&val);
-                    if !parsed.is_empty() {
-                        return (true, parsed);
-                    }
-                }
-            }
+            Err(_) => return (any_ok, Vec::new()),
         }
     }
     (any_ok, Vec::new())
@@ -278,7 +347,17 @@ pub async fn search_torrents_with_opts(
     }
 
     let targets: Vec<String> = if server_filter.is_empty() || server_filter == "all" {
-        cfg.jacred_urls.clone()
+        let enabled: Vec<String> = cfg
+            .jacred_urls
+            .iter()
+            .filter(|u| !cfg.jacred_disabled_urls.iter().any(|d| d.eq_ignore_ascii_case(u)))
+            .cloned()
+            .collect();
+        if enabled.is_empty() {
+            cfg.jacred_urls.clone()
+        } else {
+            enabled
+        }
     } else {
         vec![server_filter.to_string()]
     };
@@ -288,7 +367,12 @@ pub async fn search_torrents_with_opts(
         let c = client.clone();
         let qs = queries.clone();
         handles.push(tokio::spawn(async move {
-            let (ok, items) = query_single_jacred(&c, &base_url, &qs).await;
+            let res = tokio::time::timeout(
+                std::time::Duration::from_secs(7),
+                query_single_jacred(&c, &base_url, &qs),
+            )
+            .await;
+            let (ok, items) = res.unwrap_or((false, Vec::new()));
             (base_url, ok, items)
         }));
     }

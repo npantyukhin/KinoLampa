@@ -28,7 +28,7 @@ export component GridView inherits ScrollView {
     property <length> avail-w: max(14 * AdaptiveMetrics.em, root.visible-width - AdaptiveMetrics.page-padding * 2 - 1.1 * AdaptiveMetrics.em);
     property <length> chip-gap: AdaptiveMetrics.gap;
     property <length> chip-min-w: clamp(avail-w * 0.115, 7.1 * AdaptiveMetrics.em, 8.8 * AdaptiveMetrics.em);
-    property <int> chip-cols: max(2, min(8, floor((avail-w + chip-gap) / (chip-min-w + chip-gap))));
+    property <int> chip-cols: max(2, min(5, floor((avail-w + chip-gap) / (chip-min-w + chip-gap))));
     property <length> chip-w: (avail-w - (chip-cols - 1) * chip-gap) / chip-cols;
 
     property <[{ sort: string, genre: string, origin: string, label: string, active: bool }]> filters: [
@@ -40,21 +40,6 @@ export component GridView inherits ScrollView {
         { sort: "kp_top250", genre: "", origin: "", label: "ТОП 250 КП", active: root.catalog-sort == "kp_top250" },
         { sort: "vote_average.desc", genre: "", origin: "", label: "По рейтингу", active: root.catalog-sort == "vote_average.desc" },
         { sort: "popularity.desc", genre: "", origin: "RU", label: "Российские", active: root.catalog-origin == "RU" },
-        {
-            sort: "popularity.desc",
-            genre: root.active-tab == "movies" ? "28" : "10759",
-            origin: "",
-            label: "Боевики",
-            active: root.catalog-genre == "28" || root.catalog-genre == "10759"
-        },
-        {
-            sort: "popularity.desc",
-            genre: root.active-tab == "movies" ? "878" : "10765",
-            origin: "",
-            label: "Фантастика",
-            active: root.catalog-genre == "878" || root.catalog-genre == "10765"
-        },
-        { sort: "popularity.desc", genre: "35", origin: "", label: "Комедии", active: root.catalog-genre == "35" },
     ];
 
     width: 100%;

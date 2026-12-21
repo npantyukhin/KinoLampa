@@ -33,7 +33,7 @@ public class MainActivity extends NativeActivity {
     public static native void nativeBindActivity(MainActivity activity);
     public static native void onNativeSearchText(String query);
     public static native void onNativeSettingsInput(String tag, String value);
-    public static native void onNativePlayerResult(String mediaKey, double positionSec, double durationSec);
+    public static native boolean onNativePlayerResult(String mediaKey, double positionSec, double durationSec);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -162,24 +162,34 @@ public class MainActivity extends NativeActivity {
         });
     }
 
+    private static void applyPositionExtras(Intent intent, String pkg, long positionMs) {
+        if (positionMs > 5000) {
+            if (pkg != null && pkg.contains("vlc")) {
+                intent.putExtra("position", positionMs);
+            } else {
+                intent.putExtra("position", (int) Math.min(positionMs, Integer.MAX_VALUE));
+            }
+            intent.putExtra("from_start", false);
+        }
+    }
+
     public void launchExternalPlayer(final String url, final String title, final String playerPkg, final String mediaKey, final long positionMs) {
         runOnUiThread(() -> {
             activeMediaKey = mediaKey != null ? mediaKey : "";
-            Intent intent = new Intent(Intent.ACTION_VIEW);
+            getSharedPreferences("kinolampa_player", MODE_PRIVATE).edit()
+                    .putString("active_key", activeMediaKey)
+                    .putString("active_title", title != null ? title : "")
+                    .putBoolean("awaiting", true)
+                    .remove("pending_key").commit();
+            final Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setDataAndType(android.net.Uri.parse(url), "video/*");
             intent.putExtra("title", title != null ? title : "");
             intent.putExtra("return_result", true);
-            if (positionMs > 5000) {
-                if (playerPkg != null && playerPkg.contains("vlc")) {
-                    intent.putExtra("position", positionMs);
-                    intent.putExtra("from_start", false);
-                } else {
-                    intent.putExtra("position", (int) Math.min(positionMs, Integer.MAX_VALUE));
-                    intent.putExtra("from_start", false);
-                }
-            }
+
             if (playerPkg != null && !playerPkg.trim().isEmpty()) {
-                intent.setPackage(playerPkg.trim());
+                String pkg = playerPkg.trim();
+                intent.setPackage(pkg);
+                applyPositionExtras(intent, pkg, positionMs);
                 try {
                     startActivityForResult(intent, REQ_PLAYER);
                     return;
@@ -187,8 +197,46 @@ public class MainActivity extends NativeActivity {
                     intent.setPackage(null);
                 }
             }
+
             try {
-                startActivityForResult(Intent.createChooser(intent, title), REQ_PLAYER);
+                android.content.pm.PackageManager pm = getPackageManager();
+                java.util.List<android.content.pm.ResolveInfo> apps = pm.queryIntentActivities(intent, 0);
+                if (apps == null || apps.isEmpty()) {
+                    Toast.makeText(this, "Видеоплеер не найден", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (apps.size() == 1) {
+                    String pkg = apps.get(0).activityInfo.packageName;
+                    intent.setPackage(pkg);
+                    applyPositionExtras(intent, pkg, positionMs);
+                    startActivityForResult(intent, REQ_PLAYER);
+                    return;
+                }
+                final String[] labels = new String[apps.size()];
+                final String[] pkgs = new String[apps.size()];
+                for (int i = 0; i < apps.size(); i++) {
+                    android.content.pm.ResolveInfo ri = apps.get(i);
+                    labels[i] = ri.loadLabel(pm).toString();
+                    pkgs[i] = ri.activityInfo.packageName;
+                }
+                AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle("Выберите плеер")
+                        .setItems(labels, (d, which) -> {
+                            String chosen = pkgs[which];
+                            intent.setPackage(chosen);
+                            applyPositionExtras(intent, chosen, positionMs);
+                            try {
+                                startActivityForResult(intent, REQ_PLAYER);
+                            } catch (Exception e) {
+                                Toast.makeText(this, "Не удалось открыть плеер: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                        .setNegativeButton("Отмена", null)
+                        .create();
+                if (dlg.getWindow() != null) {
+                    dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF181B26));
+                }
+                dlg.show();
             } catch (Exception e) {
                 Toast.makeText(this, "Не удалось открыть плеер: " + e.getMessage(), Toast.LENGTH_SHORT).show();
             }
@@ -198,15 +246,24 @@ public class MainActivity extends NativeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PLAYER && activeMediaKey.isEmpty()) {
+            activeMediaKey = getSharedPreferences("kinolampa_player", MODE_PRIVATE).getString("active_key", "");
+        }
         if (requestCode == REQ_PLAYER && data != null && data.getExtras() != null) {
             Bundle extras = data.getExtras();
             double posSec = 0.0;
             double durSec = 0.0;
             Object posObj = extras.get("position");
+            if (!(posObj instanceof Number)) {
+                posObj = extras.get("extra_position");
+            }
             if (posObj instanceof Number) {
                 posSec = ((Number) posObj).doubleValue() / 1000.0;
             }
             Object durObj = extras.get("duration");
+            if (!(durObj instanceof Number)) {
+                durObj = extras.get("extra_duration");
+            }
             if (durObj instanceof Number) {
                 durSec = ((Number) durObj).doubleValue() / 1000.0;
             }
@@ -215,7 +272,17 @@ public class MainActivity extends NativeActivity {
                 posSec = durSec;
             }
             if (posSec > 0.0 || durSec > 0.0) {
-                onNativePlayerResult(activeMediaKey, posSec, durSec);
+                android.content.SharedPreferences sp = getSharedPreferences("kinolampa_player", MODE_PRIVATE);
+                sp.edit().putString("pending_key", activeMediaKey)
+                        .putString("pending_pos", Double.toString(posSec))
+                        .putString("pending_dur", Double.toString(durSec))
+                        .putBoolean("awaiting", false).commit();
+                try {
+                    if (onNativePlayerResult(activeMediaKey, posSec, durSec)) {
+                        sp.edit().remove("pending_key").remove("pending_pos").remove("pending_dur").commit();
+                    }
+                } catch (Throwable ignored) {
+                }
             }
         }
     }
@@ -235,6 +302,31 @@ public class MainActivity extends NativeActivity {
                 startActivity(i);
             } catch (Exception e) {
                 Toast.makeText(this, "Не удалось открыть ссылку: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    public String getDeviceInfo() {
+        String abi = (android.os.Build.SUPPORTED_ABIS != null && android.os.Build.SUPPORTED_ABIS.length > 0)
+            ? android.os.Build.SUPPORTED_ABIS[0] : "unknown";
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        return android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+            + " (Android " + android.os.Build.VERSION.RELEASE
+            + ", SDK " + android.os.Build.VERSION.SDK_INT
+            + ", ABI " + abi
+            + ", " + dm.widthPixels + "x" + dm.heightPixels + " dpi=" + dm.densityDpi + ")";
+    }
+
+    public void copyToClipboard(final String text) {
+        runOnUiThread(() -> {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("KinoLampa", text));
+                    Toast.makeText(this, "Скопировано: " + text, Toast.LENGTH_SHORT).show();
+                }
+            } catch (Exception e) {
+                Toast.makeText(this, "Не удалось скопировать: " + e.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
     }

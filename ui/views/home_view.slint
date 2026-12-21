@@ -32,19 +32,11 @@ export component HomeView inherits ScrollView {
             padding-right: AdaptiveMetrics.page-padding;
             spacing: AdaptiveMetrics.gap;
 
-            HorizontalLayout {
-                alignment: space-between;
-                Text {
-                    text: "Продолжить просмотр";
-                    color: Theme.text;
-                    font-size: AdaptiveMetrics.font-title * 0.86;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-                FilterChip {
-                    text: "Ещё";
-                    clicked => { root.navigate("history"); }
-                }
+            Text {
+                text: "Продолжить просмотр";
+                color: Theme.text;
+                font-size: AdaptiveMetrics.font-title * 0.86;
+                font-weight: 700;
             }
 
             CinemaRow {
@@ -60,19 +52,11 @@ export component HomeView inherits ScrollView {
             padding-right: AdaptiveMetrics.page-padding;
             spacing: AdaptiveMetrics.gap;
 
-            HorizontalLayout {
-                alignment: space-between;
-                Text {
-                    text: "Избранное";
-                    color: Theme.text;
-                    font-size: AdaptiveMetrics.font-title * 0.86;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-                FilterChip {
-                    text: "Ещё";
-                    clicked => { root.navigate("favorites"); }
-                }
+            Text {
+                text: "Закладки";
+                color: Theme.text;
+                font-size: AdaptiveMetrics.font-title * 0.86;
+                font-weight: 700;
             }
 
             HorizontalLayout {

@@ -1,9 +1,239 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme, AdaptiveMetrics } from "../theme.slint";
-import { JacredConfigItem } from "../types.slint";
 import { AccentButton, GhostButton, DarkInput } from "../widgets/buttons.slint";
 
-export component SettingsView inherits ScrollView {
+component NavItem inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle: "";
+    in property <string> icon-path;
+    in property <bool> selected: false;
+    in property <bool> card-mode: false;
+    callback clicked;
+
+    height: card-mode ? 4.2 * AdaptiveMetrics.em : 2.9 * AdaptiveMetrics.em;
+    border-radius: card-mode ? 0.9 * AdaptiveMetrics.em : 0.75 * AdaptiveMetrics.em;
+    background: card-mode
+        ? (ta.has-hover ? Theme.surface-hover : Theme.surface)
+        : (selected ? Theme.accent-soft : (ta.has-hover ? Theme.surface-hover : transparent));
+    border-width: card-mode ? 1px : 0px;
+    border-color: card-mode && selected ? Theme.accent : Theme.border;
+    animate background { duration: 120ms; }
+
+    // Left accent bar
+    if selected: Rectangle {
+        x: 0px;
+        y: parent.height * 0.2;
+        width: 0.24 * AdaptiveMetrics.em;
+        height: parent.height * 0.6;
+        border-radius: 0.12 * AdaptiveMetrics.em;
+        background: Theme.accent;
+    }
+
+    HorizontalLayout {
+        padding-left: 0.85 * AdaptiveMetrics.em;
+        padding-right: 0.85 * AdaptiveMetrics.em;
+        spacing: 0.75 * AdaptiveMetrics.em;
+        alignment: start;
+
+        Rectangle {
+            width: card-mode ? 2.5 * AdaptiveMetrics.em : 2.0 * AdaptiveMetrics.em;
+            height: card-mode ? 2.5 * AdaptiveMetrics.em : 2.0 * AdaptiveMetrics.em;
+            y: (parent.height - self.height) / 2;
+            border-radius: 0.6 * AdaptiveMetrics.em;
+            background: selected ? Theme.accent : Theme.surface-hover;
+
+            Path {
+                width: 1.15 * AdaptiveMetrics.em;
+                height: 1.15 * AdaptiveMetrics.em;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: transparent;
+                stroke: selected ? #1a0d00 : Theme.accent;
+                stroke-width: 1.9px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+                commands: root.icon-path;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 0.1 * AdaptiveMetrics.em;
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: card-mode ? AdaptiveMetrics.font-body : AdaptiveMetrics.font-small;
+                font-weight: selected ? 700 : 600;
+                overflow: elide;
+            }
+            if card-mode && root.subtitle != "": Text {
+                text: root.subtitle;
+                color: Theme.text-muted;
+                font-size: AdaptiveMetrics.font-small;
+                overflow: elide;
+            }
+        }
+
+        if card-mode: Text {
+            text: "›";
+            color: Theme.text-muted;
+            font-size: AdaptiveMetrics.font-subtitle;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component SettingsCard inherits Rectangle {
+    in property <string> title: "";
+    vertical-stretch: 0;
+    border-radius: 0.9 * AdaptiveMetrics.em;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    VerticalLayout {
+        alignment: start;
+        padding: 1.1 * AdaptiveMetrics.em;
+        spacing: 0.85 * AdaptiveMetrics.em;
+
+        if root.title != "": Text {
+            text: root.title;
+            color: Theme.text-secondary;
+            font-size: AdaptiveMetrics.font-small;
+            font-weight: 700;
+            letter-spacing: 0.06 * AdaptiveMetrics.em;
+        }
+
+        @children
+    }
+}
+
+component SegPill inherits Rectangle {
+    in property <string> text;
+    in property <bool> active: false;
+    callback clicked;
+
+    height: AdaptiveMetrics.btn-h-sm;
+    min-width: 4.5 * AdaptiveMetrics.em;
+    border-radius: 0.62 * AdaptiveMetrics.em;
+    background: active ? Theme.accent : (ta.has-hover ? Theme.surface-hover : #14171f);
+    border-width: 1px;
+    border-color: active ? Theme.accent : Theme.border;
+    animate background { duration: 120ms; }
+
+    HorizontalLayout {
+        padding-left: 0.85 * AdaptiveMetrics.em;
+        padding-right: 0.85 * AdaptiveMetrics.em;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: active ? #1a0d00 : Theme.text;
+            font-size: AdaptiveMetrics.font-small;
+            font-weight: active ? 700 : 600;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component ToggleSwitch inherits Rectangle {
+    in-out property <bool> checked: false;
+    callback toggled(bool);
+
+    width: 3.3 * AdaptiveMetrics.em;
+    height: 1.85 * AdaptiveMetrics.em;
+    border-radius: 0.95 * AdaptiveMetrics.em;
+    background: checked ? Theme.accent : #2a2f3d;
+    border-width: 1px;
+    border-color: checked ? Theme.accent : Theme.border;
+    animate background { duration: 140ms; }
+
+    Rectangle {
+        x: root.checked ? parent.width - self.width - 0.22 * AdaptiveMetrics.em : 0.22 * AdaptiveMetrics.em;
+        y: (parent.height - self.height) / 2;
+        width: 1.35 * AdaptiveMetrics.em;
+        height: 1.35 * AdaptiveMetrics.em;
+        border-radius: self.width / 2;
+        background: root.checked ? #ffffff : #cfd3df;
+        animate x { duration: 140ms; }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+component QrLinkRow inherits HorizontalLayout {
+    in property <image> qr;
+    in property <string> title;
+    in property <string> url-label;
+    in property <string> btn-label: "Открыть ↗";
+    callback open-clicked;
+
+    spacing: 0.9 * AdaptiveMetrics.em;
+    alignment: start;
+
+    Rectangle {
+        width: 6.2 * AdaptiveMetrics.em;
+        height: 6.2 * AdaptiveMetrics.em;
+        border-radius: 0.6 * AdaptiveMetrics.em;
+        background: #ffffff;
+        clip: true;
+
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.qr;
+            image-fit: contain;
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: 0.35 * AdaptiveMetrics.em;
+
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: AdaptiveMetrics.font-body;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.url-label;
+            color: Theme.text-muted;
+            font-size: AdaptiveMetrics.font-small;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: start;
+            GhostButton {
+                text: root.btn-label;
+                clicked => { root.open-clicked(); }
+            }
+        }
+    }
+}
+
+export component SettingsView inherits Rectangle {
     in-out property <bool> cfg-torrserve-use-disk: false;
     in-out property <bool> cfg-torrserve-remove-on-drop: true;
     in-out property <string> cfg-torrserve-save-path: "";
@@ -18,13 +248,15 @@ export component SettingsView inherits ScrollView {
     in-out property <string> cfg-pref-audio: "rus";
     in-out property <string> cfg-default-quality: "all";
     in-out property <bool> cfg-hide-zero-seeds: false;
-    in property <[string]> cfg-jacred-urls: [];
-    in property <[JacredConfigItem]> cfg-jacred-items: [];
     in-out property <string> new-jacred-url: "";
     in property <string> jacred-test-status: "";
     in-out property <string> cfg-kp-key: "";
     in-out property <string> cfg-tmdb-key: "";
     in-out property <string> cfg-timeout-sec: "12";
+    in-out property <string> cfg-log-level: "info";
+    in-out property <bool> cfg-auto-report: true;
+    in property <string> report-status: "";
+    in property <bool> report-busy: false;
     in-out property <string> cfg-cub-email: "";
     in-out property <string> cfg-cub-password: "";
     in-out property <string> cfg-cub-token: "";
@@ -35,15 +267,22 @@ export component SettingsView inherits ScrollView {
     in property <string> update-status: "";
     in property <string> update-notes: "";
     in property <bool> update-busy: false;
-    in-out property <length> scroll-y <=> self.content-y;
+    in property <string> app-version: "0.7.0-alpha.4";
+    in property <image> qr-kp;
+    in property <image> qr-cub-reg;
+    in property <image> qr-cub-verify;
+    in property <image> qr-bot;
+    in property <image> qr-github;
+    in-out property <length> scroll-y <=> panel_scroll.content-y;
 
-    callback add-jacred-url(string);
-    callback remove-jacred-url(int);
-    callback toggle-jacred-url(string);
-    callback remove-jacred-url-item(string);
-    callback test-jacred-urls();
-    callback reset-jacred-urls();
+    in-out property <string> active-section: "conn"; // conn | play | search | diag | about
+    in-out property <bool> mobile-in-detail: false;
+    in-out property <int> easter-taps: 0;
+    in-out property <bool> easter-open: false;
+
     callback open-url(string);
+    callback add-jacred-url(string);
+    callback copy-text(string);
     callback cub-login();
     callback cub-device-login();
     callback cub-sync();
@@ -51,617 +290,599 @@ export component SettingsView inherits ScrollView {
     callback open-setup();
     callback open-logs-folder();
     callback clear-watch-history();
+    callback send-diagnostic-report();
     callback check-updates();
     callback install-update();
 
     width: 100%;
     height: 100%;
-    horizontal-scrollbar-policy: always-off;
-    vertical-scrollbar-policy: always-on;
+    background: Theme.bg;
 
-    VerticalLayout {
-        width: AdaptiveMetrics.is-compact ? root.visible-width : min(AdaptiveMetrics.window-width * 0.72, root.visible-width);
-        padding: AdaptiveMetrics.page-padding;
-        spacing: AdaptiveMetrics.gap * 1.2;
+    property <[{ label: string, path: string }]> player-presets: [
+        { label: "VLC", path: "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe" },
+        { label: "MPC-HC", path: "C:\\Program Files\\MPC-HC\\mpc-hc64.exe" },
+        { label: "MPC-BE", path: "C:\\Program Files\\MPC-BE x64\\mpc-be64.exe" },
+        { label: "PotPlayer", path: "C:\\Program Files\\DAUM\\PotPlayer\\PotPlayerMini64.exe" },
+        { label: "mpv", path: "mpv.exe" },
+    ];
 
-        property <length> avail-w: max(13 * AdaptiveMetrics.em, self.width - AdaptiveMetrics.page-padding * 2);
-        property <int> preset-cols: max(2, min(5, floor((avail-w + AdaptiveMetrics.gap) / (5.5 * AdaptiveMetrics.em + AdaptiveMetrics.gap))));
-        property <length> preset-w: (avail-w - (preset-cols - 1) * AdaptiveMetrics.gap) / preset-cols;
-        property <[{ label: string, path: string }]> player-presets: [
-            { label: "VLC", path: "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe" },
-            { label: "MPC-HC", path: "C:\\Program Files\\MPC-HC\\mpc-hc64.exe" },
-            { label: "MPC-BE", path: "C:\\Program Files\\MPC-BE x64\\mpc-be64.exe" },
-            { label: "PotPlayer", path: "C:\\Program Files\\DAUM\\PotPlayer\\PotPlayerMini64.exe" },
-            { label: "mpv", path: "mpv.exe" },
-        ];
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
 
-        Text {
-            text: "Настройки Kinolampa";
-            color: Theme.text;
-            font-size: AdaptiveMetrics.font-title;
-            font-weight: 700;
-        }
+        // Desktop sidebar
+        if !AdaptiveMetrics.is-compact: Rectangle {
+            width: 15.5 * AdaptiveMetrics.em;
+            background: #10131a;
+            border-width: 1px;
+            border-color: Theme.border;
 
-        // Top warning banner
-        Rectangle {
-            min-height: AdaptiveMetrics.btn-h;
-            border-radius: 0.65 * AdaptiveMetrics.em;
-            background: #FF6B0022;
-
-            HorizontalLayout {
-                padding: 0.8 * AdaptiveMetrics.em;
-                spacing: 0.65 * AdaptiveMetrics.em;
-                alignment: start;
+            VerticalLayout {
+                padding: AdaptiveMetrics.gap;
+                spacing: 0.4 * AdaptiveMetrics.em;
 
                 Text {
-                    text: "!";
-                    color: Theme.accent;
-                    font-size: AdaptiveMetrics.font-subtitle;
-                    font-weight: 800;
-                    vertical-alignment: center;
-                }
-                Text {
-                    horizontal-stretch: 1;
-                    text: "Всё уже работает, если не знаешь — НЕ ТРОГАЙ";
-                    color: Theme.text;
+                    text: "НАСТРОЙКИ";
+                    color: Theme.text-secondary;
                     font-size: AdaptiveMetrics.font-small;
-                    font-weight: 600;
-                    wrap: word-wrap;
-                    vertical-alignment: center;
+                    font-weight: 700;
+                    letter-spacing: 0.08 * AdaptiveMetrics.em;
+                }
+
+                NavItem {
+                    title: "Подключения и API";
+                    icon-path: "M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71";
+                    selected: root.active-section == "conn";
+                    clicked => { root.active-section = "conn"; panel_scroll.content-y = 0px; }
+                }
+                NavItem {
+                    title: "Плеер и кэш";
+                    icon-path: "M5 3l14 9-14 9V3z";
+                    selected: root.active-section == "play";
+                    clicked => { root.active-section = "play"; panel_scroll.content-y = 0px; }
+                }
+                NavItem {
+                    title: "Поиск";
+                    icon-path: "M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5";
+                    selected: root.active-section == "search";
+                    clicked => { root.active-section = "search"; panel_scroll.content-y = 0px; }
+                }
+                NavItem {
+                    title: "Диагностика";
+                    icon-path: "M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M8 13h8M8 17h5";
+                    selected: root.active-section == "diag";
+                    clicked => { root.active-section = "diag"; panel_scroll.content-y = 0px; }
+                }
+                NavItem {
+                    title: "О программе";
+                    icon-path: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01";
+                    selected: root.active-section == "about";
+                    clicked => { root.active-section = "about"; panel_scroll.content-y = 0px; }
+                }
+
+                Rectangle { vertical-stretch: 1; }
+
+                AccentButton {
+                    text: "Сохранить";
+                    clicked => { root.save-settings(); }
                 }
             }
         }
 
-        // 1. TorrServer & Cache
-        Text { text: "TorrServer и кэширование"; color: Theme.text; font-size: AdaptiveMetrics.font-subtitle; font-weight: 700; }
-
-        Text { text: "Режим хранения кэша торрентов"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; }
-        HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            GhostButton {
-                text: AdaptiveMetrics.is-compact ? "RAM" : "В памяти (RAM)";
-                active: !root.cfg-torrserve-use-disk;
-                horizontal-stretch: 1;
-                clicked => {
-                    root.cfg-torrserve-use-disk = false;
-                    root.cfg-torrserve-remove-on-drop = true;
-                }
-            }
-            GhostButton {
-                text: AdaptiveMetrics.is-compact ? "Диск (удал.)" : "На диск и удалять";
-                active: root.cfg-torrserve-use-disk && root.cfg-torrserve-remove-on-drop;
-                horizontal-stretch: 1;
-                clicked => {
-                    root.cfg-torrserve-use-disk = true;
-                    root.cfg-torrserve-remove-on-drop = true;
-                }
-            }
-            GhostButton {
-                text: AdaptiveMetrics.is-compact ? "Диск (сохр.)" : "На диск и сохранять";
-                active: root.cfg-torrserve-use-disk && !root.cfg-torrserve-remove-on-drop;
-                horizontal-stretch: 1;
-                clicked => {
-                    root.cfg-torrserve-use-disk = true;
-                    root.cfg-torrserve-remove-on-drop = false;
-                }
-            }
-        }
-
-        if root.cfg-torrserve-use-disk: VerticalLayout {
-            spacing: AdaptiveMetrics.gap * 0.5;
-            Text { text: "Папка для кэша на диске (пусто = папка cache рядом с приложением)"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; wrap: word-wrap; }
-            DarkInput { text <=> root.cfg-torrserve-save-path; show-paste: true; placeholder: "Например: D:\\TorrCache"; }
-        }
-
-        if !AdaptiveMetrics.is-compact: HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: AdaptiveMetrics.gap * 0.5;
-                Text { text: "Буфер кэша (МБ — для 4K Remux 384–512)"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; overflow: elide; }
-                DarkInput { text <=> root.cfg-cache-mb; }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: AdaptiveMetrics.gap * 0.5;
-                Text { text: "Адрес TorrServer"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; overflow: elide; }
-                DarkInput { text <=> root.cfg-torrserve-url; show-paste: true; }
-            }
-        }
-        if AdaptiveMetrics.is-compact: VerticalLayout {
-            spacing: AdaptiveMetrics.gap * 0.6;
-            Text { text: "Буфер кэша (МБ)"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; }
-            DarkInput { text <=> root.cfg-cache-mb; }
-            Text { text: "Адрес TorrServer"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; }
-            DarkInput { text <=> root.cfg-torrserve-url; show-paste: true; }
-        }
-
-        // 2. Player & Playback
-        Rectangle { height: 0.25 * AdaptiveMetrics.em; }
-        Text { text: "Плеер и воспроизведение"; color: Theme.text; font-size: AdaptiveMetrics.font-subtitle; font-weight: 700; }
-
-        if !AdaptiveMetrics.is-compact: HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            GhostButton {
-                text: root.use-external-player ? "Режим: Только внешний плеер" : "Режим: Встроенный libmpv";
-                active: root.use-external-player;
-                horizontal-stretch: 1;
-                clicked => { root.use-external-player = !root.use-external-player; }
-            }
-            GhostButton {
-                text: root.cfg-auto-next-ep ? "Автопереход серии: Вкл" : "Автопереход серии: Выкл";
-                active: root.cfg-auto-next-ep;
-                horizontal-stretch: 1;
-                clicked => { root.cfg-auto-next-ep = !root.cfg-auto-next-ep; }
-            }
-            GhostButton {
-                text: root.cfg-default-subs ? "Субтитры по умолч.: Вкл" : "Субтитры по умолч.: Выкл";
-                active: root.cfg-default-subs;
-                horizontal-stretch: 1;
-                clicked => { root.cfg-default-subs = !root.cfg-default-subs; }
-            }
-        }
-        if AdaptiveMetrics.is-compact: VerticalLayout {
-            spacing: AdaptiveMetrics.gap * 0.6;
-            GhostButton {
-                text: root.use-external-player ? "Режим: Только внешний плеер" : "Режим: Встроенный libmpv";
-                active: root.use-external-player;
-                clicked => { root.use-external-player = !root.use-external-player; }
-            }
-            HorizontalLayout {
-                spacing: AdaptiveMetrics.gap;
-                GhostButton {
-                    text: root.cfg-auto-next-ep ? "Автосерия: Вкл" : "Автосерия: Выкл";
-                    active: root.cfg-auto-next-ep;
-                    horizontal-stretch: 1;
-                    clicked => { root.cfg-auto-next-ep = !root.cfg-auto-next-ep; }
-                }
-                GhostButton {
-                    text: root.cfg-default-subs ? "Субтитры: Вкл" : "Субтитры: Выкл";
-                    active: root.cfg-default-subs;
-                    horizontal-stretch: 1;
-                    clicked => { root.cfg-default-subs = !root.cfg-default-subs; }
-                }
-            }
-        }
-
-        Text { text: "Путь к внешнему плееру (VLC, MPC-HC, MPC-BE, PotPlayer, mpv)"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; wrap: word-wrap; }
-        DarkInput { text <=> root.cfg-vlc-path; }
+        // Right content (or full screen on compact)
         VerticalLayout {
-            spacing: 0px;
-            for ridx in 3: HorizontalLayout {
-                visible: ridx * preset-cols < player-presets.length;
-                height: ridx * preset-cols < player-presets.length ? (AdaptiveMetrics.btn-h-sm + AdaptiveMetrics.gap) : 0px;
-                padding-bottom: ridx * preset-cols < player-presets.length ? AdaptiveMetrics.gap : 0px;
-                spacing: AdaptiveMetrics.gap;
-                alignment: start;
-                for col in preset-cols: Rectangle {
-                    visible: (ridx * preset-cols + col) < player-presets.length;
-                    width: (ridx * preset-cols + col) < player-presets.length ? preset-w : 0px;
-                    height: (ridx * preset-cols + col) < player-presets.length ? AdaptiveMetrics.btn-h-sm : 0px;
-                    if (ridx * preset-cols + col) < player-presets.length: GhostButton {
-                        width: 100%;
-                        height: AdaptiveMetrics.btn-h-sm;
-                        text: player-presets[ridx * preset-cols + col].label;
-                        clicked => { root.cfg-vlc-path = player-presets[ridx * preset-cols + col].path; }
-                    }
-                }
-            }
-        }
+            horizontal-stretch: 1;
 
-        if !AdaptiveMetrics.is-compact: HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: AdaptiveMetrics.gap * 0.5;
-                Text { text: "Отметка «просмотрено»"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; overflow: elide; }
-                HorizontalLayout {
-                    spacing: AdaptiveMetrics.gap * 0.5;
-                    for pct in [85, 90, 95]: GhostButton {
-                        text: pct + "%";
-                        active: root.cfg-watched-threshold == pct;
-                        height: AdaptiveMetrics.btn-h-sm;
-                        horizontal-stretch: 1;
-                        clicked => { root.cfg-watched-threshold = pct; }
-                    }
-                }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: AdaptiveMetrics.gap * 0.5;
-                Text { text: "Шаг перемотки (стрелки)"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; overflow: elide; }
-                HorizontalLayout {
-                    spacing: AdaptiveMetrics.gap * 0.5;
-                    for sec in [5, 10, 15, 30]: GhostButton {
-                        text: sec + "с";
-                        active: root.cfg-seek-step == sec;
-                        height: AdaptiveMetrics.btn-h-sm;
-                        horizontal-stretch: 1;
-                        clicked => { root.cfg-seek-step = sec; }
-                    }
-                }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: AdaptiveMetrics.gap * 0.5;
-                Text { text: "Язык озвучки"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; overflow: elide; }
-                HorizontalLayout {
-                    spacing: AdaptiveMetrics.gap * 0.5;
-                    GhostButton {
-                        text: "Русская";
-                        active: root.cfg-pref-audio == "rus";
-                        height: AdaptiveMetrics.btn-h-sm;
-                        horizontal-stretch: 1;
-                        clicked => { root.cfg-pref-audio = "rus"; }
-                    }
-                    GhostButton {
-                        text: "Оригинал";
-                        active: root.cfg-pref-audio == "orig";
-                        height: AdaptiveMetrics.btn-h-sm;
-                        horizontal-stretch: 1;
-                        clicked => { root.cfg-pref-audio = "orig"; }
-                    }
-                }
-            }
-        }
-        if AdaptiveMetrics.is-compact: VerticalLayout {
-            spacing: AdaptiveMetrics.gap * 0.6;
-            Text { text: "Отметка «просмотрено» / Шаг перемотки / Озвучка"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; wrap: word-wrap; }
-            HorizontalLayout {
-                spacing: AdaptiveMetrics.gap * 0.5;
-                for pct in [85, 90, 95]: GhostButton {
-                    text: pct + "%";
-                    active: root.cfg-watched-threshold == pct;
-                    height: AdaptiveMetrics.btn-h-sm;
-                    horizontal-stretch: 1;
-                    clicked => { root.cfg-watched-threshold = pct; }
-                }
-                for sec in [10, 30]: GhostButton {
-                    text: sec + "с";
-                    active: root.cfg-seek-step == sec;
-                    height: AdaptiveMetrics.btn-h-sm;
-                    horizontal-stretch: 1;
-                    clicked => { root.cfg-seek-step = sec; }
-                }
-            }
-            HorizontalLayout {
-                spacing: AdaptiveMetrics.gap * 0.5;
-                GhostButton {
-                    text: "Русская";
-                    active: root.cfg-pref-audio == "rus";
-                    height: AdaptiveMetrics.btn-h-sm;
-                    horizontal-stretch: 1;
-                    clicked => { root.cfg-pref-audio = "rus"; }
-                }
-                GhostButton {
-                    text: "Оригинал";
-                    active: root.cfg-pref-audio == "orig";
-                    height: AdaptiveMetrics.btn-h-sm;
-                    horizontal-stretch: 1;
-                    clicked => { root.cfg-pref-audio = "orig"; }
-                }
-            }
-        }
-
-        // 3. JacRed & Torrents
-        Rectangle { height: 0.25 * AdaptiveMetrics.em; }
-        Text { text: "Поиск раздач (публичные JacRed-серверы)"; color: Theme.text; font-size: AdaptiveMetrics.font-subtitle; font-weight: 700; }
-
-        if !AdaptiveMetrics.is-compact: HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            for q in ["all", "4k", "1080p", "720p"]: GhostButton {
-                text: q == "all" ? "Все" : q;
-                active: root.cfg-default-quality == q;
-                height: AdaptiveMetrics.btn-h-sm;
-                horizontal-stretch: 1;
-                clicked => { root.cfg-default-quality = q; }
-            }
-            GhostButton {
-                text: root.cfg-hide-zero-seeds ? "0 сидов: скрыть" : "0 сидов: показывать";
-                active: root.cfg-hide-zero-seeds;
-                height: AdaptiveMetrics.btn-h-sm;
-                horizontal-stretch: 2;
-                clicked => { root.cfg-hide-zero-seeds = !root.cfg-hide-zero-seeds; }
-            }
-        }
-        if AdaptiveMetrics.is-compact: VerticalLayout {
-            spacing: AdaptiveMetrics.gap;
-            HorizontalLayout {
-                spacing: AdaptiveMetrics.gap;
-                for q in ["all", "4k", "1080p", "720p"]: GhostButton {
-                    text: q == "all" ? "Все" : q;
-                    active: root.cfg-default-quality == q;
-                    height: AdaptiveMetrics.btn-h-sm;
-                    horizontal-stretch: 1;
-                    clicked => { root.cfg-default-quality = q; }
-                }
-            }
-            GhostButton {
-                text: root.cfg-hide-zero-seeds ? "0 сидов: скрыть" : "0 сидов: показывать";
-                active: root.cfg-hide-zero-seeds;
-                height: AdaptiveMetrics.btn-h-sm;
-                clicked => { root.cfg-hide-zero-seeds = !root.cfg-hide-zero-seeds; }
-            }
-        }
-
-        VerticalLayout {
-            spacing: AdaptiveMetrics.gap * 0.5;
-            for item in root.cfg-jacred-items: Rectangle {
-                height: AdaptiveMetrics.btn-h;
-                border-radius: 0.55 * AdaptiveMetrics.em;
+            // Compact top bar when inside a section
+            if AdaptiveMetrics.is-compact && root.mobile-in-detail: Rectangle {
+                height: 3.3 * AdaptiveMetrics.em;
                 background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
 
                 HorizontalLayout {
-                    padding-left: 0.8 * AdaptiveMetrics.em;
-                    padding-right: 0.55 * AdaptiveMetrics.em;
-                    spacing: 0.55 * AdaptiveMetrics.em;
-                    alignment: space-between;
+                    padding-left: AdaptiveMetrics.gap;
+                    padding-right: AdaptiveMetrics.gap;
+                    spacing: AdaptiveMetrics.gap;
 
-                    Rectangle {
-                        width: 0.55 * AdaptiveMetrics.em;
-                        height: 0.55 * AdaptiveMetrics.em;
-                        border-radius: 0.28 * AdaptiveMetrics.em;
+                    GhostButton {
+                        text: "‹ Разделы";
                         y: (parent.height - self.height) / 2;
-                        background: item.enabled ? Theme.rating-good : Theme.rating-mid;
+                        clicked => { root.mobile-in-detail = false; }
                     }
                     Text {
-                        text: item.url;
-                        color: item.enabled ? Theme.text : Theme.text-muted;
-                        font-size: AdaptiveMetrics.font-small;
+                        text: root.active-section == "conn" ? "Подключения и API"
+                            : root.active-section == "play" ? "Плеер и кэш"
+                            : root.active-section == "search" ? "Поиск"
+                            : root.active-section == "diag" ? "Диагностика"
+                            : "Обновления и О программе";
+                        color: Theme.text;
+                        font-size: AdaptiveMetrics.font-subtitle;
+                        font-weight: 700;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                         overflow: elide;
                     }
-                    GhostButton {
-                        text: item.enabled ? "Вкл" : "Выкл";
-                        active: item.enabled;
-                        height: AdaptiveMetrics.btn-h-sm;
-                        min-width: 4.0 * AdaptiveMetrics.em;
-                        y: (parent.height - self.height) / 2;
-                        clicked => { root.toggle-jacred-url(item.url); }
-                    }
-                    GhostButton {
-                        text: "Удалить";
-                        height: AdaptiveMetrics.btn-h-sm;
-                        min-width: 5.2 * AdaptiveMetrics.em;
-                        y: (parent.height - self.height) / 2;
-                        clicked => { root.remove-jacred-url-item(item.url); }
-                    }
                 }
             }
-        }
 
-        if !AdaptiveMetrics.is-compact: HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            DarkInput { text <=> root.new-jacred-url; show-paste: true; placeholder: "https://jacred.example.com"; horizontal-stretch: 1; }
-            GhostButton {
-                text: "Добавить";
-                min-width: 6.5 * AdaptiveMetrics.em;
-                clicked => {
-                    root.add-jacred-url(root.new-jacred-url);
-                    root.new-jacred-url = "";
-                }
-            }
-            GhostButton {
-                text: "Проверить";
-                min-width: 6.8 * AdaptiveMetrics.em;
-                clicked => { root.test-jacred-urls(); }
-            }
-            GhostButton {
-                text: "Сбросить";
-                min-width: 6.2 * AdaptiveMetrics.em;
-                clicked => { root.reset-jacred-urls(); }
-            }
-        }
-        if AdaptiveMetrics.is-compact: VerticalLayout {
-            spacing: AdaptiveMetrics.gap * 0.5;
-            DarkInput { text <=> root.new-jacred-url; show-paste: true; placeholder: "https://jacred.example.com"; }
-            HorizontalLayout {
-                spacing: AdaptiveMetrics.gap * 0.5;
-                GhostButton {
-                    text: "Добавить";
-                    horizontal-stretch: 1;
-                    clicked => {
-                        root.add-jacred-url(root.new-jacred-url);
-                        root.new-jacred-url = "";
-                    }
-                }
-                GhostButton {
-                    text: "Проверить";
-                    horizontal-stretch: 1;
-                    clicked => { root.test-jacred-urls(); }
-                }
-                GhostButton {
-                    text: "Сбросить";
-                    horizontal-stretch: 1;
-                    clicked => { root.reset-jacred-urls(); }
-                }
-            }
-        }
-        if root.jacred-test-status != "": Text {
-            text: root.jacred-test-status;
-            color: Theme.accent;
-            font-size: AdaptiveMetrics.font-small;
-            wrap: word-wrap;
-        }
+            // Compact section list
+            if AdaptiveMetrics.is-compact && !root.mobile-in-detail: ScrollView {
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
 
-        // 4. API Keys & CUB
-        Rectangle { height: 0.25 * AdaptiveMetrics.em; }
-        Text { text: "API-ключи и синхронизация CUB"; color: Theme.text; font-size: AdaptiveMetrics.font-subtitle; font-weight: 700; }
+                VerticalLayout {
+                    padding: AdaptiveMetrics.page-padding;
+                    spacing: AdaptiveMetrics.gap;
 
-        HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            alignment: space-between;
-            Text {
-                horizontal-stretch: 1;
-                text: "Kinopoisk Unofficial API Key";
-                color: Theme.text-muted;
-                font-size: AdaptiveMetrics.font-small;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-            GhostButton { text: "Получить ключ ↗"; height: AdaptiveMetrics.btn-h-sm; clicked => { root.open-url("https://kinopoiskapiunofficial.tech"); } }
-        }
-        DarkInput { text <=> root.cfg-kp-key; show-paste: true; placeholder: "Ваш личный ключ Кинопоиска"; }
-
-        HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: AdaptiveMetrics.gap * 0.5;
-                Text { text: "TMDB API Key"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; overflow: elide; }
-                DarkInput { text <=> root.cfg-tmdb-key; show-paste: true; placeholder: "Встроенный ключ TMDB"; }
-            }
-            VerticalLayout {
-                width: AdaptiveMetrics.is-compact ? 7.2 * AdaptiveMetrics.em : 11.2 * AdaptiveMetrics.em;
-                spacing: AdaptiveMetrics.gap * 0.5;
-                Text { text: "Таймаут (с)"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; overflow: elide; }
-                DarkInput { text <=> root.cfg-timeout-sec; }
-            }
-        }
-
-        if !AdaptiveMetrics.is-compact: HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            DarkInput { text <=> root.cfg-cub-email; placeholder: "Email CUB"; horizontal-stretch: 1; }
-            DarkInput { text <=> root.cfg-cub-password; placeholder: "Пароль CUB"; input-type: password; horizontal-stretch: 1; }
-            GhostButton { text: "Войти в CUB"; clicked => { root.cub-login(); } }
-        }
-        if AdaptiveMetrics.is-compact: VerticalLayout {
-            spacing: AdaptiveMetrics.gap * 0.5;
-            DarkInput { text <=> root.cfg-cub-email; placeholder: "Email CUB"; }
-            DarkInput { text <=> root.cfg-cub-password; placeholder: "Пароль CUB"; input-type: password; }
-            GhostButton { text: "Войти в CUB"; clicked => { root.cub-login(); } }
-        }
-
-        if !AdaptiveMetrics.is-compact: HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            DarkInput { text <=> root.cfg-cub-token; show-paste: true; placeholder: "Токен CUB"; horizontal-stretch: 1; }
-            GhostButton { text: "Регистрация CUB ↗"; clicked => { root.open-url("https://cub.red"); } }
-            GhostButton { text: "Войти по коду"; clicked => { root.cub-device-login(); } }
-            GhostButton { text: "Синхронизировать"; clicked => { root.cub-sync(); } }
-        }
-        if AdaptiveMetrics.is-compact: VerticalLayout {
-            spacing: AdaptiveMetrics.gap * 0.5;
-            DarkInput { text <=> root.cfg-cub-token; show-paste: true; placeholder: "Токен CUB"; }
-            HorizontalLayout {
-                spacing: AdaptiveMetrics.gap * 0.5;
-                GhostButton { text: "CUB ↗"; horizontal-stretch: 1; clicked => { root.open-url("https://cub.red"); } }
-                GhostButton { text: "По коду"; horizontal-stretch: 1; clicked => { root.cub-device-login(); } }
-                GhostButton { text: "Синхр."; horizontal-stretch: 1; clicked => { root.cub-sync(); } }
-            }
-        }
-
-        if root.cub-device-code != "": Rectangle {
-            border-radius: 0.65 * AdaptiveMetrics.em;
-            background: #1B1F30;
-            border-width: 1px;
-            border-color: Theme.accent;
-            VerticalLayout {
-                padding: 0.9 * AdaptiveMetrics.em;
-                spacing: AdaptiveMetrics.gap * 0.5;
-                Text { text: "Откройте " + root.cub-verify-url + " и введите код:  " + root.cub-device-code; color: Theme.accent; font-size: AdaptiveMetrics.font-body; font-weight: 700; wrap: word-wrap; }
-                if root.cub-auth-status != "": Text { text: root.cub-auth-status; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; wrap: word-wrap; }
-            }
-        }
-
-        // 5. Updates
-        Rectangle { height: 0.25 * AdaptiveMetrics.em; }
-        Text { text: "Обновление программы"; color: Theme.text; font-size: AdaptiveMetrics.font-subtitle; font-weight: 700; }
-
-        if root.update-status != "": Text {
-            text: root.update-status;
-            color: root.update-available-version != "" ? Theme.accent : Theme.text-muted;
-            font-size: AdaptiveMetrics.font-small;
-            wrap: word-wrap;
-        }
-
-        if root.update-available-version != "" && root.update-notes != "": Rectangle {
-            background: Theme.bg-elevated;
-            border-radius: 0.65 * AdaptiveMetrics.em;
-            height: min(13 * AdaptiveMetrics.em, pc_notes_vl.preferred-height);
-            clip: true;
-            ScrollView {
-                width: 100%;
-                height: 100%;
-                content-width: self.visible-width;
-                content-height: pc_notes_vl.preferred-height;
-                pc_notes_vl := VerticalLayout {
-                    width: parent.visible-width;
-                    padding: 0.85 * AdaptiveMetrics.em;
-                    spacing: 0.4 * AdaptiveMetrics.em;
                     Text {
-                        text: "Что нового в " + root.update-available-version;
-                        color: Theme.text-muted;
-                        font-size: AdaptiveMetrics.font-small;
+                        text: "Настройки";
+                        color: Theme.text;
+                        font-size: AdaptiveMetrics.font-title;
                         font-weight: 700;
                     }
-                    Text {
-                        width: 100%;
-                        text: root.update-notes;
-                        color: Theme.text-secondary;
-                        font-size: AdaptiveMetrics.font-small;
-                        wrap: word-wrap;
+
+                    NavItem {
+                        card-mode: true;
+                        title: "Подключения и API";
+                        subtitle: "TorrServe, CUB, Кинопоиск, TMDB";
+                        icon-path: "M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71";
+                        selected: root.active-section == "conn";
+                        clicked => { root.active-section = "conn"; root.mobile-in-detail = true; }
+                    }
+                    NavItem {
+                        card-mode: true;
+                        title: "Плеер и кэш";
+                        subtitle: "libmpv / внешний плеер, кэш, перемотка";
+                        icon-path: "M5 3l14 9-14 9V3z";
+                        selected: root.active-section == "play";
+                        clicked => { root.active-section = "play"; root.mobile-in-detail = true; }
+                    }
+                    NavItem {
+                        card-mode: true;
+                        title: "Поиск";
+                        subtitle: "Качество, фильтр 0 сидов, авто-JacRed";
+                        icon-path: "M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5";
+                        selected: root.active-section == "search";
+                        clicked => { root.active-section = "search"; root.mobile-in-detail = true; }
+                    }
+                    NavItem {
+                        card-mode: true;
+                        title: "Диагностика";
+                        subtitle: "Логи, история, мастер настройки";
+                        icon-path: "M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M8 13h8M8 17h5";
+                        selected: root.active-section == "diag";
+                        clicked => { root.active-section = "diag"; root.mobile-in-detail = true; }
+                    }
+                    NavItem {
+                        card-mode: true;
+                        title: "Обновления и О программе";
+                        subtitle: "Версия " + root.app-version + ", бот, GitHub";
+                        icon-path: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01";
+                        selected: root.active-section == "about";
+                        clicked => { root.active-section = "about"; root.mobile-in-detail = true; }
                     }
                 }
             }
-        }
 
-        HorizontalLayout {
-            spacing: AdaptiveMetrics.gap;
-            alignment: start;
-            GhostButton {
-                text: root.update-busy ? "Проверка..." : "Проверить обновления";
-                height: AdaptiveMetrics.btn-h-sm;
-                clicked => {
-                    if (!root.update-busy) {
-                        root.check-updates();
+            // Section details scroll
+            panel_scroll := ScrollView {
+                visible: !AdaptiveMetrics.is-compact || root.mobile-in-detail;
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
+                vertical-scrollbar-policy: always-on;
+
+                VerticalLayout {
+                    width: min(58 * AdaptiveMetrics.em, panel_scroll.visible-width);
+                    height: self.preferred-height;
+                    alignment: start;
+                    padding: AdaptiveMetrics.page-padding;
+                    spacing: AdaptiveMetrics.gap * 1.1;
+
+                    // =================== 1. ПОДКЛЮЧЕНИЯ И API ===================
+                    if root.active-section == "conn": VerticalLayout {
+                        spacing: AdaptiveMetrics.gap;
+
+                        SettingsCard {
+                            title: "TORRSERVE";
+                            Text { text: "Адрес TorrServe"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            DarkInput { text <=> root.cfg-torrserve-url; placeholder: "http://127.0.0.1:8090"; show-paste: true; }
+                            Text { text: "Таймаут запросов, сек"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            DarkInput { text <=> root.cfg-timeout-sec; placeholder: "12"; }
+                        }
+
+                        SettingsCard {
+                            title: "АККАУНТ CUB (СИНХРОНИЗАЦИЯ)";
+
+                            HorizontalLayout {
+                                spacing: AdaptiveMetrics.gap;
+                                AccentButton { text: "Войти по коду"; clicked => { root.cub-device-login(); } }
+                                GhostButton { text: "Синхронизировать"; clicked => { root.cub-sync(); } }
+                            }
+
+                            if root.cub-device-code != "": Rectangle {
+                                border-radius: 0.7 * AdaptiveMetrics.em;
+                                background: #14171f;
+                                border-width: 1px;
+                                border-color: Theme.accent;
+
+                                HorizontalLayout {
+                                    padding: 0.9 * AdaptiveMetrics.em;
+                                    spacing: AdaptiveMetrics.gap;
+
+                                    if root.cub-verify-url != "": Rectangle {
+                                        width: 6.5 * AdaptiveMetrics.em;
+                                        height: 6.5 * AdaptiveMetrics.em;
+                                        border-radius: 0.55 * AdaptiveMetrics.em;
+                                        background: #ffffff;
+                                        Image { width: 100%; height: 100%; source: root.qr-cub-verify; image-fit: contain; }
+                                    }
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        horizontal-stretch: 1;
+                                        spacing: 0.45 * AdaptiveMetrics.em;
+
+                                        Text {
+                                            text: "Код устройства (откройте " + root.cub-verify-url + ")";
+                                            color: Theme.text-muted;
+                                            font-size: AdaptiveMetrics.font-small;
+                                            wrap: word-wrap;
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 0.7 * AdaptiveMetrics.em;
+                                            Text {
+                                                text: root.cub-device-code;
+                                                color: Theme.accent;
+                                                font-size: AdaptiveMetrics.font-title;
+                                                font-weight: 800;
+                                                letter-spacing: 0.14 * AdaptiveMetrics.em;
+                                                vertical-alignment: center;
+                                            }
+                                            GhostButton {
+                                                text: "Копировать код";
+                                                clicked => { root.copy-text(root.cub-device-code); }
+                                            }
+                                        }
+                                        if root.cub-auth-status != "": Text {
+                                            text: root.cub-auth-status;
+                                            color: Theme.text-secondary;
+                                            font-size: AdaptiveMetrics.font-small;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text { text: "Email CUB"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            DarkInput { text <=> root.cfg-cub-email; placeholder: "email@example.com"; show-paste: true; }
+                            Text { text: "Пароль CUB"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            DarkInput { text <=> root.cfg-cub-password; input-type: password; placeholder: "Пароль"; }
+                            HorizontalLayout {
+                                spacing: AdaptiveMetrics.gap;
+                                GhostButton { text: "Войти по паролю"; clicked => { root.cub-login(); } }
+                            }
+                            Text { text: "Токен CUB"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            DarkInput { text <=> root.cfg-cub-token; input-type: password; placeholder: "Токен CUB"; show-paste: true; }
+
+                            QrLinkRow {
+                                qr: root.qr-cub-reg;
+                                title: "Регистрация / сайт CUB";
+                                url-label: "https://cub.red";
+                                btn-label: "Открыть cub.red ↗";
+                                open-clicked => { root.open-url("https://cub.red"); }
+                            }
+                        }
+
+                        SettingsCard {
+                            title: "КЛЮЧИ API (КИНОПОИСК И TMDB)";
+                            Text { text: "Kinopoisk Unofficial API Key"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            DarkInput { text <=> root.cfg-kp-key; input-type: password; placeholder: "API-ключ Кинопоиска"; show-paste: true; }
+                            QrLinkRow {
+                                qr: root.qr-kp;
+                                title: "Получить ключ Кинопоиска";
+                                url-label: "https://kinopoiskapiunofficial.tech";
+                                btn-label: "Открыть сайт ↗";
+                                open-clicked => { root.open-url("https://kinopoiskapiunofficial.tech"); }
+                            }
+                            Text { text: "TMDB API Key"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            DarkInput { text <=> root.cfg-tmdb-key; input-type: password; placeholder: "API-ключ TMDB"; show-paste: true; }
+                        }
+                    }
+
+                    // =================== 2. ПЛЕЕР И КЭШ ===================
+                    if root.active-section == "play": VerticalLayout {
+                        spacing: AdaptiveMetrics.gap;
+
+                        SettingsCard {
+                            title: "ВОСПРОИЗВЕДЕНИЕ";
+                            Text { text: "Режим плеера"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 0.5 * AdaptiveMetrics.em;
+                                SegPill { text: "Встроенный libmpv"; active: !root.use-external-player; clicked => { root.use-external-player = false; } }
+                                SegPill { text: "Только внешний"; active: root.use-external-player; clicked => { root.use-external-player = true; } }
+                            }
+
+                            HorizontalLayout {
+                                spacing: AdaptiveMetrics.gap;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Автопереход следующей серии"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                                    Text { text: "Запускать следующую серию автоматически"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; }
+                                }
+                                ToggleSwitch { checked <=> root.cfg-auto-next-ep; }
+                            }
+
+                            HorizontalLayout {
+                                spacing: AdaptiveMetrics.gap;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Субтитры по умолчанию"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                                    Text { text: "Включать первую доступную дорожку"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; }
+                                }
+                                ToggleSwitch { checked <=> root.cfg-default-subs; }
+                            }
+
+                            Text { text: "Путь к внешнему плееру"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            DarkInput { text <=> root.cfg-vlc-path; placeholder: "Путь к vlc.exe / mpv.exe"; show-paste: true; }
+                            HorizontalLayout {
+                                spacing: 0.45 * AdaptiveMetrics.em;
+                                for p in root.player-presets: GhostButton {
+                                    text: p.label;
+                                    active: root.cfg-vlc-path == p.path;
+                                    clicked => { root.cfg-vlc-path = p.path; }
+                                }
+                            }
+
+                            Text { text: "Отметка «Просмотрено»"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 0.5 * AdaptiveMetrics.em;
+                                SegPill { text: "85%"; active: root.cfg-watched-threshold == 85; clicked => { root.cfg-watched-threshold = 85; } }
+                                SegPill { text: "90%"; active: root.cfg-watched-threshold == 90; clicked => { root.cfg-watched-threshold = 90; } }
+                                SegPill { text: "95%"; active: root.cfg-watched-threshold == 95; clicked => { root.cfg-watched-threshold = 95; } }
+                            }
+
+                            Text { text: "Шаг перемотки"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 0.5 * AdaptiveMetrics.em;
+                                SegPill { text: "5 с"; active: root.cfg-seek-step == 5; clicked => { root.cfg-seek-step = 5; } }
+                                SegPill { text: "10 с"; active: root.cfg-seek-step == 10; clicked => { root.cfg-seek-step = 10; } }
+                                SegPill { text: "15 с"; active: root.cfg-seek-step == 15; clicked => { root.cfg-seek-step = 15; } }
+                                SegPill { text: "30 с"; active: root.cfg-seek-step == 30; clicked => { root.cfg-seek-step = 30; } }
+                            }
+
+                            Text { text: "Язык озвучки"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 0.5 * AdaptiveMetrics.em;
+                                SegPill { text: "Русская"; active: root.cfg-pref-audio == "rus"; clicked => { root.cfg-pref-audio = "rus"; } }
+                                SegPill { text: "Оригинал"; active: root.cfg-pref-audio == "orig"; clicked => { root.cfg-pref-audio = "orig"; } }
+                            }
+                        }
+
+                        SettingsCard {
+                            title: "КЭШ TORRSERVE";
+                            Text { text: "Режим кэширования"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 0.5 * AdaptiveMetrics.em;
+                                SegPill { text: "RAM"; active: !root.cfg-torrserve-use-disk; clicked => { root.cfg-torrserve-use-disk = false; } }
+                                SegPill { text: "Диск (удалять)"; active: root.cfg-torrserve-use-disk && root.cfg-torrserve-remove-on-drop; clicked => { root.cfg-torrserve-use-disk = true; root.cfg-torrserve-remove-on-drop = true; } }
+                                SegPill { text: "Диск (сохранять)"; active: root.cfg-torrserve-use-disk && !root.cfg-torrserve-remove-on-drop; clicked => { root.cfg-torrserve-use-disk = true; root.cfg-torrserve-remove-on-drop = false; } }
+                            }
+                            if root.cfg-torrserve-use-disk: VerticalLayout {
+                                spacing: 0.4 * AdaptiveMetrics.em;
+                                Text { text: "Папка кэша на диске"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                                DarkInput { text <=> root.cfg-torrserve-save-path; placeholder: "Путь к папке кэша"; show-paste: true; }
+                            }
+                            Text { text: "Буфер кэша, МБ"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            DarkInput { text <=> root.cfg-cache-mb; placeholder: "384"; }
+                        }
+                    }
+
+                    // =================== 3. ПОИСК ===================
+                    if root.active-section == "search": VerticalLayout {
+                        spacing: AdaptiveMetrics.gap;
+
+                        SettingsCard {
+                            title: "ПОИСК РАЗДАЧ (JACRED)";
+                            Text { text: "Качество по умолчанию"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 0.5 * AdaptiveMetrics.em;
+                                SegPill { text: "Все"; active: root.cfg-default-quality == "all"; clicked => { root.cfg-default-quality = "all"; } }
+                                SegPill { text: "4K"; active: root.cfg-default-quality == "4k"; clicked => { root.cfg-default-quality = "4k"; } }
+                                SegPill { text: "1080p"; active: root.cfg-default-quality == "1080p"; clicked => { root.cfg-default-quality = "1080p"; } }
+                                SegPill { text: "720p"; active: root.cfg-default-quality == "720p"; clicked => { root.cfg-default-quality = "720p"; } }
+                            }
+
+                            HorizontalLayout {
+                                spacing: AdaptiveMetrics.gap;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Скрывать раздачи с 0 сидов"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                                    Text { text: "Убирает неактивные раздачи без раздающих"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; }
+                                }
+                                ToggleSwitch { checked <=> root.cfg-hide-zero-seeds; }
+                            }
+
+                            Rectangle {
+                                border-radius: 0.65 * AdaptiveMetrics.em;
+                                background: #14171f;
+                                border-width: 1px;
+                                border-color: Theme.border;
+
+                                HorizontalLayout {
+                                    padding: 0.85 * AdaptiveMetrics.em;
+                                    Text {
+                                        text: "Серверы JacRed берутся из конфигурации автоматически — отдельные кнопки переключения убраны для чистоты интерфейса.";
+                                        color: Theme.text-muted;
+                                        font-size: AdaptiveMetrics.font-small;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+
+                            Text { text: "Добавить свой сервер JacRed"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: AdaptiveMetrics.gap;
+                                DarkInput {
+                                    horizontal-stretch: 1;
+                                    text <=> root.new-jacred-url;
+                                    placeholder: "https://jacred.example.com";
+                                    show-paste: true;
+                                    accepted(t) => { root.add-jacred-url(t); }
+                                }
+                                AccentButton {
+                                    text: "Добавить";
+                                    clicked => { root.add-jacred-url(root.new-jacred-url); }
+                                }
+                            }
+                            if root.jacred-test-status != "": Text {
+                                text: root.jacred-test-status;
+                                color: Theme.text-secondary;
+                                font-size: AdaptiveMetrics.font-small;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    // =================== 4. ДИАГНОСТИКА ===================
+                    if root.active-section == "diag": VerticalLayout {
+                        spacing: AdaptiveMetrics.gap;
+
+                        SettingsCard {
+                            title: "ИНСТРУМЕНТЫ И ЛОГИ";
+
+                            Text { text: "Уровень логирования"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 0.5 * AdaptiveMetrics.em;
+                                SegPill { text: "Info"; active: root.cfg-log-level != "debug"; clicked => { root.cfg-log-level = "info"; } }
+                                SegPill { text: "Debug"; active: root.cfg-log-level == "debug"; clicked => { root.cfg-log-level = "debug"; } }
+                            }
+
+                            HorizontalLayout {
+                                spacing: AdaptiveMetrics.gap;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Автоотправка отчётов о сбоях"; color: Theme.text; font-size: AdaptiveMetrics.font-body; font-weight: 600; }
+                                    Text { text: "При падении отправлять анонимный отчёт и характеристики ПК"; color: Theme.text-muted; font-size: AdaptiveMetrics.font-small; wrap: word-wrap; }
+                                }
+                                ToggleSwitch { checked <=> root.cfg-auto-report; }
+                            }
+
+                            HorizontalLayout {
+                                spacing: AdaptiveMetrics.gap;
+                                AccentButton {
+                                    text: root.report-busy ? "Отправка..." : "Отправить отчёт разработчику";
+                                    enabled: !root.report-busy;
+                                    clicked => { root.send-diagnostic-report(); }
+                                }
+                                GhostButton { text: "Папка логов"; clicked => { root.open-logs-folder(); } }
+                            }
+
+                            HorizontalLayout {
+                                spacing: AdaptiveMetrics.gap;
+                                GhostButton { text: "Мастер настройки"; clicked => { root.open-setup(); } }
+                                GhostButton { text: "Очистить историю"; clicked => { root.clear-watch-history(); } }
+                            }
+
+                            if root.report-status != "": Text {
+                                text: root.report-status;
+                                color: Theme.text-secondary;
+                                font-size: AdaptiveMetrics.font-small;
+                                wrap: word-wrap;
+                            }
+
+                            Text {
+                                text: "API-ключи и токены автоматически маскируются перед записью и отправкой.";
+                                color: Theme.text-muted;
+                                font-size: AdaptiveMetrics.font-small;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    // =================== 5. ОБНОВЛЕНИЯ И О ПРОГРАММЕ ===================
+                    if root.active-section == "about": VerticalLayout {
+                        spacing: AdaptiveMetrics.gap;
+
+                        SettingsCard {
+                            title: "ОБНОВЛЕНИЕ ПРОГРАММЫ";
+                            Rectangle {
+                                height: ver_txt.preferred-height;
+                                ver_txt := Text {
+                                    text: "Текущая версия: " + root.app-version;
+                                    color: Theme.text;
+                                    font-size: AdaptiveMetrics.font-body;
+                                    font-weight: 700;
+                                }
+                                TouchArea {
+                                    clicked => {
+                                        root.easter-taps += 1;
+                                        if root.easter-taps >= 3 {
+                                            root.easter-taps = 0;
+                                            root.easter-open = !root.easter-open;
+                                        }
+                                    }
+                                }
+                            }
+                            if root.update-status != "": Text {
+                                text: root.update-status;
+                                color: Theme.text-secondary;
+                                font-size: AdaptiveMetrics.font-small;
+                                wrap: word-wrap;
+                            }
+                            if root.update-notes != "": Rectangle {
+                                border-radius: 0.65 * AdaptiveMetrics.em;
+                                background: #14171f;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                VerticalLayout {
+                                    padding: 0.85 * AdaptiveMetrics.em;
+                                    Text {
+                                        text: root.update-notes;
+                                        color: Theme.text;
+                                        font-size: AdaptiveMetrics.font-small;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: AdaptiveMetrics.gap;
+                                GhostButton {
+                                    text: root.update-busy ? "Проверка..." : "Проверить обновления";
+                                    clicked => { if !root.update-busy { root.check-updates(); } }
+                                }
+                                if root.update-available-version != "": AccentButton {
+                                    text: "Установить " + root.update-available-version;
+                                    enabled: !root.update-busy;
+                                    clicked => { root.install-update(); }
+                                }
+                            }
+                        }
+
+                        SettingsCard {
+                            title: "ОБРАТНАЯ СВЯЗЬ И ИСХОДНИКИ";
+                            QrLinkRow {
+                                qr: root.qr-bot;
+                                title: "Telegram-бот обратной связи (@Kinolampa_bot)";
+                                url-label: "https://t.me/Kinolampa_bot";
+                                btn-label: "Открыть бота ↗";
+                                open-clicked => { root.open-url("https://t.me/Kinolampa_bot"); }
+                            }
+                            QrLinkRow {
+                                qr: root.qr-github;
+                                title: "Репозиторий GitHub";
+                                url-label: "https://github.com/npantyukhin/KinoLampa";
+                                btn-label: "Открыть GitHub ↗";
+                                open-clicked => { root.open-url("https://github.com/npantyukhin/KinoLampa"); }
+                            }
+                        }
+                    }
+
+                    if AdaptiveMetrics.is-compact: AccentButton {
+                        text: "Сохранить настройки";
+                        clicked => { root.save-settings(); }
                     }
                 }
-            }
-            if root.update-available-version != "" && !root.update-busy: AccentButton {
-                text: "Установить " + root.update-available-version;
-                height: AdaptiveMetrics.btn-h-sm;
-                clicked => { root.install-update(); }
-            }
-        }
-
-        // 6. Actions & Maintenance
-        if !AdaptiveMetrics.is-compact: HorizontalLayout {
-            padding-top: AdaptiveMetrics.gap;
-            spacing: AdaptiveMetrics.gap;
-            AccentButton {
-                text: "Сохранить настройки";
-                horizontal-stretch: 1;
-                clicked => { root.save-settings(); }
-            }
-            GhostButton {
-                text: "Мастер настройки";
-                horizontal-stretch: 1;
-                clicked => { root.open-setup(); }
-            }
-            GhostButton {
-                text: "Папка логов";
-                horizontal-stretch: 1;
-                clicked => { root.open-logs-folder(); }
-            }
-            GhostButton {
-                text: "Очистить историю";
-                horizontal-stretch: 1;
-                clicked => { root.clear-watch-history(); }
-            }
-        }
-        if AdaptiveMetrics.is-compact: VerticalLayout {
-            padding-top: AdaptiveMetrics.gap * 0.6;
-            spacing: AdaptiveMetrics.gap * 0.6;
-            AccentButton {
-                text: "Сохранить настройки";
-                clicked => { root.save-settings(); }
-            }
-            HorizontalLayout {
-                spacing: AdaptiveMetrics.gap * 0.5;
-                GhostButton { text: "Мастер"; horizontal-stretch: 1; clicked => { root.open-setup(); } }
-                GhostButton { text: "Логи"; horizontal-stretch: 1; clicked => { root.open-logs-folder(); } }
-                GhostButton { text: "Очистить"; horizontal-stretch: 1; clicked => { root.clear-watch-history(); } }
             }
         }
     }

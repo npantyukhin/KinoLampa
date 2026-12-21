@@ -41,26 +41,108 @@ pub extern "system" fn Java_com_kusanagitsurugi_kinolampa_MainActivity_onNativeP
     media_key: jni::objects::JString,
     position_sec: f64,
     duration_sec: f64,
-) {
+) -> jni::sys::jboolean {
     let key = env
         .get_string(&media_key)
         .ok()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
     if key.is_empty() {
-        return;
+        return 0;
     }
     if let Some(st_arc) = TV_STATE.get().cloned() {
         if let Ok(mut st) = st_arc.lock() {
-            if let Some(p) = st.lib.progress.get_mut(&key) {
-                if position_sec > 0.0 {
-                    p.position_sec = position_sec;
-                }
-                if duration_sec > 0.0 {
-                    p.duration_sec = duration_sec;
-                }
+            apply_player_progress(&mut st, &key, position_sec, duration_sec);
+        } else {
+            return 0;
+        }
+        let weak_opt = TV_WINDOW.get().cloned();
+        let st_ui = Arc::clone(&st_arc);
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(w) = weak_opt.and_then(|wk| wk.upgrade()) {
+                load_home_async(&w, &st_ui);
             }
-            let _ = save_library(&st.root, &st.lib);
+        });
+        return 1;
+    }
+    0
+}
+
+fn apply_player_progress(st: &mut TvState, key: &str, position_sec: f64, duration_sec: f64) {
+    if let Some(p) = st.lib.progress.get_mut(key) {
+        if position_sec > 0.0 {
+            p.position_sec = position_sec;
+        }
+        if duration_sec > 0.0 {
+            p.duration_sec = duration_sec;
+        }
+    }
+    let _ = save_library(&st.root, &st.lib);
+}
+
+/// Применяет результат внешнего плеера, сохранённый в SharedPreferences
+/// (если процесс был выгружен по нехватке RAM), и очищает его.
+fn apply_pending_player_result(state: &Arc<Mutex<TvState>>) {
+    let r: Result<Option<(String, f64, f64)>, String> = (|| {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
+        let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
+        let activity = unsafe { jni::objects::JObject::from_raw(ctx.context().cast()) };
+        let name = env.new_string("kinolampa_player").map_err(|e| e.to_string())?;
+        let sp = env
+            .call_method(
+                &activity,
+                "getSharedPreferences",
+                "(Ljava/lang/String;I)Landroid/content/SharedPreferences;",
+                &[JValue::Object(&name), JValue::Int(0)],
+            )
+            .and_then(|v| v.l())
+            .map_err(|e| jni_err_with_exception(&mut env, e))?;
+        let get = |env: &mut jni::JNIEnv, k: &str| -> Result<String, String> {
+            let jk = env.new_string(k).map_err(|e| e.to_string())?;
+            let jd = env.new_string("").map_err(|e| e.to_string())?;
+            let o = env
+                .call_method(
+                    &sp,
+                    "getString",
+                    "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+                    &[JValue::Object(&jk), JValue::Object(&jd)],
+                )
+                .and_then(|v| v.l())
+                .map_err(|e| jni_err_with_exception(env, e))?;
+            let js = jni::objects::JString::from(o);
+            env.get_string(&js)
+                .map(|s| s.to_string_lossy().into_owned())
+                .map_err(|e| e.to_string())
+        };
+        let key = get(&mut env, "pending_key")?;
+        if key.is_empty() {
+            return Ok(None);
+        }
+        let pos = get(&mut env, "pending_pos")?.parse::<f64>().unwrap_or(0.0);
+        let dur = get(&mut env, "pending_dur")?.parse::<f64>().unwrap_or(0.0);
+        // очистка
+        let ed = env
+            .call_method(&sp, "edit", "()Landroid/content/SharedPreferences$Editor;", &[])
+            .and_then(|v| v.l())
+            .map_err(|e| jni_err_with_exception(&mut env, e))?;
+        for k in ["pending_key", "pending_pos", "pending_dur"] {
+            let jk = env.new_string(k).map_err(|e| e.to_string())?;
+            env.call_method(
+                &ed,
+                "remove",
+                "(Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;",
+                &[JValue::Object(&jk)],
+            )
+            .map_err(|e| jni_err_with_exception(&mut env, e))?;
+        }
+        env.call_method(&ed, "commit", "()Z", &[])
+            .map_err(|e| jni_err_with_exception(&mut env, e))?;
+        Ok(Some((key, pos, dur)))
+    })();
+    if let Ok(Some((key, pos, dur))) = r {
+        if let Ok(mut st) = state.lock() {
+            apply_player_progress(&mut st, &key, pos, dur);
         }
     }
 }
@@ -89,6 +171,26 @@ pub extern "system" fn Java_com_kusanagitsurugi_kinolampa_MainActivity_onNativeS
                     "torrserve" => w.set_cfg_torrserve_url(SharedString::from(v.as_str())),
                     "kp" => w.set_cfg_kp_key(SharedString::from(v.as_str())),
                     "jacred" => w.set_cfg_jacred_urls(SharedString::from(v.as_str())),
+                    "jacred_add" => {
+                        let mut u = v.trim().trim_end_matches('/').to_string();
+                        if !u.is_empty() {
+                            if !u.starts_with("http://") && !u.starts_with("https://") {
+                                u = format!("https://{u}");
+                            }
+                            let cur = w.get_cfg_jacred_urls().to_string();
+                            let mut parts: Vec<String> = cur
+                                .split(',')
+                                .map(|s| s.trim().trim_end_matches('/').to_string())
+                                .filter(|s| !s.is_empty())
+                                .collect();
+                            if !parts.iter().any(|x| x.eq_ignore_ascii_case(&u)) {
+                                parts.push(u.clone());
+                            }
+                            w.set_cfg_jacred_urls(SharedString::from(parts.join(", ")));
+                            w.invoke_save_settings();
+                            w.set_status_banner(SharedString::from(format!("Добавлен JacRed: {u}")));
+                        }
+                    }
                     "torrent_filter" => {
                         w.set_torrent_text_filter(SharedString::from(v.as_str()));
                         let flt = w.get_torrent_filter();
@@ -189,6 +291,7 @@ struct TvState {
     notif_dev_news: Vec<kinolampa_core::updater::DevNewsItem>,
     selected_season: i32,
     selected_episode: i32,
+    jacred_ranked_urls: Vec<String>,
 }
 
 fn same_image_file(a: &str, b: &str) -> bool {
@@ -547,6 +650,29 @@ fn call_main_activity_str(method: &str, arg: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn call_main_activity_ret_string(method: &str) -> String {
+    let ctx = ndk_context::android_context();
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }) else {
+        return String::new();
+    };
+    let Ok(mut env) = vm.attach_current_thread() else {
+        return String::new();
+    };
+    let Some(activity_ref) = MAIN_ACTIVITY.lock().ok().and_then(|g| g.clone()) else {
+        return String::new();
+    };
+    let Ok(val) = env.call_method(activity_ref.as_obj(), method, "()Ljava/lang/String;", &[]) else {
+        return String::new();
+    };
+    let Ok(jobj) = val.l() else {
+        return String::new();
+    };
+    let jstr = jni::objects::JString::from(jobj);
+    env.get_string(&jstr)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 fn jni_err_with_exception(env: &mut jni::JNIEnv, err: jni::errors::Error) -> String {
     if let Ok(true) = env.exception_check() {
         if let Ok(ex) = env.exception_occurred() {
@@ -770,7 +896,16 @@ fn load_home_async(win: &TvMainWindow, state: &Arc<Mutex<TvState>>) {
         (st.rt.handle().clone(), st.client.clone(), st.lib.clone())
     };
     let limit = grid_page_size(win);
+    let bookmarks: Vec<MediaCard> = {
+        let st = st_arc.lock().unwrap();
+        merged_watch_later(&st).into_iter().take(limit).collect()
+    };
     let cont: Vec<MediaCard> = lib_snap.history.iter().take(limit).cloned().collect();
+    let pre_bm: Vec<TvCardData> = bookmarks
+        .iter()
+        .map(|c| to_tv_card_with_lib(c, Image::default(), Image::default(), &lib_snap))
+        .collect();
+    win.set_home_bookmarks(ModelRc::new(VecModel::from(pre_bm)));
     let pre_cards: Vec<TvCardData> = cont
         .iter()
         .map(|c| to_tv_card_with_lib(c, Image::default(), Image::default(), &lib_snap))
@@ -779,12 +914,12 @@ fn load_home_async(win: &TvMainWindow, state: &Arc<Mutex<TvState>>) {
     win.set_is_loading(false);
     win.set_status_banner(SharedString::default());
 
-    if cont.is_empty() {
+    if cont.is_empty() && bookmarks.is_empty() {
         return;
     }
 
     rt_handle.spawn(async move {
-        let urls: Vec<String> = cont.iter().map(|c| c.poster_url.clone()).collect();
+        let urls: Vec<String> = cont.iter().chain(bookmarks.iter()).map(|c| c.poster_url.clone()).collect();
         let imgs = fetch_images_batch_sized(&client, urls, &st_arc, false).await;
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(w) = weak.upgrade() {
@@ -799,6 +934,17 @@ fn load_home_async(win: &TvMainWindow, state: &Arc<Mutex<TvState>>) {
                     })
                     .collect();
                 w.set_continue_items(ModelRc::new(VecModel::from(cards)));
+                let bm_cards: Vec<TvCardData> = bookmarks
+                    .iter()
+                    .map(|c| {
+                        let p = imgs
+                            .get(&c.poster_url)
+                            .map(|b| Image::from_rgba8(b.clone()))
+                            .unwrap_or_default();
+                        to_tv_card_with_lib(c, p, Image::default(), &lib_snap)
+                    })
+                    .collect();
+                w.set_home_bookmarks(ModelRc::new(VecModel::from(bm_cards)));
             }
         });
     });
@@ -1009,7 +1155,10 @@ fn check_notifs_async(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, open_moda
         }
         alerts.sort_by(|a, b| b.air_date.cmp(&a.air_date));
         let dev_news = kinolampa_core::updater::fetch_dev_news(&client).await;
-        let seen_news = cfg.seen_news_ids.clone();
+        let (seen_news, seen_keys) = {
+            let st = st_arc.lock().unwrap();
+            (st.cfg.seen_news_ids.clone(), st.lib.seen_episode_keys.clone())
+        };
         let mut unread = 0i32;
         let mut ui_items: Vec<TvNotifItem> = dev_news
             .iter()
@@ -1076,9 +1225,16 @@ pub fn android_main(app: AndroidApp) {
     let data_dir = app
         .internal_data_path()
         .unwrap_or_else(|| PathBuf::from("/data/local/tmp"));
+    kinolampa_core::logger::init(&data_dir);
+    kinolampa_core::logger::install_panic_hook(&data_dir);
     let _ = slint::platform::set_platform(Box::new(android_platform::AndroidSoftwarePlatform::new(app)));
 
     let cfg = load_config(&data_dir);
+    kinolampa_core::logger::set_level(if cfg.log_level.eq_ignore_ascii_case("debug") {
+        kinolampa_core::logger::LogLevel::Debug
+    } else {
+        kinolampa_core::logger::LogLevel::Info
+    });
     let lib = load_library(&data_dir);
     let cache = load_cache(&data_dir);
     let client = api::http_client(cfg.timeout_sec.max(20));
@@ -1122,8 +1278,10 @@ pub fn android_main(app: AndroidApp) {
         notif_dev_news: Vec::new(),
         selected_season: 1,
         selected_episode: 1,
+        jacred_ranked_urls: cfg.jacred_urls.clone(),
     }));
 
+    apply_pending_player_result(&state);
     let win = TvMainWindow::new().expect("Failed to create TvMainWindow");
     let _ = TV_WINDOW.set(win.as_weak());
     let _ = TV_STATE.set(Arc::clone(&state));
@@ -1134,6 +1292,23 @@ pub fn android_main(app: AndroidApp) {
     win.set_cfg_jacred_urls(SharedString::from(cfg.jacred_urls.join(", ")));
     sync_android_jacred_items(&win, &cfg);
     win.set_cfg_player_pkg(SharedString::from(cfg.android_player_pkg.as_str()));
+    win.set_cfg_log_level(SharedString::from(cfg.log_level.as_str()));
+    win.set_cfg_auto_report(cfg.auto_report_crashes);
+    if cfg.auto_report_crashes {
+        let st_c = Arc::clone(&state);
+        let (rt_c, cli_c, root_c) = {
+            let st = st_c.lock().unwrap();
+            (st.rt.handle().clone(), st.client.clone(), st.root.clone())
+        };
+        rt_c.spawn(async move {
+            let _ = kinolampa_core::logger::send_pending_crash(
+                &cli_c,
+                "https://kinolampa-bot.npantyukhin.workers.dev",
+                &root_c,
+            )
+            .await;
+        });
+    }
     if !cfg.cub_token.trim().is_empty() {
         let label = if cfg.cub_email.trim().is_empty() { "CUB" } else { cfg.cub_email.as_str() };
         win.set_cub_email(SharedString::from(label));
@@ -1167,6 +1342,30 @@ pub fn android_main(app: AndroidApp) {
         cub_sync_async(&win, &state);
     }
     check_notifs_async(&win, &state, false);
+
+    // Background startup ping of all JacRed servers to rank by lowest latency
+    {
+        let st_ping = Arc::clone(&state);
+        let (rt_p, client_p, urls_p) = {
+            let st = st_ping.lock().unwrap();
+            let disabled = &st.cfg.jacred_disabled_urls;
+            let active: Vec<String> = st
+                .cfg
+                .jacred_urls
+                .iter()
+                .filter(|u| !disabled.iter().any(|d| d.eq_ignore_ascii_case(u)))
+                .cloned()
+                .collect();
+            (st.rt.handle().clone(), st.client.clone(), active)
+        };
+        rt_p.spawn(async move {
+            let pings = api::jacred::ping_jacred_servers(&client_p, &urls_p).await;
+            let ranked: Vec<String> = pings.iter().map(|r| r.url.clone()).collect();
+            if !ranked.is_empty() {
+                st_ping.lock().unwrap().jacred_ranked_urls = ranked;
+            }
+        });
+    }
 
     // Background 3-minute scheduler for developer news & plans (Gist)
     {
@@ -1772,6 +1971,10 @@ pub fn android_main(app: AndroidApp) {
                             if let Some(w2) = w_c.upgrade() {
                                 w2.set_cub_user_code(SharedString::from(ucode.as_str()));
                                 w2.set_cub_verify_url(SharedString::from(vuri.as_str()));
+                                if let Some((qw, qh, qbuf)) = kinolampa_core::qr::render_qr_rgba(&vuri, 6) {
+                                    let pb = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&qbuf, qw, qh);
+                                    w2.set_qr_cub_verify(slint::Image::from_rgba8(pb));
+                                }
                                 w2.set_cub_auth_status(SharedString::from("Ожидание подтверждения на сайте..."));
                             }
                         });
@@ -2769,18 +2972,26 @@ pub fn android_main(app: AndroidApp) {
         let mtype = card.media_type.to_string();
         let weak2 = w.as_weak();
         let st2 = Arc::clone(st_arc);
-        let (rt_handle, client_c, cfg_c, sel_s) = {
+        let (rt_handle, client_c, cfg_c, sel_s, ranked_c) = {
             let st = st_arc.lock().unwrap();
             (
                 st.rt.handle().clone(),
                 st.client.clone(),
                 st.cfg.clone(),
                 st.selected_season,
+                st.jacred_ranked_urls.clone(),
             )
         };
-        let update_statuses = server_filter == "all";
+        let is_best_mode = server_filter == "best";
+        let update_statuses = server_filter == "all" || is_best_mode;
         rt_handle.spawn(async move {
-            let res = api::jacred::search_torrents_with_opts(
+            let best_url = if is_best_mode {
+                ranked_c.first().cloned().unwrap_or_else(|| "all".to_string())
+            } else {
+                server_filter.clone()
+            };
+            let mut effective_srv = best_url.clone();
+            let mut res = api::jacred::search_torrents_with_opts(
                 &client_c,
                 &cfg_c,
                 &title,
@@ -2788,35 +2999,68 @@ pub fn android_main(app: AndroidApp) {
                 &year,
                 &mtype,
                 sel_s,
-                &server_filter,
+                &best_url,
                 &custom_query,
             )
             .await;
+            if is_best_mode && res.items.is_empty() && best_url != "all" {
+                effective_srv = "all".to_string();
+                res = api::jacred::search_torrents_with_opts(
+                    &client_c,
+                    &cfg_c,
+                    &title,
+                    &orig,
+                    &year,
+                    &mtype,
+                    sel_s,
+                    "all",
+                    &custom_query,
+                )
+                .await;
+            }
             {
                 st2.lock().unwrap().current_torrents = res.items;
             }
-            let statuses: Vec<TvJacredServerData> = res
-                .server_statuses
-                .into_iter()
-                .map(|(url, alive, cnt)| {
+            let statuses: Vec<TvJacredServerData> = cfg_c
+                .jacred_urls
+                .iter()
+                .map(|url| {
+                    let st_opt = res.server_statuses.iter().find(|(su, _, _)| su == url);
                     let label = url
                         .trim_start_matches("https://")
                         .trim_start_matches("http://")
                         .trim_end_matches('/')
                         .to_string();
+                    let (alive, cnt) = st_opt
+                        .map(|(_, ok, c)| (*ok, *c as i32))
+                        .unwrap_or_else(|| (ranked_c.iter().any(|r| r == url), 0));
                     TvJacredServerData {
                         url: SharedString::from(url.as_str()),
                         label: SharedString::from(label.as_str()),
                         alive,
-                        count: cnt as i32,
+                        count: cnt,
                     }
                 })
                 .collect();
+            let eff_label = if effective_srv == "all" {
+                "Все серверы".to_string()
+            } else {
+                effective_srv
+                    .trim_start_matches("https://")
+                    .trim_start_matches("http://")
+                    .trim_end_matches('/')
+                    .to_string()
+            };
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(w2) = weak2.upgrade() {
                     w2.set_torrents_loading(false);
                     if update_statuses {
                         w2.set_jacred_servers(ModelRc::new(VecModel::from(statuses)));
+                    }
+                    if is_best_mode {
+                        w2.set_active_jacred_server(SharedString::from(effective_srv.as_str()));
+                        w2.set_active_jacred_label(SharedString::from(eff_label.as_str()));
+                        w2.set_active_jacred_alive(true);
                     }
                     let flt = w2.get_torrent_filter();
                     w2.invoke_filter_torrents(flt);
@@ -2838,7 +3082,7 @@ pub fn android_main(app: AndroidApp) {
             w.set_active_jacred_label(SharedString::from("Все серверы"));
             w.set_active_jacred_alive(true);
             w.set_jacred_servers(ModelRc::default());
-            spawn_tv_torrent_search(&w, &st_arc, "all".to_string(), String::new());
+            spawn_tv_torrent_search(&w, &st_arc, "best".to_string(), String::new());
         });
     }
 
@@ -3020,6 +3264,13 @@ pub fn android_main(app: AndroidApp) {
                 st.cfg.torrserve_url = w.get_cfg_torrserve_url().to_string().trim().to_string();
                 st.cfg.kinopoisk_api_key = w.get_cfg_kp_key().to_string().trim().to_string();
                 st.cfg.android_player_pkg = w.get_cfg_player_pkg().to_string().trim().to_string();
+                st.cfg.log_level = w.get_cfg_log_level().to_string();
+                st.cfg.auto_report_crashes = w.get_cfg_auto_report();
+                kinolampa_core::logger::set_level(if st.cfg.log_level.eq_ignore_ascii_case("debug") {
+                    kinolampa_core::logger::LogLevel::Debug
+                } else {
+                    kinolampa_core::logger::LogLevel::Info
+                });
                 let jr_raw = w.get_cfg_jacred_urls().to_string();
                 let jr_list: Vec<String> = jr_raw
                     .split(|c: char| c == ',' || c == ';' || c.is_whitespace())
@@ -3035,6 +3286,50 @@ pub fn android_main(app: AndroidApp) {
             }
             w.set_status_banner(SharedString::from("Настройки сохранены!"));
             w.invoke_check_torrserve();
+        });
+    }
+
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_send_diagnostic_report(move || {
+            let Some(w) = weak.upgrade() else { return };
+            w.set_report_busy(true);
+            w.set_report_status(SharedString::from("Сбор логов и отправка..."));
+            let dev_extra = call_main_activity_ret_string("getDeviceInfo");
+            let (rt_h, client_c, root_c) = {
+                let st = st_arc.lock().unwrap();
+                (st.rt.handle().clone(), st.client.clone(), st.root.clone())
+            };
+            let w2 = w.as_weak();
+            rt_h.spawn(async move {
+                let hw = kinolampa_core::logger::collect_hardware_info(&dev_extra);
+                let tail = kinolampa_core::logger::log_tail(&root_c, 120);
+                let outcome = kinolampa_core::logger::send_report_to_bot(
+                    &client_c,
+                    "https://kinolampa-bot.npantyukhin.workers.dev",
+                    "manual",
+                    &hw,
+                    &tail,
+                    env!("CARGO_PKG_VERSION"),
+                )
+                .await;
+                let msg = match outcome {
+                    kinolampa_core::logger::ReportOutcome::Sent => "Отчёт отправлен разработчику!",
+                    kinolampa_core::logger::ReportOutcome::Duplicate => "Похожий отчёт уже отправлен за 24 ч.",
+                    kinolampa_core::logger::ReportOutcome::RateLimited => "Слишком много отчётов, попробуйте позже.",
+                    kinolampa_core::logger::ReportOutcome::Failed(e) => {
+                        kinolampa_core::logger::log(&format!("Manual report failed: {e}"));
+                        "Не удалось отправить отчёт (проверьте сеть)."
+                    }
+                };
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(win2) = w2.upgrade() {
+                        win2.set_report_busy(false);
+                        win2.set_report_status(SharedString::from(msg));
+                    }
+                });
+            });
         });
     }
 
@@ -3088,6 +3383,33 @@ pub fn android_main(app: AndroidApp) {
                     }
                 });
             });
+        });
+    }
+
+    {
+        let make_qr = |url: &str| -> slint::Image {
+            if let Some((qw, qh, qbuf)) = kinolampa_core::qr::render_qr_rgba(url, 6) {
+                let pb = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&qbuf, qw, qh);
+                slint::Image::from_rgba8(pb)
+            } else {
+                slint::Image::default()
+            }
+        };
+        win.set_qr_kp(make_qr("https://kinopoiskapiunofficial.tech"));
+        win.set_qr_cub_reg(make_qr("https://cub.red"));
+        win.set_qr_bot(make_qr("https://t.me/Kinolampa_bot"));
+        win.set_qr_github(make_qr("https://github.com/npantyukhin/KinoLampa"));
+    }
+
+    {
+        let weak = win.as_weak();
+        win.on_copy_text(move |txt| {
+            let s = txt.as_str();
+            if let Err(e) = call_main_activity_str("copyToClipboard", s) {
+                if let Some(w) = weak.upgrade() {
+                    w.set_status_banner(SharedString::from(format!("Ошибка копирования: {e}")));
+                }
+            }
         });
     }
 

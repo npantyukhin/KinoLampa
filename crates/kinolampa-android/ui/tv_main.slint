@@ -1394,7 +1394,7 @@ export component TvMainWindow inherits Window {
                 if (root.tv-search-zone == 0) {
                     if (ev.text == Key.LeftArrow) {
                         if (root.tv-search-btn > 0) {
-                            root.tv-search-btn = 0;
+                            root.tv-search-btn -= 1;
                         } else {
                             root.tv-zone = 0;
                             root.sidebar-expanded = true;
@@ -1402,8 +1402,8 @@ export component TvMainWindow inherits Window {
                         return accept;
                     }
                     if (ev.text == Key.RightArrow) {
-                        if (root.tv-search-btn < 1) {
-                            root.tv-search-btn = 1;
+                        if (root.tv-search-btn < 2) {
+                            root.tv-search-btn += 1;
                         }
                         return accept;
                     }
@@ -1422,8 +1422,14 @@ export component TvMainWindow inherits Window {
                     if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
                         if (root.tv-search-btn == 0) {
                             root.start-voice-search();
-                        } else {
+                        } else if (root.tv-search-btn == 1) {
                             root.open-native-search(root.active-tab == "ai_search" ? root.ai-query : root.search-query);
+                        } else {
+                            if (root.active-tab == "ai_search") {
+                                root.navigate("search");
+                            } else {
+                                root.navigate("ai_search");
+                            }
                         }
                         return accept;
                     }
@@ -2373,6 +2379,20 @@ export component TvMainWindow inherits Window {
                                     clicked => {
                                         root.tv-search-btn = 1;
                                         root.open-native-search(root.active-tab == "ai_search" ? root.ai-query : root.search-query);
+                                    }
+                                }
+                            }
+                            TvButton {
+                                height: 3.6 * AdaptiveMetrics.em;
+                                text: "AI-поиск";
+                                active: root.active-tab == "ai_search";
+                                is-focused: root.tv-zone == 1 && root.tv-search-zone == 0 && root.tv-search-btn == 2;
+                                clicked => {
+                                    root.tv-search-btn = 2;
+                                    if (root.active-tab == "ai_search") {
+                                        root.navigate("search");
+                                    } else {
+                                        root.navigate("ai_search");
                                     }
                                 }
                             }

@@ -896,6 +896,7 @@ export component TvMainWindow inherits Window {
     in-out property <bool> show-about: false;
     in property <string> app-version: "0.7.0-alpha.3";
     in-out property <string> launch-status: "";
+    in-out property <float> launch-progress: -1.0;
     in-out property <bool> show-torrents: false;
     in-out property <bool> torrents-loading: false;
     in-out property <string> torrent-filter: "all";
@@ -2418,12 +2419,6 @@ export component TvMainWindow inherits Window {
                             }
                         }
 
-                        if root.active-tab == "ai_search" && root.cub-email == "": Text {
-                            text: "Для работы AI-поиска подключите аккаунт CUB в разделе «Настройки».";
-                            color: TvTheme.accent;
-                            font-size: AdaptiveMetrics.font-subtitle;
-                            wrap: word-wrap;
-                        }
                         if root.active-tab == "ai_search" && root.ai-loading: Text {
                             text: "AI подбирает фильмы...";
                             color: TvTheme.text-muted;
@@ -2587,12 +2582,6 @@ export component TvMainWindow inherits Window {
 
                         Text { text: root.grid-title; color: TvTheme.text; font-size: AdaptiveMetrics.font-title; font-weight: 800; }
 
-                        if root.active-tab == "ai_search" && root.cub-email == "": Text {
-                            text: "Для работы AI-поиска подключите аккаунт CUB в Настройках";
-                            color: #f59e0b;
-                            font-size: AdaptiveMetrics.font-body;
-                            wrap: word-wrap;
-                        }
                         if root.active-tab == "ai_search" && root.ai-loading: Text {
                             text: "ИИ подбирает фильмы и сериалы...";
                             color: TvTheme.text-muted;
@@ -4303,6 +4292,23 @@ export component TvMainWindow inherits Window {
                         font-weight: 700;
                         horizontal-alignment: center;
                         wrap: word-wrap;
+                    }
+
+                    if root.launch-progress >= 0.0: Rectangle {
+                        width: 100%;
+                        height: 0.55 * AdaptiveMetrics.em;
+                        border-radius: self.height / 2;
+                        background: #262A36;
+                        clip: true;
+
+                        Rectangle {
+                            x: 0;
+                            y: 0;
+                            height: 100%;
+                            width: parent.width * min(1.0, max(0.0, root.launch-progress));
+                            border-radius: self.height / 2;
+                            background: TvTheme.accent;
+                        }
                     }
                 }
             }

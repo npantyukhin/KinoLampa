@@ -1,3 +1,4 @@
+pub mod ai;
 pub mod cub;
 pub mod jacred;
 pub mod kinopoisk;

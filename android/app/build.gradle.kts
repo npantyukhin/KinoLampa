@@ -10,8 +10,8 @@ android {
         applicationId = "com.npantyukhin.kinolampa"
         minSdk = 24
         targetSdk = 34
-        versionCode = 19
-        versionName = "0.7.0-alpha.6"
+        versionCode = 20
+        versionName = "0.7.1-NY"
 
         ndk {
             val abiProp = project.findProperty("abi")?.toString()

@@ -313,10 +313,24 @@ pub fn pick_android_asset<'a>(release: &'a ReleaseInfo, arch: &str) -> Option<&'
 }
 
 pub async fn download_asset(client: &reqwest::Client, url: &str, dest: &Path) -> Result<(), String> {
+    download_asset_with_progress(client, url, dest, |_, _| {}).await
+}
+
+pub async fn download_asset_with_progress<F>(
+    client: &reqwest::Client,
+    url: &str,
+    dest: &Path,
+    mut on_progress: F,
+) -> Result<(), String>
+where
+    F: FnMut(u64, Option<u64>),
+{
+    use std::io::Write;
+
     if let Some(parent) = dest.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let resp = client
+    let mut resp = client
         .get(url)
         .header("User-Agent", "Kinolampa-Updater")
         .send()
@@ -327,11 +341,31 @@ pub async fn download_asset(client: &reqwest::Client, url: &str, dest: &Path) ->
         return Err(format!("HTTP {} при скачивании обновления", resp.status()));
     }
 
-    let bytes = resp
-        .bytes()
-        .await
-        .map_err(|e| format!("Ошибка чтения файла: {e}"))?;
+    let total = resp.content_length();
+    let file = std::fs::File::create(dest)
+        .map_err(|e| format!("Ошибка создания {}: {e}", dest.display()))?;
+    let mut writer = std::io::BufWriter::new(file);
+    let mut downloaded: u64 = 0;
+    let mut last_report = std::time::Instant::now();
+    on_progress(0, total);
 
-    std::fs::write(dest, &bytes).map_err(|e| format!("Ошибка записи {}: {e}", dest.display()))?;
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| format!("Ошибка чтения файла: {e}"))?
+    {
+        writer
+            .write_all(&chunk)
+            .map_err(|e| format!("Ошибка записи {}: {e}", dest.display()))?;
+        downloaded += chunk.len() as u64;
+        if last_report.elapsed() >= std::time::Duration::from_millis(120) {
+            last_report = std::time::Instant::now();
+            on_progress(downloaded, total);
+        }
+    }
+    writer
+        .flush()
+        .map_err(|e| format!("Ошибка сохранения {}: {e}", dest.display()))?;
+    on_progress(downloaded, total);
     Ok(())
 }

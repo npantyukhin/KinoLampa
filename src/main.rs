@@ -66,6 +66,7 @@ struct AppState {
     person_cache: HashMap<i64, models::PersonDetails>,
     ai_rec_cache: HashMap<String, Vec<MediaCard>>,
     sidebar_rec: Option<MediaCard>,
+    sidebar_rec_sig: u64,
     prev_page_title: String,
     cub_favs_cache: Vec<MediaCard>,
     cub_wath_cache: Vec<MediaCard>,
@@ -648,15 +649,54 @@ fn load_home_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
     let weak = win.as_weak();
     let st_arc = Arc::clone(state);
 
-    let (rt_handle, client, cached_rec, continue_items, fav_items) = {
+    let (rt_handle, client, cfg_rec, cached_rec, continue_items, fav_items, rec_seeds, rec_excl_titles, rec_excl_ids, rec_sig) = {
         let st = state.lock().unwrap();
-        let favs: Vec<MediaCard> = merged_watch_later(&st).into_iter().take(10).collect();
+        let wl = merged_watch_later(&st);
+        let fav_all = merged_favorites(&st);
+        let hist_all = merged_history(&st);
+        let mut exclude_ids = std::collections::HashSet::new();
+        let mut exclude_titles = Vec::new();
+        let mut seeds = Vec::new();
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        use std::hash::{Hash, Hasher};
+        for c in hist_all.iter().chain(wl.iter()).chain(fav_all.iter()) {
+            let k = (c.media_type.clone(), c.id);
+            if exclude_ids.insert(k) {
+                c.media_type.hash(&mut hasher);
+                c.id.hash(&mut hasher);
+                let label = if c.year.is_empty() {
+                    c.title.clone()
+                } else {
+                    format!("{} ({})", c.title, c.year)
+                };
+                if !c.title.trim().is_empty() {
+                    if seeds.len() < 8 {
+                        seeds.push(label.clone());
+                    }
+                    if exclude_titles.len() < 150 {
+                        exclude_titles.push(label);
+                    }
+                }
+            }
+        }
+        let sig = hasher.finish();
+        let cached = if st.sidebar_rec.is_some() && st.sidebar_rec_sig == sig {
+            st.sidebar_rec.clone()
+        } else {
+            None
+        };
+        let favs: Vec<MediaCard> = wl.into_iter().take(10).collect();
         (
             st.rt.handle().clone(),
             st.client.clone(),
-            st.sidebar_rec.clone(),
+            st.cfg.clone(),
+            cached,
             st.lib.history.iter().take(6).cloned().collect::<Vec<_>>(),
             favs,
+            seeds,
+            exclude_titles,
+            exclude_ids,
+            sig,
         )
     };
 
@@ -664,29 +704,43 @@ fn load_home_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let sidebar_rec = if let Some(r) = cached_rec {
             Some(r)
         } else {
-            let cached_rels = st_arc.lock().unwrap().catalog_cache.get("cub:movies").cloned();
-            let rels = if let Some(cr) = cached_rels {
-                cr
+            let ai_pick = api::ai::ai_recommend_bot(
+                &client,
+                &cfg_rec,
+                &rec_seeds,
+                &rec_excl_titles,
+                &rec_excl_ids,
+            )
+            .await;
+            let chosen = if ai_pick.is_some() {
+                ai_pick
             } else {
-                let fetched = api::cub::fetch_releases(&client).await.unwrap_or_default();
-                if !fetched.is_empty() {
-                    persist_catalog_cache(&mut st_arc.lock().unwrap(), "cub:movies".to_string(), fetched.clone());
+                let cached_rels = st_arc.lock().unwrap().catalog_cache.get("cub:movies").cloned();
+                let rels = if let Some(cr) = cached_rels {
+                    cr
+                } else {
+                    let fetched = api::cub::fetch_releases(&client).await.unwrap_or_default();
+                    if !fetched.is_empty() {
+                        persist_catalog_cache(&mut st_arc.lock().unwrap(), "cub:movies".to_string(), fetched.clone());
+                    }
+                    fetched
+                };
+                let good: Vec<MediaCard> = rels.iter().filter(|c| c.rating_tmdb >= 7.0).cloned().collect();
+                let pool = if !good.is_empty() { good } else { rels };
+                if !pool.is_empty() {
+                    let seed = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.subsec_nanos() as usize)
+                        .unwrap_or(0);
+                    Some(pool[seed % pool.len()].clone())
+                } else {
+                    None
                 }
-                fetched
-            };
-            let good: Vec<MediaCard> = rels.iter().filter(|c| c.rating_tmdb >= 7.0).cloned().collect();
-            let pool = if !good.is_empty() { good } else { rels };
-            let chosen = if !pool.is_empty() {
-                let seed = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.subsec_nanos() as usize)
-                    .unwrap_or(0);
-                Some(pool[seed % pool.len()].clone())
-            } else {
-                None
             };
             if let Some(ref c) = chosen {
-                st_arc.lock().unwrap().sidebar_rec = Some(c.clone());
+                let mut st = st_arc.lock().unwrap();
+                st.sidebar_rec = Some(c.clone());
+                st.sidebar_rec_sig = rec_sig;
             }
             chosen
         };
@@ -786,11 +840,6 @@ fn check_new_episodes_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
         )
     };
 
-    if series_ids.is_empty() {
-        win.set_notifs_loading(false);
-        win.set_has_unread_notifs(false);
-        return;
-    }
     win.set_notifs_loading(true);
 
     rt_handle.spawn(async move {
@@ -841,11 +890,9 @@ fn check_new_episodes_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 let mut any_unread = false;
                 let mut ui_list: Vec<EpisodeNotifData> = dev_news
                     .into_iter()
+                    .filter(|dn| !seen_news.iter().any(|s| s == &dn.id))
                     .map(|dn| {
-                        let unread = !seen_news.iter().any(|s| s == &dn.id);
-                        if unread {
-                            any_unread = true;
-                        }
+                        any_unread = true;
                         EpisodeNotifData {
                             id: 0,
                             kind: SharedString::from("dev"),
@@ -854,17 +901,17 @@ fn check_new_episodes_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
                             body: SharedString::from(dn.body),
                             air_date: SharedString::from(dn.date),
                             ep_key: SharedString::from(format!("dev:{}", dn.id)),
-                            unread,
+                            unread: true,
                         }
                     })
                     .collect();
 
                 for al in alerts {
                     let ep_key = format!("{}:S{:02}E{:02}", al.id, al.season, al.episode);
-                    let unread = !seen_keys.iter().any(|s| s == &ep_key);
-                    if unread {
-                        any_unread = true;
+                    if seen_keys.iter().any(|s| s == &ep_key) {
+                        continue;
                     }
+                    any_unread = true;
                     let ep_lbl = if al.ep_name.is_empty() {
                         format!("Сезон {} • Серия {}", al.season, al.episode)
                     } else {
@@ -878,7 +925,7 @@ fn check_new_episodes_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
                         body: SharedString::default(),
                         air_date: SharedString::from(al.air_date),
                         ep_key: SharedString::from(ep_key),
-                        unread,
+                        unread: true,
                     });
                 }
                 w.set_has_unread_notifs(any_unread);
@@ -1023,6 +1070,7 @@ fn main() {
         person_cache: init_pers,
         ai_rec_cache: init_ai,
         sidebar_rec: None,
+        sidebar_rec_sig: 0,
         prev_page_title: "Главная".to_string(),
         cub_favs_cache: Vec::new(),
         cub_wath_cache: Vec::new(),
@@ -2008,12 +2056,12 @@ fn main() {
             push_search_history(&w, &st_arc, &q);
             let weak2 = weak.clone();
             let st2 = Arc::clone(&st_arc);
-            let (rt_handle, client_c, token) = {
+            let (rt_handle, client_c, cfg_c) = {
                 let st = st_arc.lock().unwrap();
-                (st.rt.handle().clone(), st.client.clone(), st.cfg.cub_token.clone())
+                (st.rt.handle().clone(), st.client.clone(), st.cfg.clone())
             };
             rt_handle.spawn(async move {
-                let res = api::cub::ai_search(&client_c, &token, &q).await;
+                let res = api::ai::ai_search_bot(&client_c, &cfg_c, &q).await;
                 match res {
                     Ok(cards) => {
                         let urls: Vec<String> = cards.iter().map(|c| c.poster_url.clone()).collect();
@@ -4629,8 +4677,9 @@ fn main() {
                 }
                 let _ = save_library(&st.root, &st.lib);
             }
-            w.set_episode_notifs(ModelRc::new(VecModel::from(updated)));
+            w.set_episode_notifs(ModelRc::default());
             w.set_has_unread_notifs(false);
+            let _ = updated;
         });
     }
     {
@@ -5062,11 +5111,9 @@ fn main() {
                         }
                         let mut merged: Vec<EpisodeNotifData> = dev_news
                             .into_iter()
+                            .filter(|dn| !seen_news.iter().any(|s| s == &dn.id))
                             .map(|dn| {
-                                let unread = !seen_news.iter().any(|s| s == &dn.id);
-                                if unread {
-                                    any_unread = true;
-                                }
+                                any_unread = true;
                                 EpisodeNotifData {
                                     id: 0,
                                     kind: SharedString::from("dev"),
@@ -5075,7 +5122,7 @@ fn main() {
                                     body: SharedString::from(dn.body),
                                     air_date: SharedString::from(dn.date),
                                     ep_key: SharedString::from(format!("dev:{}", dn.id)),
-                                    unread,
+                                    unread: true,
                                 }
                             })
                             .collect();
@@ -5271,6 +5318,8 @@ fn main() {
             let Some(w) = weak.upgrade() else { return };
             w.set_update_busy(true);
             w.set_update_status(SharedString::from("Скачивание установщика..."));
+            w.set_update_dl_progress(0.0);
+            w.set_update_dl_status(SharedString::from("Скачивание обновления Kinolampa..."));
             let (rt_handle, client_c) = {
                 let st = st_arc.lock().unwrap();
                 (st.rt.handle().clone(), st.client.clone())
@@ -5283,13 +5332,48 @@ fn main() {
                         .ok_or_else(|| "Установщик .exe не найден в релизе".to_string())?
                         .clone();
                     let dest = std::env::temp_dir().join(&asset.name);
-                    kinolampa_core::updater::download_asset(&client_c, &asset.download_url, &dest).await?;
+                    let ver_c = rel.version.clone();
+                    let known_size = (asset.size > 0).then_some(asset.size);
+                    let weak_p = weak2.clone();
+                    kinolampa_core::updater::download_asset_with_progress(
+                        &client_c,
+                        &asset.download_url,
+                        &dest,
+                        move |dl, tot| {
+                            let total = tot.or(known_size);
+                            let dl_mb = dl as f64 / (1024.0 * 1024.0);
+                            let (pct, msg) = if let Some(t) = total.filter(|&x| x > 0) {
+                                let p = (dl as f32 / t as f32).clamp(0.0, 1.0);
+                                let tot_mb = t as f64 / (1024.0 * 1024.0);
+                                (
+                                    p,
+                                    format!(
+                                        "Загрузка {ver_c}: {dl_mb:.1} / {tot_mb:.1} МБ ({}%)",
+                                        (p * 100.0).round() as i32
+                                    ),
+                                )
+                            } else {
+                                (0.0, format!("Загрузка {ver_c}: {dl_mb:.1} МБ"))
+                            };
+                            let wp = weak_p.clone();
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(w) = wp.upgrade() {
+                                    w.set_update_dl_progress(pct);
+                                    w.set_update_dl_status(SharedString::from(msg.as_str()));
+                                    w.set_update_status(SharedString::from(msg.as_str()));
+                                }
+                            });
+                        },
+                    )
+                    .await?;
                     Ok(dest)
                 }
                 .await;
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(w2) = weak2.upgrade() {
                         w2.set_update_busy(false);
+                        w2.set_update_dl_progress(-1.0);
+                        w2.set_update_dl_status(SharedString::default());
                         match res {
                             Ok(path) => {
                                 match std::process::Command::new(&path).spawn() {

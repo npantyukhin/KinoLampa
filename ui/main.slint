@@ -220,6 +220,8 @@ export component MainWindow inherits Window {
     in-out property <string> setup-status: "";
     in-out property <string> update-available-version: "";
     in-out property <string> update-status: "";
+    in-out property <string> update-dl-status: "";
+    in-out property <float> update-dl-progress: -1.0;
     in-out property <string> update-notes: "";
     in-out property <bool> update-busy: false;
     in-out property <image> qr-kp;
@@ -1034,6 +1036,56 @@ export component MainWindow inherits Window {
                             font-size: AdaptiveMetrics.font-body;
                             font-weight: 600;
                             vertical-alignment: center;
+                        }
+                    }
+                }
+                if root.update-dl-status != "": Rectangle {
+                    background: #000000CC;
+                    TouchArea {}
+                    Rectangle {
+                        width: min(36 * AdaptiveMetrics.em, parent.width - AdaptiveMetrics.modal-margin);
+                        height: min(14 * AdaptiveMetrics.em, parent.height - AdaptiveMetrics.modal-margin);
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 1.1 * AdaptiveMetrics.em;
+                        background: Theme.bg-drawer;
+                        VerticalLayout {
+                            padding: AdaptiveMetrics.page-padding;
+                            spacing: AdaptiveMetrics.gap;
+                            alignment: center;
+                            HorizontalLayout {
+                                alignment: center;
+                                Image {
+                                    source: @image-url("../assets/lamp_loader.png");
+                                    width: 4.0 * AdaptiveMetrics.em;
+                                    height: 5.2 * AdaptiveMetrics.em;
+                                    image-fit: contain;
+                                    opacity: 0.2 + 0.8 * abs(sin(animation-tick() * 180deg / 1s));
+                                }
+                            }
+                            Text {
+                                text: root.update-dl-status;
+                                color: #F8FAFC;
+                                font-size: AdaptiveMetrics.font-subtitle;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            if root.update-dl-progress >= 0.0: Rectangle {
+                                width: 100%;
+                                height: 0.55 * AdaptiveMetrics.em;
+                                border-radius: self.height / 2;
+                                background: #262A36;
+                                clip: true;
+                                Rectangle {
+                                    x: 0;
+                                    y: 0;
+                                    height: 100%;
+                                    width: parent.width * min(1.0, max(0.0, root.update-dl-progress));
+                                    border-radius: self.height / 2;
+                                    background: Theme.accent;
+                                }
+                            }
                         }
                     }
                 }

@@ -1120,12 +1120,6 @@ fn check_notifs_async(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, open_moda
             st.lib.watched_episodes.clone(),
         )
     };
-    if series_ids.is_empty() {
-        win.set_notif_loading(false);
-        win.set_notif_items(ModelRc::default());
-        win.set_notif_unread(0);
-        return;
-    }
     rt_handle.spawn(async move {
         let sem = Arc::new(tokio::sync::Semaphore::new(4));
         let mut handles = Vec::new();
@@ -1167,11 +1161,9 @@ fn check_notifs_async(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, open_moda
         let mut unread = 0i32;
         let mut ui_items: Vec<TvNotifItem> = dev_news
             .iter()
+            .filter(|dn| !seen_news.iter().any(|k| k == &dn.id))
             .map(|dn| {
-                let seen = seen_news.iter().any(|k| k == &dn.id);
-                if !seen {
-                    unread += 1;
-                }
+                unread += 1;
                 TvNotifItem {
                     id: 0,
                     kind: SharedString::from("dev"),
@@ -1180,17 +1172,17 @@ fn check_notifs_async(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, open_moda
                     body: SharedString::from(dn.body.as_str()),
                     air_date: SharedString::from(dn.date.as_str()),
                     ended: false,
-                    seen,
+                    seen: false,
                 }
             })
             .collect();
 
         for a in &alerts {
             let ek = format!("{}:S{:02}E{:02}", a.id, a.season, a.episode);
-            let seen = seen_keys.iter().any(|k| k == &ek);
-            if !seen {
-                unread += 1;
+            if seen_keys.iter().any(|k| k == &ek) {
+                continue;
             }
+            unread += 1;
             let ep_lbl = if a.ep_name.is_empty() {
                 format!("S{:02}E{:02}", a.season, a.episode)
             } else {
@@ -1204,7 +1196,7 @@ fn check_notifs_async(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, open_moda
                 body: SharedString::default(),
                 air_date: SharedString::from(a.air_date.as_str()),
                 ended: a.ended,
-                seen,
+                seen: false,
             });
         }
         {
@@ -1869,12 +1861,12 @@ pub fn android_main(app: AndroidApp) {
             w.set_grid_has_next(false);
             let weak2 = weak.clone();
             let st2 = Arc::clone(&st_arc);
-            let (rt_handle, client_c, token) = {
+            let (rt_handle, client_c, cfg_c) = {
                 let st = st_arc.lock().unwrap();
-                (st.rt.handle().clone(), st.client.clone(), st.cfg.cub_token.clone())
+                (st.rt.handle().clone(), st.client.clone(), st.cfg.clone())
             };
             rt_handle.spawn(async move {
-                let res = api::cub::ai_search(&client_c, &token, &query).await;
+                let res = api::ai::ai_search_bot(&client_c, &cfg_c, &query).await;
                 match res {
                     Ok(items) => {
                         {
@@ -2200,7 +2192,7 @@ pub fn android_main(app: AndroidApp) {
         let st_arc = Arc::clone(&state);
         win.on_mark_notifs_read(move || {
             let Some(w) = weak.upgrade() else { return };
-            let ui_items: Vec<TvNotifItem> = {
+            {
                 let mut st = st_arc.lock().unwrap();
                 let alerts = st.notif_alerts.clone();
                 let dev_news = st.notif_dev_news.clone();
@@ -2217,39 +2209,8 @@ pub fn android_main(app: AndroidApp) {
                 }
                 let _ = save_config(&st.root, &st.cfg);
                 let _ = save_library(&st.root, &st.lib);
-                let mut items: Vec<TvNotifItem> = dev_news
-                    .iter()
-                    .map(|dn| TvNotifItem {
-                        id: 0,
-                        kind: SharedString::from("dev"),
-                        title: SharedString::from(dn.title.as_str()),
-                        episode_label: SharedString::default(),
-                        body: SharedString::from(dn.body.as_str()),
-                        air_date: SharedString::from(dn.date.as_str()),
-                        ended: false,
-                        seen: true,
-                    })
-                    .collect();
-                for a in &alerts {
-                    let ep_lbl = if a.ep_name.is_empty() {
-                        format!("S{:02}E{:02}", a.season, a.episode)
-                    } else {
-                        format!("S{:02}E{:02} — {}", a.season, a.episode, a.ep_name)
-                    };
-                    items.push(TvNotifItem {
-                        id: a.id as i32,
-                        kind: SharedString::from("ep"),
-                        title: SharedString::from(a.title.as_str()),
-                        episode_label: SharedString::from(ep_lbl),
-                        body: SharedString::default(),
-                        air_date: SharedString::from(a.air_date.as_str()),
-                        ended: a.ended,
-                        seen: true,
-                    });
-                }
-                items
-            };
-            w.set_notif_items(ModelRc::new(VecModel::from(ui_items)));
+            }
+            w.set_notif_items(ModelRc::default());
             w.set_notif_unread(0);
         });
     }
@@ -3701,6 +3662,7 @@ pub fn android_main(app: AndroidApp) {
             };
             w.set_update_busy(true);
             w.set_update_status(SharedString::from("Загрузка обновления APK..."));
+            w.set_launch_progress(0.0);
             w.set_launch_status(SharedString::from("Загрузка обновления Kinolampa..."));
             let weak2 = weak.clone();
             rt_handle.spawn(async move {
@@ -3713,7 +3675,40 @@ pub fn android_main(app: AndroidApp) {
                     let cache_dir = root_c.join("cache");
                     let _ = std::fs::create_dir_all(&cache_dir);
                     let apk_path = cache_dir.join("kinolampa_update.apk");
-                    kinolampa_core::updater::download_asset(&dl_client, &asset.download_url, &apk_path).await?;
+                    let ver_c = rel.version.clone();
+                    let known_size = (asset.size > 0).then_some(asset.size);
+                    let weak_p = weak2.clone();
+                    kinolampa_core::updater::download_asset_with_progress(
+                        &dl_client,
+                        &asset.download_url,
+                        &apk_path,
+                        move |dl, tot| {
+                            let total = tot.or(known_size);
+                            let dl_mb = dl as f64 / (1024.0 * 1024.0);
+                            let (pct, msg) = if let Some(t) = total.filter(|&x| x > 0) {
+                                let p = (dl as f32 / t as f32).clamp(0.0, 1.0);
+                                let tot_mb = t as f64 / (1024.0 * 1024.0);
+                                (
+                                    p,
+                                    format!(
+                                        "Загрузка {ver_c}: {dl_mb:.1} / {tot_mb:.1} МБ ({}%)",
+                                        (p * 100.0).round() as i32
+                                    ),
+                                )
+                            } else {
+                                (0.0, format!("Загрузка {ver_c}: {dl_mb:.1} МБ"))
+                            };
+                            let wp = weak_p.clone();
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(w) = wp.upgrade() {
+                                    w.set_launch_progress(pct);
+                                    w.set_launch_status(SharedString::from(msg.as_str()));
+                                    w.set_update_status(SharedString::from(msg.as_str()));
+                                }
+                            });
+                        },
+                    )
+                    .await?;
                     Ok(rel.version)
                 }
                 .await;
@@ -3721,6 +3716,7 @@ pub fn android_main(app: AndroidApp) {
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(w) = weak2.upgrade() {
                         w.set_update_busy(false);
+                        w.set_launch_progress(-1.0);
                         w.set_launch_status(SharedString::default());
                         match res {
                             Ok(ver) => {

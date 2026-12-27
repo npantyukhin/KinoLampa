@@ -940,6 +940,7 @@ export component TvMainWindow inherits Window {
     callback mark-notifs-read();
     callback open-notif-series(int);
     callback go-back();
+    callback request-back-exit();
     callback exit-app();
     callback open-card(TvCardData);
     callback hover-hero(TvCardData);
@@ -971,11 +972,12 @@ export component TvMainWindow inherits Window {
         if (idx == 0) { root.navigate("home"); }
         if (idx == 1) { root.navigate("movies"); }
         if (idx == 2) { root.navigate("series"); }
-        if (idx == 3) { root.navigate("watch_later"); }
-        if (idx == 4) { root.navigate("search"); }
-        if (idx == 5) { root.navigate("settings"); }
-        if (idx == 6) { root.show-about = true; }
-        if (idx == 7) { root.exit-app(); }
+        if (idx == 3) { root.navigate("collections"); }
+        if (idx == 4) { root.navigate("watch_later"); }
+        if (idx == 5) { root.navigate("search"); }
+        if (idx == 6) { root.navigate("settings"); }
+        if (idx == 7) { root.show-about = true; }
+        if (idx == 8) { root.exit-app(); }
     }
 
     root_fs := FocusScope {
@@ -1021,15 +1023,17 @@ export component TvMainWindow inherits Window {
                     root.go-back();
                     return accept;
                 }
-                if (root.tv-zone == 1) {
+                if (root.active-tab == "settings" && AdaptiveMetrics.is-compact && root.settings-mobile-detail) {
+                    root.settings-mobile-detail = false;
+                    return accept;
+                }
+                if (root.tv-zone == 1 && !AdaptiveMetrics.is-compact) {
                     if (root.tv-del-focus) {
                         root.tv-del-focus = false;
                         return accept;
                     }
-                    if (!AdaptiveMetrics.is-compact) {
-                        root.tv-zone = 0;
-                        root.sidebar-expanded = true;
-                    }
+                    root.tv-zone = 0;
+                    root.sidebar-expanded = true;
                     return accept;
                 }
                 if (root.active-tab != "home") {
@@ -1037,7 +1041,11 @@ export component TvMainWindow inherits Window {
                     root.tv-nav-idx = 0;
                     return accept;
                 }
-                root.exit-app();
+                if (AdaptiveMetrics.is-compact) {
+                    root.request-back-exit();
+                } else {
+                    root.exit-app();
+                }
                 return accept;
             }
 
@@ -1222,7 +1230,7 @@ export component TvMainWindow inherits Window {
                     return accept;
                 }
                 if (ev.text == Key.DownArrow) {
-                    root.tv-nav-idx = min(7, root.tv-nav-idx + 1);
+                    root.tv-nav-idx = min(8, root.tv-nav-idx + 1);
                     return accept;
                 }
                 if (ev.text == Key.RightArrow) {
@@ -1889,13 +1897,25 @@ export component TvMainWindow inherits Window {
                             }
                         }
                         TvNavItem {
-                            label: "Закладки";
-                            icon-path: "M 6 3 L 18 3 L 18 21 L 12 17 L 6 21 Z";
-                            active: root.active-tab == "watch_later";
+                            label: "Подборки";
+                            icon-path: "M 4 6 L 20 6 L 20 10 L 4 10 Z M 4 13 L 11 13 L 11 20 L 4 20 Z M 13 13 L 20 13 L 20 20 L 13 20 Z";
+                            active: root.active-tab == "collections";
                             expanded: true;
                             is-focused: root.tv-zone == 0 && root.tv-nav-idx == 3;
                             clicked => {
                                 root.tv-nav-idx = 3;
+                                root.tv-grid-idx = 0;
+                                root.navigate("collections");
+                            }
+                        }
+                        TvNavItem {
+                            label: "Закладки";
+                            icon-path: "M 6 3 L 18 3 L 18 21 L 12 17 L 6 21 Z";
+                            active: root.active-tab == "watch_later";
+                            expanded: true;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 4;
+                            clicked => {
+                                root.tv-nav-idx = 4;
                                 root.tv-grid-idx = 0;
                                 root.navigate("watch_later");
                             }
@@ -1905,9 +1925,9 @@ export component TvMainWindow inherits Window {
                             icon-path: "M 10.5 3 A 7.5 7.5 0 1 0 10.5 18 A 7.5 7.5 0 1 0 10.5 3 M 16 16 L 21 21";
                             active: root.active-tab == "search";
                             expanded: true;
-                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 4;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 5;
                             clicked => {
-                                root.tv-nav-idx = 4;
+                                root.tv-nav-idx = 5;
                                 root.tv-grid-idx = 0;
                                 root.navigate("search");
                             }
@@ -1923,9 +1943,9 @@ export component TvMainWindow inherits Window {
                             icon-path: "M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z";
                             active: root.active-tab == "settings";
                             expanded: true;
-                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 5;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 6;
                             clicked => {
-                                root.tv-nav-idx = 5;
+                                root.tv-nav-idx = 6;
                                 root.navigate("settings");
                             }
                         }
@@ -1934,9 +1954,9 @@ export component TvMainWindow inherits Window {
                             icon-path: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 M 12 11 L 12 16 M 12 7.5 L 12 8.5";
                             active: root.show-about;
                             expanded: true;
-                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 6;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 7;
                             clicked => {
-                                root.tv-nav-idx = 6;
+                                root.tv-nav-idx = 7;
                                 root.show-about = true;
                             }
                         }
@@ -1945,7 +1965,7 @@ export component TvMainWindow inherits Window {
                             icon-path: "M 15 3 L 19 3 A 2 2 0 0 1 21 5 L 21 19 A 2 2 0 0 1 19 21 L 15 21 M 10 17 L 15 12 L 10 7 M 15 12 L 3 12";
                             active: false;
                             expanded: true;
-                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 7;
+                            is-focused: root.tv-zone == 0 && root.tv-nav-idx == 8;
                             clicked => {
                                 root.exit-app();
                             }

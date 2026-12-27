@@ -292,6 +292,7 @@ struct TvState {
     selected_season: i32,
     selected_episode: i32,
     jacred_ranked_urls: Vec<String>,
+    last_back_press: Option<std::time::Instant>,
 }
 
 fn same_image_file(a: &str, b: &str) -> bool {
@@ -763,21 +764,22 @@ fn grid_page_size(win: &TvMainWindow) -> usize {
 fn show_grid_page(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, page: usize) {
     let weak = win.as_weak();
     let st_arc = Arc::clone(state);
+    let is_compact = win.global::<AdaptiveMetrics>().get_is_compact();
     let page_sz = grid_page_size(win);
-    let (rt_handle, client, lib_snap, slice, has_prev, has_next, title_str) = {
+    let (rt_handle, client, lib_snap, slice, has_prev, has_next, title_str, reset_scroll) = {
         let mut st = st_arc.lock().unwrap();
         let total = st.grid_all.len();
         let max_page = if total == 0 { 0 } else { (total - 1) / page_sz };
         let p = page.min(max_page);
         st.grid_page = p;
-        let start = p * page_sz;
-        let end = (start + page_sz).min(total);
+        let start = if is_compact { 0 } else { p * page_sz };
+        let end = ((p + 1) * page_sz).min(total);
         let slice = if start < total {
             st.grid_all[start..end].to_vec()
         } else {
             Vec::new()
         };
-        let t = if p > 0 {
+        let t = if !is_compact && p > 0 {
             format!("{}  •  Стр. {}", st.grid_base_title, p + 1)
         } else {
             st.grid_base_title.clone()
@@ -788,16 +790,19 @@ fn show_grid_page(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, page: usize) 
             st.client.clone(),
             st.lib.clone(),
             slice,
-            p > 0,
+            !is_compact && p > 0,
             has_next,
             t,
+            !is_compact || p == 0,
         )
     };
     win.set_grid_title(SharedString::from(title_str.as_str()));
     win.set_grid_has_prev(has_prev);
     win.set_grid_has_next(has_next);
     win.set_tv_grid_idx(0);
-    win.set_mob_grid_scroll_y(0.0);
+    if reset_scroll {
+        win.set_mob_grid_scroll_y(0.0);
+    }
     let pre: Vec<TvCardData> = slice
         .iter()
         .map(|c| to_tv_card_with_lib(c, Image::default(), Image::default(), &lib_snap))
@@ -1279,6 +1284,7 @@ pub fn android_main(app: AndroidApp) {
         selected_season: 1,
         selected_episode: 1,
         jacred_ranked_urls: cfg.jacred_urls.clone(),
+        last_back_press: None,
     }));
 
     apply_pending_player_result(&state);
@@ -1752,6 +1758,33 @@ pub fn android_main(app: AndroidApp) {
         win.on_exit_app(move || {
             let _ = call_activity_search_method("exitApp", None);
             let _ = slint::quit_event_loop();
+        });
+    }
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_request_back_exit(move || {
+            let now = std::time::Instant::now();
+            let should_exit = {
+                let mut st = st_arc.lock().unwrap();
+                if let Some(prev) = st.last_back_press {
+                    if now.duration_since(prev) <= std::time::Duration::from_secs(2) {
+                        true
+                    } else {
+                        st.last_back_press = Some(now);
+                        false
+                    }
+                } else {
+                    st.last_back_press = Some(now);
+                    false
+                }
+            };
+            if should_exit {
+                let _ = call_activity_search_method("exitApp", None);
+                let _ = slint::quit_event_loop();
+            } else if let Some(w) = weak.upgrade() {
+                w.set_status_banner(SharedString::from("Нажмите «Назад» ещё раз для выхода"));
+            }
         });
     }
 

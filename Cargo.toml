@@ -1,6 +1,6 @@
 [package]
 name = "kinolampa"
-version = "0.7.1-NY2027"
+version = "0.7.1-NY.2027"
 edition = "2021"
 authors = ["npantyukhin@gmail.com"]
 license = "MIT"

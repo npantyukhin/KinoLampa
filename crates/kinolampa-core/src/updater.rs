@@ -94,6 +94,10 @@ fn parse_version(raw: &str) -> (u64, u64, u64, u8, u64) {
     let pre_num = pre_low
         .split('.')
         .find_map(|part| part.parse::<u64>().ok())
+        .or_else(|| {
+            let digits: String = pre_low.chars().skip_while(|c| !c.is_ascii_digit()).collect();
+            if digits.is_empty() { None } else { digits.parse::<u64>().ok() }
+        })
         .unwrap_or(0);
     (maj, min, pat, rank, pre_num)
 }

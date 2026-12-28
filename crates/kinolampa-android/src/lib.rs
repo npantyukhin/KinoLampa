@@ -2579,12 +2579,22 @@ pub fn android_main(app: AndroidApp) {
                                         to_tv_card(&mc, sp, Image::default())
                                     })
                                     .collect();
+                                let mob_def = if !f_list.is_empty() {
+                                    "facts"
+                                } else if !i_list.is_empty() {
+                                    "images"
+                                } else if !s_list.is_empty() {
+                                    "sequels"
+                                } else {
+                                    "awards"
+                                };
                                 w2.set_detail_kp_wins(ex.wins_count);
                                 w2.set_detail_kp_noms(ex.noms_count);
                                 w2.set_detail_kp_awards(ModelRc::new(VecModel::from(aw_list)));
                                 w2.set_detail_kp_facts(ModelRc::new(VecModel::from(f_list)));
                                 w2.set_detail_kp_images(ModelRc::new(VecModel::from(i_list)));
                                 w2.set_detail_kp_sequels(ModelRc::new(VecModel::from(s_list)));
+                                w2.set_mob_kp_tab(SharedString::from(mob_def));
                             }
                             if !det.seasons.is_empty() {
                                 let (sel_s, sel_e, watched) = {

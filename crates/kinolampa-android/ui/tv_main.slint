@@ -2255,9 +2255,11 @@ export component TvMainWindow inherits Window {
 
                 // HOME (ТВ: Продолжить просмотр + Закладки)
                 if root.active-tab == "home" && !AdaptiveMetrics.is-compact: Rectangle {
+                    vertical-stretch: 1;
                     clip: true;
                     property <length> sb-w: AdaptiveMetrics.sidebar-expanded-w;
                     property <length> tv-card-w: clamp((AdaptiveMetrics.window-width - sb-w - AdaptiveMetrics.page-padding * 2 - AdaptiveMetrics.gap * 3) / 4, 11.0 * AdaptiveMetrics.em, 15.5 * AdaptiveMetrics.em);
+                    property <length> tv-card-h: tv-card-w * 1.48 + 4.6 * AdaptiveMetrics.em;
 
                     VerticalLayout {
                         x: 0;
@@ -2278,38 +2280,46 @@ export component TvMainWindow inherits Window {
                             wrap: word-wrap;
                         }
 
-                        if root.continue-items.length > 0: HorizontalLayout {
-                            spacing: AdaptiveMetrics.gap;
-                            alignment: start;
-                            for item[cidx] in root.continue-items: VerticalLayout {
-                                width: tv-card-w;
-                                spacing: AdaptiveMetrics.gap * 0.7;
-                                TvPosterCard {
-                                    card-width: tv-card-w;
-                                    card: item;
-                                    is-focused: root.tv-zone == 1 && root.tv-home-row == 0 && root.tv-col-idx == cidx && !root.tv-del-focus;
-                                    clicked => { root.open-card(item); }
-                                }
-                                Rectangle {
-                                    height: AdaptiveMetrics.btn-h-sm;
-                                    border-radius: self.height / 2;
-                                    background: (root.tv-zone == 1 && root.tv-home-row == 0 && root.tv-col-idx == cidx)
-                                        ? (root.tv-del-focus ? TvTheme.bad : TvTheme.pill-bg)
-                                        : transparent;
-                                    border-width: (root.tv-zone == 1 && root.tv-home-row == 0 && root.tv-col-idx == cidx && root.tv-del-focus) ? 2px : 0px;
-                                    border-color: #FFFFFF;
-                                    if root.tv-zone == 1 && root.tv-home-row == 0 && root.tv-col-idx == cidx: Text {
-                                        text: root.tv-del-focus ? "Удалить из истории" : "Удалить";
-                                        color: root.tv-del-focus ? #FFFFFF : TvTheme.text-muted;
-                                        font-size: AdaptiveMetrics.font-small;
-                                        font-weight: 700;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
+                        if root.continue-items.length > 0: Rectangle {
+                            width: 100%;
+                            height: tv-card-h + AdaptiveMetrics.btn-h-sm + AdaptiveMetrics.gap;
+                            clip: true;
+                            HorizontalLayout {
+                                x: root.tv-home-row == 0 ? -max(0px, (root.tv-col-idx - 2) * (tv-card-w + AdaptiveMetrics.gap)) : 0px;
+                                animate x { duration: 150ms; easing: ease-out; }
+                                width: self.preferred-width;
+                                spacing: AdaptiveMetrics.gap;
+                                alignment: start;
+                                for item[cidx] in root.continue-items: VerticalLayout {
+                                    width: tv-card-w;
+                                    spacing: AdaptiveMetrics.gap * 0.7;
+                                    TvPosterCard {
+                                        card-width: tv-card-w;
+                                        card: item;
+                                        is-focused: root.tv-zone == 1 && root.tv-home-row == 0 && root.tv-col-idx == cidx && !root.tv-del-focus;
+                                        clicked => { root.open-card(item); }
                                     }
-                                    if root.tv-zone == 1 && root.tv-home-row == 0 && root.tv-col-idx == cidx: TouchArea {
-                                        clicked => {
-                                            root.tv-del-focus = false;
-                                            root.remove-from-history(item);
+                                    Rectangle {
+                                        height: AdaptiveMetrics.btn-h-sm;
+                                        border-radius: self.height / 2;
+                                        background: (root.tv-zone == 1 && root.tv-home-row == 0 && root.tv-col-idx == cidx)
+                                            ? (root.tv-del-focus ? TvTheme.bad : TvTheme.pill-bg)
+                                            : transparent;
+                                        border-width: (root.tv-zone == 1 && root.tv-home-row == 0 && root.tv-col-idx == cidx && root.tv-del-focus) ? 2px : 0px;
+                                        border-color: #FFFFFF;
+                                        if root.tv-zone == 1 && root.tv-home-row == 0 && root.tv-col-idx == cidx: Text {
+                                            text: root.tv-del-focus ? "Удалить из истории" : "Удалить";
+                                            color: root.tv-del-focus ? #FFFFFF : TvTheme.text-muted;
+                                            font-size: AdaptiveMetrics.font-small;
+                                            font-weight: 700;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                        if root.tv-zone == 1 && root.tv-home-row == 0 && root.tv-col-idx == cidx: TouchArea {
+                                            clicked => {
+                                                root.tv-del-focus = false;
+                                                root.remove-from-history(item);
+                                            }
                                         }
                                     }
                                 }
@@ -2318,14 +2328,22 @@ export component TvMainWindow inherits Window {
 
                         if root.home-bookmarks.length > 0: Text { text: "Закладки"; color: TvTheme.text; font-size: AdaptiveMetrics.font-title * 1.35; font-weight: 800; }
 
-                        if root.home-bookmarks.length > 0: HorizontalLayout {
-                            spacing: AdaptiveMetrics.gap;
-                            alignment: start;
-                            for item[bidx] in root.home-bookmarks: TvPosterCard {
-                                card-width: tv-card-w;
-                                card: item;
-                                is-focused: root.tv-zone == 1 && root.tv-home-row == 1 && root.tv-col-idx == bidx;
-                                clicked => { root.open-card(item); }
+                        if root.home-bookmarks.length > 0: Rectangle {
+                            width: 100%;
+                            height: tv-card-h;
+                            clip: true;
+                            HorizontalLayout {
+                                x: root.tv-home-row == 1 ? -max(0px, (root.tv-col-idx - 2) * (tv-card-w + AdaptiveMetrics.gap)) : 0px;
+                                animate x { duration: 150ms; easing: ease-out; }
+                                width: self.preferred-width;
+                                spacing: AdaptiveMetrics.gap;
+                                alignment: start;
+                                for item[bidx] in root.home-bookmarks: TvPosterCard {
+                                    card-width: tv-card-w;
+                                    card: item;
+                                    is-focused: root.tv-zone == 1 && root.tv-home-row == 1 && root.tv-col-idx == bidx;
+                                    clicked => { root.open-card(item); }
+                                }
                             }
                         }
                     }
@@ -2410,6 +2428,7 @@ export component TvMainWindow inherits Window {
 
                 // SEARCH / AI_SEARCH / MOVIES / SERIES / COLLECTIONS / FAVORITES / WATCH_LATER
                 if (root.active-tab == "movies" || root.active-tab == "series" || root.active-tab == "collections" || root.active-tab == "favorites" || root.active-tab == "watch_later" || root.active-tab == "search" || root.active-tab == "ai_search") && !AdaptiveMetrics.is-compact: VerticalLayout {
+                    vertical-stretch: 1;
                     property <length> sb-w: root.sidebar-expanded ? AdaptiveMetrics.sidebar-expanded-w : AdaptiveMetrics.sidebar-collapsed-w;
                     property <length> avail-w: AdaptiveMetrics.window-width - sb-w - AdaptiveMetrics.page-padding * 2;
                     property <length> tv-card-w: root.cfg-low-memory
@@ -2565,6 +2584,7 @@ export component TvMainWindow inherits Window {
 
                         if !root.cfg-low-memory && ((root.active-tab != "favorites" && root.active-tab != "watch_later") || root.grid-items.length > 0): Rectangle {
                             vertical-stretch: 1;
+                            min-height: 12 * AdaptiveMetrics.em;
                             clip: true;
                             property <length> row-step: tv-card-h + AdaptiveMetrics.gap;
                             property <int> cur-row: floor(root.tv-grid-idx / 5);
@@ -2572,7 +2592,7 @@ export component TvMainWindow inherits Window {
                                 x: 0;
                                 width: parent.width;
                                 height: self.preferred-height;
-                                y: -max(0px, min(cur-row > 0 ? (cur-row - 1) * row-step : 0px, self.preferred-height - parent.height));
+                                y: -max(0px, min(cur-row > 0 ? (cur-row - 1) * row-step : 0px, max(0px, self.preferred-height - parent.height)));
                                 animate y { duration: 180ms; easing: ease-out; }
                                 spacing: 0px;
 

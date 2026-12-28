@@ -134,6 +134,10 @@ export component Sidebar inherits Rectangle {
                 height: 5.2 * AdaptiveMetrics.em;
                 border-radius: 0.8 * AdaptiveMetrics.em;
                 background: rec_sb_ta.has-hover ? Theme.surface-hover : Theme.surface;
+                rec_sb_ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-card(root.sidebar-rec-card); }
+                }
                 HorizontalLayout {
                     padding: 0.55 * AdaptiveMetrics.em;
                     spacing: 0.65 * AdaptiveMetrics.em;
@@ -165,13 +169,13 @@ export component Sidebar inherits Rectangle {
                                 vertical-alignment: center;
                             }
                             Rectangle {
-                                width: 1.35 * AdaptiveMetrics.em;
-                                height: 1.35 * AdaptiveMetrics.em;
+                                width: 1.6 * AdaptiveMetrics.em;
+                                height: 1.6 * AdaptiveMetrics.em;
                                 border-radius: self.height / 2;
-                                background: rec_ref_ta.has-hover ? Theme.surface-hover : transparent;
+                                background: rec_ref_ta.has-hover ? #FFFFFF1F : transparent;
                                 Path {
-                                    width: 0.85 * AdaptiveMetrics.em;
-                                    height: 0.85 * AdaptiveMetrics.em;
+                                    width: 0.88 * AdaptiveMetrics.em;
+                                    height: 0.88 * AdaptiveMetrics.em;
                                     x: (parent.width - self.width) / 2;
                                     y: (parent.height - self.height) / 2;
                                     viewbox-width: 24;
@@ -202,10 +206,6 @@ export component Sidebar inherits Rectangle {
                             overflow: elide;
                         }
                     }
-                }
-                rec_sb_ta := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { root.open-card(root.sidebar-rec-card); }
                 }
             }
 

@@ -125,15 +125,15 @@ pub async fn ai_search_bot(
     Ok(resolve_ai_items_in_tmdb(tmdb_client, cfg, parsed.items, None).await)
 }
 
-pub async fn ai_recommend_bot(
+pub async fn ai_recommend_pool(
     tmdb_client: &Client,
     cfg: &AppConfig,
     seeds: &[String],
     exclude_titles: &[String],
     exclude_ids: &HashSet<(String, i64)>,
-) -> Option<MediaCard> {
+) -> Vec<MediaCard> {
     if seeds.is_empty() {
-        return None;
+        return Vec::new();
     }
     let http1 = bot_http1_client();
     let body = serde_json::json!({
@@ -141,20 +141,34 @@ pub async fn ai_recommend_bot(
         "exclude": exclude_titles,
         "limit": 8
     });
-    let resp = http1
+    let Ok(resp) = http1
         .post(format!("{BOT_BASE}/ai/recommend"))
         .json(&body)
         .send()
         .await
-        .ok()?;
+    else {
+        return Vec::new();
+    };
     if !resp.status().is_success() {
-        return None;
+        return Vec::new();
     }
-    let parsed: BotAiResponse = resp.json().await.ok()?;
+    let Ok(parsed) = resp.json::<BotAiResponse>().await else {
+        return Vec::new();
+    };
     if !parsed.ok || parsed.items.is_empty() {
-        return None;
+        return Vec::new();
     }
-    let cards = resolve_ai_items_in_tmdb(tmdb_client, cfg, parsed.items, Some(exclude_ids)).await;
+    resolve_ai_items_in_tmdb(tmdb_client, cfg, parsed.items, Some(exclude_ids)).await
+}
+
+pub async fn ai_recommend_bot(
+    tmdb_client: &Client,
+    cfg: &AppConfig,
+    seeds: &[String],
+    exclude_titles: &[String],
+    exclude_ids: &HashSet<(String, i64)>,
+) -> Option<MediaCard> {
+    let cards = ai_recommend_pool(tmdb_client, cfg, seeds, exclude_titles, exclude_ids).await;
     if cards.is_empty() {
         return None;
     }

@@ -1,5 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
-import { Theme, CardData, RowData, TorrentData, JacredServerData, EpisodeData, TrackData, PersonData, CubProfileData, EpisodeNotifData, CacheItemData, JacredConfigItem } from "types.slint";
+import { Theme, CardData, RowData, TorrentData, JacredServerData, EpisodeData, TrackData, PersonData, CubProfileData, EpisodeNotifData, CacheItemData, JacredConfigItem, KpAwardData, KpFactData, KpImageData } from "types.slint";
 export { CacheItemData, JacredConfigItem }
 import { AdaptiveMetrics } from "theme.slint";
 import { AboutModal } from "modals/about_modal.slint";
@@ -115,6 +115,17 @@ export component MainWindow inherits Window {
     in-out property <[CardData]> person-series: [];
     in-out property <string> detail-collection-title: "Сиквелы и части по порядку";
     in-out property <[CardData]> detail-similars: [];
+    in-out property <[KpAwardData]> detail-kp-awards: [];
+    in-out property <int> detail-kp-wins: 0;
+    in-out property <int> detail-kp-noms: 0;
+    in-out property <[KpFactData]> detail-kp-facts: [];
+    in-out property <[KpImageData]> detail-kp-images: [];
+    in-out property <[CardData]> detail-kp-sequels: [];
+    in-out property <string> detail-kp-tab: "facts";
+    in-out property <string> detail-kp-fact-filter: "ALL";
+    in-out property <int> kp-lightbox-idx: -1;
+    in-out property <image> kp-lightbox-image;
+    in-out property <string> kp-lightbox-label: "";
     in-out property <[CardData]> detail-ai-recs: [];
     in-out property <bool> detail-ai-recs-loading: false;
     in-out property <string> detail-ai-recs-error: "";
@@ -243,6 +254,7 @@ export component MainWindow inherits Window {
     callback clear-search-history();
     callback load-ai-recommend();
     callback open-card(CardData);
+    callback refresh-sidebar-rec();
     callback open-person(PersonData);
     callback hover-hero(CardData);
     callback load-catalog(string, string, string, string, int); // type, sort, genre, origin, page
@@ -250,6 +262,8 @@ export component MainWindow inherits Window {
     callback select-season(int);
     callback select-episode(int, int); // season, episode
     callback toggle-episode-watched(int, int); // season, episode
+    callback reveal-kp-fact(int);
+    callback open-kp-image(int);
     callback toggle-favorite();
     callback toggle-watch-later();
     callback quick-watch();
@@ -789,6 +803,7 @@ export component MainWindow inherits Window {
                     cache-summary: root.cache-summary;
                     navigate(t) => { root.navigate(t); }
                     open-card(c) => { root.open-card(c); }
+                    refresh-rec => { root.refresh-sidebar-rec(); }
                     open-cache => {
                         root.refresh-cache-status();
                         root.show-cache-modal = true;
@@ -891,6 +906,14 @@ export component MainWindow inherits Window {
                 detail-seasons: root.detail-seasons;
                 detail-active-season: root.detail-active-season;
                 detail-episodes: root.detail-episodes;
+                detail-kp-awards: root.detail-kp-awards;
+                detail-kp-wins: root.detail-kp-wins;
+                detail-kp-noms: root.detail-kp-noms;
+                detail-kp-facts: root.detail-kp-facts;
+                detail-kp-images: root.detail-kp-images;
+                detail-kp-sequels: root.detail-kp-sequels;
+                kp-tab <=> root.detail-kp-tab;
+                kp-fact-filter <=> root.detail-kp-fact-filter;
                 is-loading: root.is-loading;
                 scroll-y <=> root.details-scroll-y;
                 resume-watch => { root.resume-watch(); }
@@ -904,6 +927,8 @@ export component MainWindow inherits Window {
                 select-season(s) => { root.select-season(s); }
                 select-episode(s, e) => { root.select-episode(s, e); }
                 toggle-episode-watched(s, e) => { root.toggle-episode-watched(s, e); }
+                reveal-kp-fact(idx) => { root.reveal-kp-fact(idx); }
+                open-kp-image(idx) => { root.open-kp-image(idx); }
             }
 
             // ================= PERSON VIEW =================
@@ -1214,6 +1239,75 @@ export component MainWindow inherits Window {
             remove-item(k, h) => { root.remove-cache-item(k, h); }
             clear-all => { root.clear-all-cache(); }
             close => { root.show-cache-modal = false; }
+        }
+
+        if root.kp-lightbox-idx >= 0: Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #000000D8;
+            TouchArea {
+                clicked => { root.kp-lightbox-idx = -1; }
+            }
+            Rectangle {
+                width: min(parent.width * 0.88, 1100px);
+                height: min(parent.height * 0.85, 760px);
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 1.0 * AdaptiveMetrics.em;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                clip: true;
+
+                TouchArea {}
+
+                VerticalLayout {
+                    padding: AdaptiveMetrics.gap;
+                    spacing: AdaptiveMetrics.gap;
+
+                    Image {
+                        horizontal-stretch: 1;
+                        vertical-stretch: 1;
+                        source: root.kp-lightbox-image;
+                        image-fit: contain;
+                    }
+
+                    HorizontalLayout {
+                        spacing: AdaptiveMetrics.gap;
+                        alignment: space-between;
+
+                        Text {
+                            text: root.kp-lightbox-label;
+                            color: Theme.text;
+                            font-size: AdaptiveMetrics.font-body;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 0.6 * AdaptiveMetrics.em;
+                            if root.kp-lightbox-idx > 0: GhostButton {
+                                text: "‹ Пред.";
+                                height: AdaptiveMetrics.btn-h-sm;
+                                border-radius: self.height / 2;
+                                clicked => { root.open-kp-image(root.kp-lightbox-idx - 1); }
+                            }
+                            if root.kp-lightbox-idx + 1 < root.detail-kp-images.length: GhostButton {
+                                text: "След. ›";
+                                height: AdaptiveMetrics.btn-h-sm;
+                                border-radius: self.height / 2;
+                                clicked => { root.open-kp-image(root.kp-lightbox-idx + 1); }
+                            }
+                            GhostButton {
+                                text: "Закрыть";
+                                height: AdaptiveMetrics.btn-h-sm;
+                                border-radius: self.height / 2;
+                                clicked => { root.kp-lightbox-idx = -1; }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -205,8 +205,20 @@ pub async fn ping_jacred_servers(client: &Client, urls: &[String]) -> Vec<JacRed
     results
 }
 
+fn normalize_match_str(s: &str) -> String {
+    s.to_lowercase()
+        .replace('ё', "е")
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn title_exact_rank(tor_title: &str, query_title: &str, orig_title: &str) -> u8 {
     let t_low = tor_title.trim().to_lowercase();
+    let t_norm = normalize_match_str(tor_title);
     for q in [query_title, orig_title] {
         let q_low = q.trim().to_lowercase();
         if q_low.is_empty() {
@@ -230,7 +242,62 @@ fn title_exact_rank(tor_title: &str, query_title: &str, orig_title: &str) -> u8 
             return 1;
         }
     }
-    2
+    for q in [query_title, orig_title] {
+        let q_norm = normalize_match_str(q);
+        if !q_norm.is_empty() && t_norm.contains(&q_norm) {
+            return 2;
+        }
+    }
+    3
+}
+
+fn year_match_rank(tor_title: &str, year: &str) -> u8 {
+    let Ok(target_y) = year.trim().parse::<i32>() else {
+        return 1;
+    };
+    if !(1900..=2100).contains(&target_y) {
+        return 1;
+    }
+    let mut found_years = Vec::new();
+    let mut cur = String::new();
+    for ch in tor_title.chars() {
+        if ch.is_ascii_digit() {
+            cur.push(ch);
+        } else {
+            if cur.len() == 4 {
+                if let Ok(y) = cur.parse::<i32>() {
+                    if (1920..=2035).contains(&y) {
+                        found_years.push(y);
+                    }
+                }
+            }
+            cur.clear();
+        }
+    }
+    if cur.len() == 4 {
+        if let Ok(y) = cur.parse::<i32>() {
+            if (1920..=2035).contains(&y) {
+                found_years.push(y);
+            }
+        }
+    }
+    if found_years.is_empty() {
+        return 1;
+    }
+    if found_years.iter().any(|&y| (y - target_y).abs() <= 1) {
+        0
+    } else {
+        2
+    }
+}
+
+/// Returns true when the torrent title plausibly matches the requested title and year.
+pub fn torrent_matches_media(tor_title: &str, title: &str, orig_title: &str, year: &str) -> bool {
+    let tr = title_exact_rank(tor_title, title, orig_title);
+    if tr >= 3 {
+        return false;
+    }
+    year_match_rank(tor_title, year) != 2
 }
 
 fn season_match_rank(tor_title: &str, season: i32) -> u8 {
@@ -395,6 +462,7 @@ pub async fn search_torrents_with_opts(
         let ra = title_exact_rank(&a.title, sort_title, orig_title);
         let rb = title_exact_rank(&b.title, sort_title, orig_title);
         ra.cmp(&rb)
+            .then_with(|| year_match_rank(&a.title, year).cmp(&year_match_rank(&b.title, year)))
             .then_with(|| {
                 if media_type == "tv" {
                     season_match_rank(&a.title, season).cmp(&season_match_rank(&b.title, season))

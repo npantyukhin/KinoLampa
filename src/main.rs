@@ -66,6 +66,8 @@ struct AppState {
     person_cache: HashMap<i64, models::PersonDetails>,
     ai_rec_cache: HashMap<String, Vec<MediaCard>>,
     sidebar_rec: Option<MediaCard>,
+    sidebar_rec_pool: Vec<MediaCard>,
+    sidebar_rec_idx: usize,
     sidebar_rec_sig: u64,
     prev_page_title: String,
     cub_favs_cache: Vec<MediaCard>,
@@ -704,7 +706,7 @@ fn load_home_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let sidebar_rec = if let Some(r) = cached_rec {
             Some(r)
         } else {
-            let ai_pick = api::ai::ai_recommend_bot(
+            let ai_pool = api::ai::ai_recommend_pool(
                 &client,
                 &cfg_rec,
                 &rec_seeds,
@@ -712,8 +714,12 @@ fn load_home_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 &rec_excl_ids,
             )
             .await;
-            let chosen = if ai_pick.is_some() {
-                ai_pick
+            let chosen = if !ai_pool.is_empty() {
+                let first = ai_pool[0].clone();
+                let mut st = st_arc.lock().unwrap();
+                st.sidebar_rec_pool = ai_pool;
+                st.sidebar_rec_idx = 0;
+                Some(first)
             } else {
                 let cached_rels = st_arc.lock().unwrap().catalog_cache.get("cub:movies").cloned();
                 let rels = if let Some(cr) = cached_rels {
@@ -732,7 +738,11 @@ fn load_home_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
                         .duration_since(std::time::UNIX_EPOCH)
                         .map(|d| d.subsec_nanos() as usize)
                         .unwrap_or(0);
-                    Some(pool[seed % pool.len()].clone())
+                    let pick = pool[seed % pool.len()].clone();
+                    let mut st = st_arc.lock().unwrap();
+                    st.sidebar_rec_pool = pool;
+                    st.sidebar_rec_idx = seed % st.sidebar_rec_pool.len();
+                    Some(pick)
                 } else {
                     None
                 }
@@ -1070,6 +1080,8 @@ fn main() {
         person_cache: init_pers,
         ai_rec_cache: init_ai,
         sidebar_rec: None,
+        sidebar_rec_pool: Vec::new(),
+        sidebar_rec_idx: 0,
         sidebar_rec_sig: 0,
         prev_page_title: "Главная".to_string(),
         cub_favs_cache: Vec::new(),
@@ -1130,6 +1142,46 @@ fn main() {
             .map(|s| SharedString::from(s.as_str()))
             .collect::<Vec<_>>(),
     )));
+
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_refresh_sidebar_rec(move || {
+            let Some(w) = weak.upgrade() else { return };
+            let (next_card, rt_handle, client_c) = {
+                let mut st = st_arc.lock().unwrap();
+                if st.sidebar_rec_pool.is_empty() {
+                    return;
+                }
+                st.sidebar_rec_idx = (st.sidebar_rec_idx + 1) % st.sidebar_rec_pool.len();
+                let pick = st.sidebar_rec_pool[st.sidebar_rec_idx].clone();
+                st.sidebar_rec = Some(pick.clone());
+                (pick, st.rt.handle().clone(), st.client.clone())
+            };
+            let url = next_card.poster_url.clone();
+            if url.is_empty() {
+                w.set_sidebar_rec_card(to_card_data(&next_card, Image::default()));
+                return;
+            }
+            let cached = st_arc.lock().unwrap().img_cache.get(&url).cloned();
+            if let Some(buf) = cached {
+                w.set_sidebar_rec_card(to_card_data(&next_card, Image::from_rgba8(buf)));
+                return;
+            }
+            w.set_sidebar_rec_card(to_card_data(&next_card, Image::default()));
+            let weak2 = weak.clone();
+            let st2 = Arc::clone(&st_arc);
+            rt_handle.spawn(async move {
+                let imgs = fetch_images_batch(&client_c, vec![url.clone()], &st2).await;
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w2) = weak2.upgrade() {
+                        let img = imgs.get(&url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                        w2.set_sidebar_rec_card(to_card_data(&next_card, img));
+                    }
+                });
+            });
+        });
+    }
 
     // Center window on primary monitor
     #[cfg(windows)]
@@ -2438,6 +2490,15 @@ fn main() {
             w.set_detail_cast(SharedString::from(""));
             w.set_detail_seasons(ModelRc::default());
             w.set_detail_episodes(ModelRc::default());
+            w.set_detail_kp_awards(ModelRc::default());
+            w.set_detail_kp_wins(0);
+            w.set_detail_kp_noms(0);
+            w.set_detail_kp_facts(ModelRc::default());
+            w.set_detail_kp_images(ModelRc::default());
+            w.set_detail_kp_sequels(ModelRc::default());
+            w.set_detail_kp_tab(SharedString::from("facts"));
+            w.set_detail_kp_fact_filter(SharedString::from("ALL"));
+            w.set_kp_lightbox_idx(-1);
 
             let id = card.id as i64;
             let mtype = card.media_type.to_string();
@@ -2549,6 +2610,11 @@ fn main() {
                     if same_image_file(&det.card.backdrop_url, &det.card.poster_url) {
                         det.card.backdrop_url.clear();
                     }
+                    let kp_extras = if let Some(kp_id) = kp_det.as_ref().map(|k| k.kp_id).filter(|&id| id > 0) {
+                        Some(api::kinopoisk::fetch_kp_extras(&client_c, &cfg_c, kp_id).await)
+                    } else {
+                        None
+                    };
                     let sequels = det.collection_parts.clone();
 
                     let mut urls = Vec::new();
@@ -2571,6 +2637,19 @@ fn main() {
                     for p in &det.cast_people {
                         if !p.photo_url.is_empty() {
                             urls.push(p.photo_url.clone());
+                        }
+                    }
+                    if let Some(ref ex) = kp_extras {
+                        for img in &ex.images {
+                            let u = if !img.preview_url.is_empty() { &img.preview_url } else { &img.image_url };
+                            if !u.is_empty() {
+                                urls.push(u.clone());
+                            }
+                        }
+                        for sq in &ex.sequels {
+                            if !sq.poster_url.is_empty() {
+                                urls.push(sq.poster_url.clone());
+                            }
                         }
                     }
                     let imgs = fetch_images_batch(&client_c, urls, &st2).await;
@@ -2630,6 +2709,75 @@ fn main() {
                                     w2.set_detail_slogan(SharedString::from(clean));
                                 }
                             }
+                            if let Some(ex) = kp_extras {
+                                let aw_list: Vec<KpAwardData> = ex
+                                    .awards
+                                    .iter()
+                                    .map(|a| KpAwardData {
+                                        name: SharedString::from(a.name.as_str()),
+                                        win: a.win,
+                                        year: a.year,
+                                        nomination: SharedString::from(a.nomination.as_str()),
+                                        icon_kind: SharedString::from(api::kinopoisk::award_icon_kind(&a.name)),
+                                    })
+                                    .collect();
+                                let f_list: Vec<KpFactData> = ex
+                                    .facts
+                                    .iter()
+                                    .map(|f| KpFactData {
+                                        text: SharedString::from(f.text.as_str()),
+                                        kind: SharedString::from(f.kind.as_str()),
+                                        spoiler: f.spoiler,
+                                        revealed: !f.spoiler,
+                                    })
+                                    .collect();
+                                let i_list: Vec<KpImageData> = ex
+                                    .images
+                                    .iter()
+                                    .map(|im| {
+                                        let u = if !im.preview_url.is_empty() { &im.preview_url } else { &im.image_url };
+                                        let loaded = imgs.get(u).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                                        KpImageData {
+                                            image_url: SharedString::from(im.image_url.as_str()),
+                                            preview_url: SharedString::from(im.preview_url.as_str()),
+                                            kind: SharedString::from(im.kind.as_str()),
+                                            img: loaded,
+                                        }
+                                    })
+                                    .collect();
+                                let s_list: Vec<CardData> = ex
+                                    .sequels
+                                    .iter()
+                                    .map(|sq| {
+                                        let sp = imgs.get(&sq.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                                        let mc = models::MediaCard {
+                                            id: -(sq.kp_id.max(1)),
+                                            media_type: "movie".to_string(),
+                                            title: sq.title.clone(),
+                                            year: sq.relation.clone(),
+                                            poster_url: sq.poster_url.clone(),
+                                            ..Default::default()
+                                        };
+                                        to_card_data(&mc, sp)
+                                    })
+                                    .collect();
+                                let def_tab = if !f_list.is_empty() {
+                                    "facts"
+                                } else if !i_list.is_empty() {
+                                    "images"
+                                } else if !s_list.is_empty() {
+                                    "sequels"
+                                } else {
+                                    "awards"
+                                };
+                                w2.set_detail_kp_wins(ex.wins_count);
+                                w2.set_detail_kp_noms(ex.noms_count);
+                                w2.set_detail_kp_awards(ModelRc::new(VecModel::from(aw_list)));
+                                w2.set_detail_kp_facts(ModelRc::new(VecModel::from(f_list)));
+                                w2.set_detail_kp_images(ModelRc::new(VecModel::from(i_list)));
+                                w2.set_detail_kp_sequels(ModelRc::new(VecModel::from(s_list)));
+                                w2.set_detail_kp_tab(SharedString::from(def_tab));
+                            }
                             if !sequels.is_empty() {
                                 let seq_cards: Vec<CardData> = sequels
                                     .iter()
@@ -2661,6 +2809,60 @@ fn main() {
                     });
                 }
             });
+        });
+    }
+
+    // Reveal KP spoiler fact
+    {
+        let weak = win.as_weak();
+        win.on_reveal_kp_fact(move |idx| {
+            let Some(w) = weak.upgrade() else { return };
+            let model = w.get_detail_kp_facts();
+            let i = idx as usize;
+            if let Some(mut item) = model.row_data(i) {
+                item.revealed = true;
+                model.set_row_data(i, item);
+            }
+        });
+    }
+
+    // Open KP image in lightbox
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_open_kp_image(move |idx| {
+            let Some(w) = weak.upgrade() else { return };
+            let model = w.get_detail_kp_images();
+            let i = idx as usize;
+            if let Some(item) = model.row_data(i) {
+                let total = model.row_count();
+                let kind_lbl = if item.kind == "POSTER" { "Постер" } else { "Кадр" };
+                w.set_kp_lightbox_idx(idx);
+                w.set_kp_lightbox_image(item.img.clone());
+                w.set_kp_lightbox_label(SharedString::from(format!("{kind_lbl} {} из {total}", i + 1)));
+
+                let full_url = item.image_url.to_string();
+                if !full_url.is_empty() {
+                    let weak2 = weak.clone();
+                    let st2 = Arc::clone(&st_arc);
+                    let (rt_handle, client_c) = {
+                        let st = st_arc.lock().unwrap();
+                        (st.rt.handle().clone(), st.client.clone())
+                    };
+                    rt_handle.spawn(async move {
+                        let imgs = fetch_images_batch(&client_c, vec![full_url.clone()], &st2).await;
+                        if let Some(buf) = imgs.get(&full_url).cloned() {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(w2) = weak2.upgrade() {
+                                    if w2.get_kp_lightbox_idx() == idx {
+                                        w2.set_kp_lightbox_image(Image::from_rgba8(buf));
+                                    }
+                                }
+                            });
+                        }
+                    });
+                }
+            }
         });
     }
 
@@ -3214,6 +3416,7 @@ fn main() {
             let mtype = card.media_type.to_string();
 
             let weak2 = weak.clone();
+            let st2 = Arc::clone(&st_arc);
             let (rt_handle, client_c, cfg_c, sel_s) = {
                 let st = st_arc.lock().unwrap();
                 (st.rt.handle().clone(), st.client.clone(), st.cfg.clone(), st.selected_season)
@@ -3234,9 +3437,16 @@ fn main() {
                 .items;
                 let best = items
                     .iter()
+                    .filter(|t| api::jacred::torrent_matches_media(&t.title, &title, &orig, &year))
                     .find(|t| t.quality == "1080p" && t.seeders > 0)
-                    .or_else(|| items.first())
+                    .or_else(|| {
+                        items
+                            .iter()
+                            .filter(|t| api::jacred::torrent_matches_media(&t.title, &title, &orig, &year))
+                            .find(|t| t.seeders > 0)
+                    })
                     .cloned();
+                let weak_st = Arc::clone(&st2);
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(w2) = weak2.upgrade() {
                         w2.set_status_banner(SharedString::from(""));
@@ -3251,6 +3461,17 @@ fn main() {
                                 voices: SharedString::from(t.voices.as_str()),
                             };
                             w2.invoke_play_torrent(td, false);
+                        } else if !items.is_empty() {
+                            {
+                                weak_st.lock().unwrap().current_torrents = items;
+                            }
+                            w2.set_show_torrents(true);
+                            w2.set_torrents_loading(false);
+                            let flt = w2.get_torrent_filter();
+                            w2.invoke_filter_torrents(flt);
+                            w2.set_status_banner(SharedString::from(
+                                "Нет точного совпадения — выберите раздачу вручную",
+                            ));
                         } else {
                             w2.set_status_banner(SharedString::from("Раздачи не найдены"));
                         }
@@ -5335,8 +5556,9 @@ fn main() {
                     let ver_c = rel.version.clone();
                     let known_size = (asset.size > 0).then_some(asset.size);
                     let weak_p = weak2.clone();
+                    let dl_client = api::http_client(300);
                     kinolampa_core::updater::download_asset_with_progress(
-                        &client_c,
+                        &dl_client,
                         &asset.download_url,
                         &dest,
                         move |dl, tot| {
@@ -5391,6 +5613,7 @@ fn main() {
                             }
                             Err(e) => {
                                 w2.set_update_status(SharedString::from(format!("Ошибка загрузки: {e}")));
+                                w2.set_status_banner(SharedString::from(format!("Ошибка загрузки обновления: {e}")));
                             }
                         }
                     }

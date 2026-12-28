@@ -2,7 +2,7 @@
 ; Author: npantyukhin@gmail.com
 
 #define MyAppName "Kinolampa"
-#define MyAppVersion "0.7.1-NY"
+#define MyAppVersion "0.7.1-NY2027"
 #define MyAppPublisher "npantyukhin@gmail.com"
 #define MyAppExeName "kinolampa.exe"
 
@@ -60,6 +60,15 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Filename: "{app}\{#MyAppExeName}"; Description: "Запустить {#MyAppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+function InitializeSetup(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Exec('taskkill.exe', '/F /IM kinolampa.exe /IM TorrServer.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(300);
+  Result := True;
+end;
+
 function InitializeUninstall(): Boolean;
 var
   ResultCode: Integer;

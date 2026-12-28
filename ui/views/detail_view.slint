@@ -1,8 +1,83 @@
 import { ScrollView } from "std-widgets.slint";
-import { CardData, PersonData, EpisodeData } from "../types.slint";
+import { CardData, PersonData, EpisodeData, KpAwardData, KpFactData, KpImageData } from "../types.slint";
 import { Theme, AdaptiveMetrics } from "../theme.slint";
 import { GhostButton, FilterChip } from "../widgets/buttons.slint";
 import { CinemaRow, PersonCard } from "../components.slint";
+
+component KpAwardIcon inherits Rectangle {
+    in property <string> kind: "trophy";
+    in property <color> icon-color: #f5b942;
+    width: 1.45 * AdaptiveMetrics.em;
+    height: 1.45 * AdaptiveMetrics.em;
+
+    // Oscar statuette
+    if root.kind == "oscar": Path {
+        width: 1.05 * AdaptiveMetrics.em;
+        height: 1.55 * AdaptiveMetrics.em;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 32;
+        viewbox-height: 48;
+        fill: root.icon-color;
+        commands: "M16 1.8 A3.1 3.7 0 1 1 15.99 1.8 Z M14.4 9.2 H17.6 V11.4 H14.4 Z M9.2 12.2 C9.2 11.0 11.6 10.4 16 10.4 C20.4 10.4 22.8 11.0 22.8 12.2 L21.4 20.4 C21.1 21.8 19.8 22.4 18 22.6 L17.3 37 H14.7 L14 22.6 C12.2 22.4 10.9 21.8 10.6 20.4 Z M11 37.2 H21 V39.6 H11 Z M9 40.2 H23 V43.2 H9 Z M7.5 43.8 H24.5 V47 H7.5 Z";
+    }
+
+    // BAFTA mask
+    if root.kind == "bafta": Path {
+        width: 1.25 * AdaptiveMetrics.em;
+        height: 1.25 * AdaptiveMetrics.em;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: root.icon-color;
+        stroke-width: 1.8px;
+        commands: "M5 4 C5 13 7.5 18 12 20 C16.5 18 19 13 19 4 C16.5 5.2 14.2 5.6 12 5.6 C9.8 5.6 7.5 5.2 5 4 Z M8.5 10.5 C9.3 9.8 10.3 9.8 11 10.5 M13 10.5 C13.8 9.8 14.8 9.8 15.5 10.5 M9.5 15 C11 16 13 16 14.5 15";
+    }
+
+    // Laurel wreath
+    if root.kind == "laurel": Path {
+        width: 1.25 * AdaptiveMetrics.em;
+        height: 1.25 * AdaptiveMetrics.em;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: root.icon-color;
+        stroke-width: 1.8px;
+        commands: "M6 19 C3.5 17 2.5 13.5 3.5 9.5 C4.5 6 7 4 9.5 3.5 M18 19 C20.5 17 21.5 13.5 20.5 9.5 C19.5 6 17 4 14.5 3.5 M12 8 L13.2 10.5 L16 10.9 L14 12.9 L14.5 15.7 L12 14.3 L9.5 15.7 L10 12.9 L8 10.9 L10.8 10.5 Z";
+    }
+
+    // Sputnik
+    if root.kind == "sputnik": Path {
+        width: 1.25 * AdaptiveMetrics.em;
+        height: 1.25 * AdaptiveMetrics.em;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: root.icon-color;
+        stroke-width: 1.8px;
+        commands: "M12 7 A5 5 0 1 1 11.99 7 Z M3 16 C4 13 9 10 15 8 C19 7 21 8 20.5 10 C19.5 13 14.5 16 8.5 17.5 C5 18 2.5 17.5 3 16 Z";
+    }
+
+    // Default Trophy cup
+    if root.kind != "oscar" && root.kind != "bafta" && root.kind != "laurel" && root.kind != "sputnik": Path {
+        width: 1.2 * AdaptiveMetrics.em;
+        height: 1.2 * AdaptiveMetrics.em;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: root.icon-color;
+        stroke-width: 2px;
+        commands: "M6 9 H4.5 A2.5 2.5 0 0 1 4.5 4 H6 M18 9 H19.5 A2.5 2.5 0 0 0 19.5 4 H18 M4 22 H20 M10 14.66 V17 C10 17.55 9.53 17.98 9.03 18.21 C7.85 18.75 7 20.24 7 22 M14 14.66 V17 C14 17.55 14.47 17.98 14.97 18.21 C16.15 18.75 17 20.24 17 22 M18 2 H6 V9 A6 6 0 0 0 18 9 V2 Z";
+    }
+}
 
 export component DetailView inherits ScrollView {
     in property <CardData> detail-card;
@@ -29,6 +104,14 @@ export component DetailView inherits ScrollView {
     in property <[int]> detail-seasons: [];
     in property <int> detail-active-season: 1;
     in property <[EpisodeData]> detail-episodes: [];
+    in property <[KpAwardData]> detail-kp-awards: [];
+    in property <int> detail-kp-wins: 0;
+    in property <int> detail-kp-noms: 0;
+    in property <[KpFactData]> detail-kp-facts: [];
+    in property <[KpImageData]> detail-kp-images: [];
+    in property <[CardData]> detail-kp-sequels: [];
+    in-out property <string> kp-tab: "facts";
+    in-out property <string> kp-fact-filter: "ALL";
     in property <bool> is-loading: false;
     in-out property <bool> cast-expanded: false;
     in-out property <length> scroll-y <=> self.content-y;
@@ -44,6 +127,8 @@ export component DetailView inherits ScrollView {
     callback select-season(int);
     callback select-episode(int, int);
     callback toggle-episode-watched(int, int);
+    callback reveal-kp-fact(int);
+    callback open-kp-image(int);
 
     property <length> pad: AdaptiveMetrics.page-padding;
     property <length> gap: AdaptiveMetrics.gap;
@@ -128,6 +213,37 @@ export component DetailView inherits ScrollView {
                             height: 100%;
                             image-fit: cover;
                         }
+
+                        if root.detail-kp-wins > 0: Rectangle {
+                            x: 0.6 * AdaptiveMetrics.em;
+                            y: 0.6 * AdaptiveMetrics.em;
+                            width: badge_w.preferred-width + 1.0 * AdaptiveMetrics.em;
+                            height: 1.75 * AdaptiveMetrics.em;
+                            border-radius: self.height / 2;
+                            background: #14171FD9;
+                            border-width: 1px;
+                            border-color: #f5b94280;
+                            badge_w := HorizontalLayout {
+                                padding-left: 0.5 * AdaptiveMetrics.em;
+                                padding-right: 0.5 * AdaptiveMetrics.em;
+                                spacing: 0.35 * AdaptiveMetrics.em;
+                                alignment: center;
+                                KpAwardIcon {
+                                    kind: "trophy";
+                                    icon-color: #f5b942;
+                                    width: 0.9 * AdaptiveMetrics.em;
+                                    height: 0.9 * AdaptiveMetrics.em;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                                Text {
+                                    text: root.detail-kp-wins + " нагр.";
+                                    color: #f5b942;
+                                    font-size: 0.72 * AdaptiveMetrics.em;
+                                    font-weight: 800;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
                     }
 
                     VerticalLayout {
@@ -198,6 +314,38 @@ export component DetailView inherits ScrollView {
                                     padding-left: 0.8 * AdaptiveMetrics.em;
                                     padding-right: 0.8 * AdaptiveMetrics.em;
                                     Text { text: root.detail-age-limit; color: #FFFFFF; font-size: AdaptiveMetrics.font-small; font-weight: 700; vertical-alignment: center; }
+                                }
+                            }
+                            if root.detail-kp-wins > 0 || root.detail-kp-noms > 0: Rectangle {
+                                height: AdaptiveMetrics.btn-h-sm;
+                                border-radius: 0.55 * AdaptiveMetrics.em;
+                                background: aw_pill_ta.has-hover ? #f5b94238 : #f5b94222;
+                                border-width: 1px;
+                                border-color: #f5b94280;
+                                HorizontalLayout {
+                                    padding-left: 0.75 * AdaptiveMetrics.em;
+                                    padding-right: 0.75 * AdaptiveMetrics.em;
+                                    spacing: 0.4 * AdaptiveMetrics.em;
+                                    KpAwardIcon {
+                                        kind: "trophy";
+                                        icon-color: #f5b942;
+                                        width: 0.95 * AdaptiveMetrics.em;
+                                        height: 0.95 * AdaptiveMetrics.em;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                    Text {
+                                        text: (root.detail-kp-wins > 0 ? root.detail-kp-wins + " побед" : "")
+                                            + (root.detail-kp-wins > 0 && root.detail-kp-noms > 0 ? " • " : "")
+                                            + (root.detail-kp-noms > 0 ? root.detail-kp-noms + " ном." : "");
+                                        color: #f5b942;
+                                        font-size: AdaptiveMetrics.font-small;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                aw_pill_ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.kp-tab = "awards"; }
                                 }
                             }
                         }
@@ -331,6 +479,38 @@ export component DetailView inherits ScrollView {
                                 padding-left: 0.65 * AdaptiveMetrics.em;
                                 padding-right: 0.65 * AdaptiveMetrics.em;
                                 Text { text: root.detail-age-limit; color: #FFFFFF; font-size: AdaptiveMetrics.font-small; font-weight: 700; vertical-alignment: center; }
+                            }
+                        }
+                        if root.detail-kp-wins > 0 || root.detail-kp-noms > 0: Rectangle {
+                            height: AdaptiveMetrics.btn-h-sm;
+                            border-radius: 0.55 * AdaptiveMetrics.em;
+                            background: caw_pill_ta.has-hover ? #f5b94238 : #f5b94222;
+                            border-width: 1px;
+                            border-color: #f5b94280;
+                            HorizontalLayout {
+                                padding-left: 0.65 * AdaptiveMetrics.em;
+                                padding-right: 0.65 * AdaptiveMetrics.em;
+                                spacing: 0.35 * AdaptiveMetrics.em;
+                                KpAwardIcon {
+                                    kind: "trophy";
+                                    icon-color: #f5b942;
+                                    width: 0.9 * AdaptiveMetrics.em;
+                                    height: 0.9 * AdaptiveMetrics.em;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                                Text {
+                                    text: (root.detail-kp-wins > 0 ? root.detail-kp-wins + " поб." : "")
+                                        + (root.detail-kp-wins > 0 && root.detail-kp-noms > 0 ? " • " : "")
+                                        + (root.detail-kp-noms > 0 ? root.detail-kp-noms + " ном." : "");
+                                    color: #f5b942;
+                                    font-size: AdaptiveMetrics.font-small;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            caw_pill_ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.kp-tab = "awards"; }
                             }
                         }
                     }
@@ -792,6 +972,271 @@ export component DetailView inherits ScrollView {
                                     clicked => { root.toggle-episode-watched(ep.season, ep.episode); }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Kinopoisk Extras: Facts, Gallery, Sequels, Awards
+        if root.detail-kp-facts.length > 0 || root.detail-kp-images.length > 0 || root.detail-kp-sequels.length > 0 || root.detail-kp-awards.length > 0: VerticalLayout {
+            padding-left: pad;
+            padding-right: pad;
+            spacing: gap;
+
+            HorizontalLayout {
+                spacing: gap * 0.7;
+                alignment: start;
+
+                if root.detail-kp-facts.length > 0: FilterChip {
+                    text: "Факты и ляпы (" + root.detail-kp-facts.length + ")";
+                    active: root.kp-tab == "facts";
+                    clicked => { root.kp-tab = "facts"; }
+                }
+                if root.detail-kp-images.length > 0: FilterChip {
+                    text: "Кадры и постеры (" + root.detail-kp-images.length + ")";
+                    active: root.kp-tab == "images";
+                    clicked => { root.kp-tab = "images"; }
+                }
+                if root.detail-kp-sequels.length > 0: FilterChip {
+                    text: "Связанные (" + root.detail-kp-sequels.length + ")";
+                    active: root.kp-tab == "sequels";
+                    clicked => { root.kp-tab = "sequels"; }
+                }
+                if root.detail-kp-awards.length > 0: FilterChip {
+                    text: "Награды (" + root.detail-kp-awards.length + ")";
+                    active: root.kp-tab == "awards";
+                    clicked => { root.kp-tab = "awards"; }
+                }
+            }
+
+            // TAB: FACTS & BLOOPERS
+            if root.kp-tab == "facts" && root.detail-kp-facts.length > 0: VerticalLayout {
+                spacing: gap * 0.75;
+
+                HorizontalLayout {
+                    spacing: gap * 0.6;
+                    alignment: start;
+                    FilterChip {
+                        text: "Все";
+                        active: root.kp-fact-filter == "ALL";
+                        clicked => { root.kp-fact-filter = "ALL"; }
+                    }
+                    FilterChip {
+                        text: "Факты";
+                        active: root.kp-fact-filter == "FACT";
+                        clicked => { root.kp-fact-filter = "FACT"; }
+                    }
+                    FilterChip {
+                        text: "Киноляпы";
+                        active: root.kp-fact-filter == "BLOOPER";
+                        clicked => { root.kp-fact-filter = "BLOOPER"; }
+                    }
+                }
+
+                for fact[fidx] in root.detail-kp-facts: Rectangle {
+                    visible: root.kp-fact-filter == "ALL" || root.kp-fact-filter == fact.kind;
+                    height: (root.kp-fact-filter == "ALL" || root.kp-fact-filter == fact.kind) ? fact_vl.preferred-height : 0px;
+                    border-radius: 0.75 * AdaptiveMetrics.em;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: fact.spoiler && !fact.revealed ? #ef444440 : Theme.border;
+                    clip: true;
+
+                    fact_vl := VerticalLayout {
+                        padding: 0.85 * AdaptiveMetrics.em;
+                        spacing: 0.45 * AdaptiveMetrics.em;
+
+                        HorizontalLayout {
+                            spacing: 0.45 * AdaptiveMetrics.em;
+                            alignment: start;
+                            Rectangle {
+                                height: 1.4 * AdaptiveMetrics.em;
+                                width: kind_t.preferred-width + 0.9 * AdaptiveMetrics.em;
+                                border-radius: 0.35 * AdaptiveMetrics.em;
+                                background: fact.kind == "BLOOPER" ? #e8742428 : #3b82f628;
+                                kind_t := Text {
+                                    text: fact.kind == "BLOOPER" ? "КИНОЛЯП" : "ФАКТ";
+                                    color: fact.kind == "BLOOPER" ? Theme.accent : #60a5fa;
+                                    font-size: 0.68 * AdaptiveMetrics.em;
+                                    font-weight: 800;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            if fact.spoiler: Rectangle {
+                                height: 1.4 * AdaptiveMetrics.em;
+                                width: sp_t.preferred-width + 0.9 * AdaptiveMetrics.em;
+                                border-radius: 0.35 * AdaptiveMetrics.em;
+                                background: #ef444428;
+                                sp_t := Text {
+                                    text: "СПОЙЛЕР";
+                                    color: #f87171;
+                                    font-size: 0.68 * AdaptiveMetrics.em;
+                                    font-weight: 800;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        if !fact.spoiler || fact.revealed: Text {
+                            text: fact.text;
+                            color: Theme.text;
+                            font-size: AdaptiveMetrics.font-body;
+                            wrap: word-wrap;
+                        }
+
+                        if fact.spoiler && !fact.revealed: HorizontalLayout {
+                            spacing: gap;
+                            alignment: start;
+                            Text {
+                                text: "Текст скрыт, так как содержит спойлер.";
+                                color: Theme.text-muted;
+                                font-size: AdaptiveMetrics.font-body;
+                                vertical-alignment: center;
+                            }
+                            GhostButton {
+                                text: "Показать спойлер";
+                                height: AdaptiveMetrics.btn-h-sm;
+                                border-radius: self.height / 2;
+                                clicked => { root.reveal-kp-fact(fidx); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // TAB: STILLS & POSTERS
+            if root.kp-tab == "images" && root.detail-kp-images.length > 0: VerticalLayout {
+                spacing: gap * 0.75;
+                for ridx in 8: HorizontalLayout {
+                    property <int> cols: AdaptiveMetrics.is-compact ? 2 : 4;
+                    property <length> img-w: (avail-w - (cols - 1) * gap) / cols;
+                    visible: ridx * cols < root.detail-kp-images.length;
+                    height: ridx * cols < root.detail-kp-images.length ? (img-w * 0.58 + gap) : 0px;
+                    padding-bottom: ridx * cols < root.detail-kp-images.length ? gap : 0px;
+                    spacing: gap;
+                    alignment: start;
+
+                    for col in cols: Rectangle {
+                        property <int> idx: ridx * cols + col;
+                        visible: idx < root.detail-kp-images.length;
+                        width: idx < root.detail-kp-images.length ? img-w : 0px;
+                        height: idx < root.detail-kp-images.length ? (img-w * 0.58) : 0px;
+                        border-radius: 0.65 * AdaptiveMetrics.em;
+                        background: Theme.surface;
+                        border-width: 1px;
+                        border-color: img_ta.has-hover ? Theme.accent : Theme.border;
+                        clip: true;
+
+                        if idx < root.detail-kp-images.length: Image {
+                            source: root.detail-kp-images[idx].img;
+                            width: 100%;
+                            height: 100%;
+                            image-fit: cover;
+                        }
+                        if idx < root.detail-kp-images.length: Rectangle {
+                            x: 0.45 * AdaptiveMetrics.em;
+                            y: parent.height - self.height - 0.45 * AdaptiveMetrics.em;
+                            width: img_lbl.preferred-width + 0.8 * AdaptiveMetrics.em;
+                            height: 1.35 * AdaptiveMetrics.em;
+                            border-radius: 0.35 * AdaptiveMetrics.em;
+                            background: #000000B0;
+                            img_lbl := Text {
+                                text: root.detail-kp-images[idx].kind == "POSTER" ? "Постер" : "Кадр";
+                                color: #FFFFFF;
+                                font-size: 0.68 * AdaptiveMetrics.em;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        img_ta := TouchArea {
+                            enabled: idx < root.detail-kp-images.length;
+                            mouse-cursor: pointer;
+                            clicked => { root.open-kp-image(idx); }
+                        }
+                    }
+                }
+            }
+
+            // TAB: SEQUELS & PREQUELS
+            if root.kp-tab == "sequels" && root.detail-kp-sequels.length > 0: CinemaRow {
+                items: root.detail-kp-sequels;
+                card-clicked(sim) => { root.open-card(sim); }
+            }
+
+            // TAB: AWARDS
+            if root.kp-tab == "awards" && root.detail-kp-awards.length > 0: VerticalLayout {
+                spacing: gap * 0.7;
+                for aw in root.detail-kp-awards: Rectangle {
+                    height: aw_vl.preferred-height;
+                    border-radius: 0.75 * AdaptiveMetrics.em;
+                    background: aw.win ? #f5b94214 : Theme.surface;
+                    border-width: 1px;
+                    border-color: aw.win ? #f5b94260 : Theme.border;
+
+                    aw_vl := VerticalLayout {
+                        padding: 0.85 * AdaptiveMetrics.em;
+                        spacing: 0.35 * AdaptiveMetrics.em;
+
+                        HorizontalLayout {
+                            spacing: 0.6 * AdaptiveMetrics.em;
+                            alignment: space-between;
+
+                            HorizontalLayout {
+                                spacing: 0.55 * AdaptiveMetrics.em;
+                                horizontal-stretch: 1;
+                                KpAwardIcon {
+                                    kind: aw.icon-kind;
+                                    icon-color: #f5b942;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                                Text {
+                                    text: aw.name + (aw.year > 0 ? " (" + aw.year + ")" : "");
+                                    color: Theme.text;
+                                    font-size: AdaptiveMetrics.font-body;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+
+                            Rectangle {
+                                height: 1.5 * AdaptiveMetrics.em;
+                                width: aw_tag_hl.preferred-width + 0.9 * AdaptiveMetrics.em;
+                                border-radius: self.height / 2;
+                                background: aw.win ? #f5b94228 : #FFFFFF12;
+                                aw_tag_hl := HorizontalLayout {
+                                    padding-left: 0.45 * AdaptiveMetrics.em;
+                                    padding-right: 0.45 * AdaptiveMetrics.em;
+                                    spacing: 0.3 * AdaptiveMetrics.em;
+                                    alignment: center;
+                                    if aw.win: KpAwardIcon {
+                                        kind: "trophy";
+                                        icon-color: #f5b942;
+                                        width: 0.8 * AdaptiveMetrics.em;
+                                        height: 0.8 * AdaptiveMetrics.em;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                    Text {
+                                        text: aw.win ? "Победа" : "Номинация";
+                                        color: aw.win ? #f5b942 : Theme.text-secondary;
+                                        font-size: 0.72 * AdaptiveMetrics.em;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+
+                        if aw.nomination != "": Text {
+                            text: aw.nomination;
+                            color: Theme.text-secondary;
+                            font-size: AdaptiveMetrics.font-small;
+                            wrap: word-wrap;
                         }
                     }
                 }

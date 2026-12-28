@@ -330,7 +330,13 @@ where
     if let Some(parent) = dest.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let mut resp = client
+    let dl_client = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .read_timeout(std::time::Duration::from_secs(30))
+        .build()
+        .unwrap_or_else(|_| client.clone());
+
+    let mut resp = dl_client
         .get(url)
         .header("User-Agent", "Kinolampa-Updater")
         .send()

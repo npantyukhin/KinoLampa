@@ -33,6 +33,7 @@ pub struct AppConfig {
     pub seen_news_ids: Vec<String>,
     pub log_level: String,
     pub auto_report_crashes: bool,
+    pub low_memory_mode: bool,
 }
 
 pub fn default_jacred_urls() -> Vec<String> {
@@ -76,6 +77,7 @@ impl Default for AppConfig {
             seen_news_ids: Vec::new(),
             log_level: "info".to_string(),
             auto_report_crashes: true,
+            low_memory_mode: false,
         }
     }
 }

@@ -507,27 +507,32 @@ fn from_tv_card(d: &TvCardData) -> MediaCard {
     }
 }
 
-fn thumb_url(u: &str) -> String {
+fn thumb_url(u: &str, low_mem: bool) -> String {
     let mut s = if u.contains("image.tmdb.org") {
         u.replace("https://image.tmdb.org/", "https://nl.imagetmdb.com/")
     } else {
         u.to_string()
     };
-    s = s.replace("/t/p/w1280/", "/t/p/w300/")
-        .replace("/t/p/w780/", "/t/p/w300/")
-        .replace("/t/p/w500/", "/t/p/w300/")
-        .replace("/t/p/original/", "/t/p/w300/");
+    let target = if low_mem { "/t/p/w300/" } else { "/t/p/w500/" };
+    s = s.replace("/t/p/w1280/", target)
+        .replace("/t/p/w780/", target)
+        .replace("/t/p/w500/", target)
+        .replace("/t/p/original/", target);
     s
 }
 
-fn hero_url(u: &str) -> String {
+fn hero_url(u: &str, low_mem: bool) -> String {
     let mut s = if u.contains("image.tmdb.org") {
         u.replace("https://image.tmdb.org/", "https://nl.imagetmdb.com/")
     } else {
         u.to_string()
     };
-    s = s.replace("/t/p/w1280/", "/t/p/w780/")
-        .replace("/t/p/original/", "/t/p/w780/");
+    if low_mem {
+        s = s.replace("/t/p/w1280/", "/t/p/w780/")
+            .replace("/t/p/original/", "/t/p/w780/");
+    } else {
+        s = s.replace("/t/p/original/", "/t/p/w1280/");
+    }
     s
 }
 
@@ -539,22 +544,33 @@ async fn fetch_images_batch_sized(
 ) -> HashMap<String, SharedPixelBuffer<Rgba8Pixel>> {
     let mut out = HashMap::new();
     let mut to_fetch = Vec::new();
-    let max_dim: u32 = if is_hero { 780 } else { 360 };
-    let img_dir = {
+    let (low_mem, img_dir) = {
         let st = state.lock().unwrap();
+        let lm = st.cfg.low_memory_mode;
         let dir = st.root.join("cache").join("images");
         for u in urls {
             if u.is_empty() {
                 continue;
             }
-            let cache_key = if is_hero { format!("h:{u}") } else { format!("t:{u}") };
+            let cache_key = match (is_hero, lm) {
+                (true, true) => format!("hl:{u}"),
+                (true, false) => format!("hh:{u}"),
+                (false, true) => format!("tl:{u}"),
+                (false, false) => format!("th:{u}"),
+            };
             if let Some(buf) = st.img_cache.get(&cache_key) {
                 out.insert(u, buf.clone());
             } else if !to_fetch.contains(&u) {
                 to_fetch.push(u);
             }
         }
-        dir
+        (lm, dir)
+    };
+    let max_dim: u32 = match (is_hero, low_mem) {
+        (true, true) => 780,
+        (true, false) => 1280,
+        (false, true) => 360,
+        (false, false) => 560,
     };
     let _ = std::fs::create_dir_all(&img_dir);
 
@@ -566,7 +582,7 @@ async fn fetch_images_batch_sized(
         let dir_c = img_dir.clone();
         handles.push(tokio::spawn(async move {
             let _permit = s.acquire().await.ok()?;
-            let req_url = if is_hero { hero_url(&u) } else { thumb_url(&u) };
+            let req_url = if is_hero { hero_url(&u, low_mem) } else { thumb_url(&u, low_mem) };
             let disk_path = dir_c.join(format!("{}.img", url_hash_hex(&req_url)));
             let bytes = if let Ok(cached_bytes) = std::fs::read(&disk_path) {
                 if !cached_bytes.is_empty() {
@@ -622,7 +638,12 @@ async fn fetch_images_batch_sized(
                 if st.img_cache.len() > 60 {
                     st.img_cache.clear();
                 }
-                let cache_key = if is_hero { format!("h:{u}") } else { format!("t:{u}") };
+                let cache_key = match (is_hero, low_mem) {
+                    (true, true) => format!("hl:{u}"),
+                    (true, false) => format!("hh:{u}"),
+                    (false, true) => format!("tl:{u}"),
+                    (false, false) => format!("th:{u}"),
+                };
                 st.img_cache.insert(cache_key, buf.clone());
             }
             out.insert(u, buf);
@@ -756,8 +777,10 @@ fn open_external_player_android(
 fn grid_page_size(win: &TvMainWindow) -> usize {
     if win.global::<AdaptiveMetrics>().get_is_compact() {
         20
-    } else {
+    } else if win.get_cfg_low_memory() {
         4
+    } else {
+        10
     }
 }
 
@@ -765,6 +788,7 @@ fn show_grid_page(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, page: usize) 
     let weak = win.as_weak();
     let st_arc = Arc::clone(state);
     let is_compact = win.global::<AdaptiveMetrics>().get_is_compact();
+    let append_mode = is_compact || !win.get_cfg_low_memory();
     let page_sz = grid_page_size(win);
     let (rt_handle, client, lib_snap, slice, has_prev, has_next, title_str, reset_scroll) = {
         let mut st = st_arc.lock().unwrap();
@@ -772,14 +796,14 @@ fn show_grid_page(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, page: usize) 
         let max_page = if total == 0 { 0 } else { (total - 1) / page_sz };
         let p = page.min(max_page);
         st.grid_page = p;
-        let start = if is_compact { 0 } else { p * page_sz };
+        let start = if append_mode { 0 } else { p * page_sz };
         let end = ((p + 1) * page_sz).min(total);
         let slice = if start < total {
             st.grid_all[start..end].to_vec()
         } else {
             Vec::new()
         };
-        let t = if !is_compact && p > 0 {
+        let t = if !append_mode && p > 0 {
             format!("{}  •  Стр. {}", st.grid_base_title, p + 1)
         } else {
             st.grid_base_title.clone()
@@ -790,17 +814,17 @@ fn show_grid_page(win: &TvMainWindow, state: &Arc<Mutex<TvState>>, page: usize) 
             st.client.clone(),
             st.lib.clone(),
             slice,
-            !is_compact && p > 0,
+            !append_mode && p > 0,
             has_next,
             t,
-            !is_compact || p == 0,
+            !append_mode || p == 0,
         )
     };
     win.set_grid_title(SharedString::from(title_str.as_str()));
     win.set_grid_has_prev(has_prev);
     win.set_grid_has_next(has_next);
-    win.set_tv_grid_idx(0);
     if reset_scroll {
+        win.set_tv_grid_idx(0);
         win.set_mob_grid_scroll_y(0.0);
     }
     let pre: Vec<TvCardData> = slice
@@ -1292,6 +1316,7 @@ pub fn android_main(app: AndroidApp) {
     win.set_cfg_player_pkg(SharedString::from(cfg.android_player_pkg.as_str()));
     win.set_cfg_log_level(SharedString::from(cfg.log_level.as_str()));
     win.set_cfg_auto_report(cfg.auto_report_crashes);
+    win.set_cfg_low_memory(cfg.low_memory_mode);
     if cfg.auto_report_crashes {
         let st_c = Arc::clone(&state);
         let (rt_c, cli_c, root_c) = {
@@ -2367,6 +2392,15 @@ pub fn android_main(app: AndroidApp) {
             w.set_detail_rec_error(SharedString::default());
             w.set_detail_rec_has_prev(false);
             w.set_detail_rec_has_next(false);
+            w.set_detail_kp_awards(ModelRc::default());
+            w.set_detail_kp_wins(0);
+            w.set_detail_kp_noms(0);
+            w.set_detail_kp_facts(ModelRc::default());
+            w.set_detail_kp_images(ModelRc::default());
+            w.set_detail_kp_sequels(ModelRc::default());
+            w.set_detail_kp_tab(SharedString::from("info"));
+            w.set_detail_kp_fact_filter(SharedString::from("ALL"));
+            w.set_kp_lightbox_idx(-1);
 
             let mc = from_tv_card(&card);
             let bd_url = if same_image_file(&mc.backdrop_url, &mc.poster_url) {
@@ -2410,9 +2444,10 @@ pub fn android_main(app: AndroidApp) {
             rt_handle.spawn(async move {
                 let mut resolved_id = id;
                 let mut resolved_mtype = mtype.clone();
-                if !source.is_empty()
-                    && !source.eq_ignore_ascii_case("tmdb")
-                    && !source.eq_ignore_ascii_case("cub")
+                if (resolved_id < 0
+                    || (!source.is_empty()
+                        && !source.eq_ignore_ascii_case("tmdb")
+                        && !source.eq_ignore_ascii_case("cub")))
                     && !title.is_empty()
                 {
                     if let Ok(found) = api::tmdb::search_multi(&client_c, &cfg_c, &title, 1).await {
@@ -2443,6 +2478,32 @@ pub fn android_main(app: AndroidApp) {
                     api::kinopoisk::fetch_kp_details(&client_c, &cfg_c, &eff_imdb, &eff_title, &eff_year),
                     fetch_images_batch_sized(&client_c, bd_urls, &st2, true)
                 );
+                let kp_extras = if let Some(kp_id) = kp_det.as_ref().map(|k| k.kp_id).filter(|&id| id > 0) {
+                    Some(api::kinopoisk::fetch_kp_extras(&client_c, &cfg_c, kp_id).await)
+                } else {
+                    None
+                };
+                let extra_imgs = if let Some(ref ex) = kp_extras {
+                    let mut ex_urls = Vec::new();
+                    for im in &ex.images {
+                        let u = if !im.preview_url.is_empty() { &im.preview_url } else { &im.image_url };
+                        if !u.is_empty() {
+                            ex_urls.push(u.clone());
+                        }
+                    }
+                    for sq in &ex.sequels {
+                        if !sq.poster_url.is_empty() {
+                            ex_urls.push(sq.poster_url.clone());
+                        }
+                    }
+                    if ex_urls.is_empty() {
+                        HashMap::new()
+                    } else {
+                        fetch_images_batch_sized(&client_c, ex_urls, &st2, false).await
+                    }
+                } else {
+                    HashMap::new()
+                };
                 let bd_buf = bd_imgs.get(&eff_bd).cloned();
                 if let Ok(det) = det_res {
                     let _ = slint::invoke_from_event_loop(move || {
@@ -2465,6 +2526,65 @@ pub fn android_main(app: AndroidApp) {
                             w2.set_detail_genres(SharedString::from(det.genres.join(", ")));
                             if let Some(kp) = kp_det.and_then(|k| k.rating_kp) {
                                 w2.set_detail_kp_rating(SharedString::from(format!("{kp:.1}")));
+                            }
+                            if let Some(ex) = kp_extras {
+                                let aw_list: Vec<TvKpAwardData> = ex
+                                    .awards
+                                    .iter()
+                                    .map(|a| TvKpAwardData {
+                                        name: SharedString::from(a.name.as_str()),
+                                        win: a.win,
+                                        year: a.year,
+                                        nomination: SharedString::from(a.nomination.as_str()),
+                                        icon_kind: SharedString::from(api::kinopoisk::award_icon_kind(&a.name)),
+                                    })
+                                    .collect();
+                                let f_list: Vec<TvKpFactData> = ex
+                                    .facts
+                                    .iter()
+                                    .map(|f| TvKpFactData {
+                                        text: SharedString::from(f.text.as_str()),
+                                        kind: SharedString::from(f.kind.as_str()),
+                                        spoiler: f.spoiler,
+                                        revealed: !f.spoiler,
+                                    })
+                                    .collect();
+                                let i_list: Vec<TvKpImageData> = ex
+                                    .images
+                                    .iter()
+                                    .map(|im| {
+                                        let u = if !im.preview_url.is_empty() { &im.preview_url } else { &im.image_url };
+                                        let loaded = extra_imgs.get(u).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                                        TvKpImageData {
+                                            image_url: SharedString::from(im.image_url.as_str()),
+                                            preview_url: SharedString::from(im.preview_url.as_str()),
+                                            kind: SharedString::from(im.kind.as_str()),
+                                            img: loaded,
+                                        }
+                                    })
+                                    .collect();
+                                let s_list: Vec<TvCardData> = ex
+                                    .sequels
+                                    .iter()
+                                    .map(|sq| {
+                                        let sp = extra_imgs.get(&sq.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                                        let mc = MediaCard {
+                                            id: -(sq.kp_id.max(1)),
+                                            media_type: "movie".to_string(),
+                                            title: sq.title.clone(),
+                                            year: sq.relation.clone(),
+                                            poster_url: sq.poster_url.clone(),
+                                            ..Default::default()
+                                        };
+                                        to_tv_card(&mc, sp, Image::default())
+                                    })
+                                    .collect();
+                                w2.set_detail_kp_wins(ex.wins_count);
+                                w2.set_detail_kp_noms(ex.noms_count);
+                                w2.set_detail_kp_awards(ModelRc::new(VecModel::from(aw_list)));
+                                w2.set_detail_kp_facts(ModelRc::new(VecModel::from(f_list)));
+                                w2.set_detail_kp_images(ModelRc::new(VecModel::from(i_list)));
+                                w2.set_detail_kp_sequels(ModelRc::new(VecModel::from(s_list)));
                             }
                             if !det.seasons.is_empty() {
                                 let (sel_s, sel_e, watched) = {
@@ -2504,6 +2624,58 @@ pub fn android_main(app: AndroidApp) {
                     });
                 }
             });
+        });
+    }
+
+    // Reveal KP spoiler fact & open KP image lightbox
+    {
+        let weak = win.as_weak();
+        win.on_reveal_kp_fact(move |idx| {
+            let Some(w) = weak.upgrade() else { return };
+            let model = w.get_detail_kp_facts();
+            let i = idx as usize;
+            if let Some(mut item) = model.row_data(i) {
+                item.revealed = true;
+                model.set_row_data(i, item);
+            }
+        });
+    }
+    {
+        let weak = win.as_weak();
+        let st_arc = Arc::clone(&state);
+        win.on_open_kp_image(move |idx| {
+            let Some(w) = weak.upgrade() else { return };
+            let model = w.get_detail_kp_images();
+            let i = idx as usize;
+            if let Some(item) = model.row_data(i) {
+                let total = model.row_count();
+                let kind_lbl = if item.kind == "POSTER" { "Постер" } else { "Кадр" };
+                w.set_kp_lightbox_idx(idx);
+                w.set_kp_lightbox_image(item.img.clone());
+                w.set_kp_lightbox_label(SharedString::from(format!("{kind_lbl} {} из {total}", i + 1)));
+
+                let full_url = item.image_url.to_string();
+                if !full_url.is_empty() {
+                    let weak2 = weak.clone();
+                    let st2 = Arc::clone(&st_arc);
+                    let (rt_handle, client_c) = {
+                        let st = st_arc.lock().unwrap();
+                        (st.rt.handle().clone(), st.client.clone())
+                    };
+                    rt_handle.spawn(async move {
+                        let imgs = fetch_images_batch_sized(&client_c, vec![full_url.clone()], &st2, true).await;
+                        if let Some(buf) = imgs.get(&full_url).cloned() {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(w2) = weak2.upgrade() {
+                                    if w2.get_kp_lightbox_idx() == idx {
+                                        w2.set_kp_lightbox_image(Image::from_rgba8(buf));
+                                    }
+                                }
+                            });
+                        }
+                    });
+                }
+            }
         });
     }
 
@@ -2877,17 +3049,38 @@ pub fn android_main(app: AndroidApp) {
                     let items = res.items;
                     let best = items
                         .iter()
+                        .filter(|t| api::jacred::torrent_matches_media(&t.title, &title, &orig, &year))
                         .find(|t| t.seeders > 0 && t.quality.eq_ignore_ascii_case("1080p"))
-                        .or_else(|| items.iter().find(|t| t.seeders > 0))
-                        .or_else(|| items.first())
+                        .or_else(|| {
+                            items
+                                .iter()
+                                .filter(|t| api::jacred::torrent_matches_media(&t.title, &title, &orig, &year))
+                                .find(|t| t.seeders > 0)
+                        })
                         .cloned();
                     let Some(tor) = best else {
-                        let _ = slint::invoke_from_event_loop(move || {
-                            if let Some(w2) = weak2.upgrade() {
-                                w2.set_launch_status(SharedString::default());
-                                w2.set_status_banner(SharedString::from("Раздачи не найдены"));
-                            }
-                        });
+                        if !items.is_empty() {
+                            st2.lock().unwrap().current_torrents = items;
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(w2) = weak2.upgrade() {
+                                    w2.set_launch_status(SharedString::default());
+                                    w2.set_torrents_loading(false);
+                                    w2.set_show_torrents(true);
+                                    let flt = w2.get_torrent_filter();
+                                    w2.invoke_filter_torrents(flt);
+                                    w2.set_status_banner(SharedString::from(
+                                        "Нет точного совпадения — выберите раздачу вручную",
+                                    ));
+                                }
+                            });
+                        } else {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(w2) = weak2.upgrade() {
+                                    w2.set_launch_status(SharedString::default());
+                                    w2.set_status_banner(SharedString::from("Раздачи не найдены"));
+                                }
+                            });
+                        }
                         return;
                     };
                     (tor.magnet, tor.title)
@@ -3260,6 +3453,7 @@ pub fn android_main(app: AndroidApp) {
                 st.cfg.android_player_pkg = w.get_cfg_player_pkg().to_string().trim().to_string();
                 st.cfg.log_level = w.get_cfg_log_level().to_string();
                 st.cfg.auto_report_crashes = w.get_cfg_auto_report();
+                st.cfg.low_memory_mode = w.get_cfg_low_memory();
                 kinolampa_core::logger::set_level(if st.cfg.log_level.eq_ignore_ascii_case("debug") {
                     kinolampa_core::logger::LogLevel::Debug
                 } else {

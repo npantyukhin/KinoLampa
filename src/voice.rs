@@ -354,13 +354,13 @@ where
         if cancel.load(Ordering::Relaxed) {
             break;
         }
-        if started.elapsed() > Duration::from_secs(12) {
+        if started.elapsed() > Duration::from_secs(20) {
             break;
         }
-        if !heard_speech && started.elapsed() > Duration::from_secs(6) {
+        if !heard_speech && started.elapsed() > Duration::from_secs(7) {
             break;
         }
-        if heard_speech && last_voice.elapsed() > Duration::from_millis(1200) {
+        if heard_speech && last_voice.elapsed() > Duration::from_millis(2500) {
             break;
         }
 

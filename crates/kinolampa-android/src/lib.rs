@@ -1647,6 +1647,18 @@ pub fn android_main(app: AndroidApp) {
                 "search" => {
                     w.set_tv_search_zone(0);
                     w.set_tv_search_btn(0);
+                    w.set_ai_error(SharedString::default());
+                    w.set_ai_loading(false);
+                    w.set_grid_title(SharedString::from("Поиск"));
+                    w.set_grid_items(ModelRc::default());
+                    w.set_grid_has_prev(false);
+                    w.set_grid_has_next(false);
+                    w.set_tv_grid_idx(0);
+                    w.set_mob_grid_scroll_y(0.0);
+                    let mut st = st_arc.lock().unwrap();
+                    st.grid_all.clear();
+                    st.grid_kind.clear();
+                    st.grid_api_exhausted = true;
                 }
                 "ai_search" => {
                     w.set_tv_search_zone(0);
@@ -1657,6 +1669,12 @@ pub fn android_main(app: AndroidApp) {
                     w.set_grid_items(ModelRc::default());
                     w.set_grid_has_prev(false);
                     w.set_grid_has_next(false);
+                    w.set_tv_grid_idx(0);
+                    w.set_mob_grid_scroll_y(0.0);
+                    let mut st = st_arc.lock().unwrap();
+                    st.grid_all.clear();
+                    st.grid_kind.clear();
+                    st.grid_api_exhausted = true;
                 }
                 _ => {}
             }

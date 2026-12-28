@@ -826,6 +826,9 @@ export component TvMainWindow inherits Window {
     in-out property <int> tv-detail-zone: 0; // 0 = action buttons, 1 = seasons, 2 = episodes, 3 = top tabs
     in-out property <int> detail-tab: 0; // 0 = О фильме/сериале, 1 = Сезоны и серии, 2 = Детали
     in-out property <int> tv-detail-tab-idx: 0; // 0..3 top bar cursor
+    in-out property <int> tv-kp-subtab-idx: 0; // 0=info, 1=facts, 2=images, 3=sequels, 4=awards
+    in-out property <int> tv-kp-filter-idx: 0; // 0=ALL, 1=FACT, 2=BLOOPER
+    in-out property <int> tv-kp-item-idx: 0;
     in-out property <int> tv-season-idx: 0;
     in-out property <int> tv-ep-idx: 0;
     in-out property <int> tv-tor-zone: 1; // 0 = quality row, 1 = torrent list, 2 = server+filter row, 3 = close
@@ -1005,6 +1008,29 @@ export component TvMainWindow inherits Window {
     callback check-updates();
     callback install-update();
 
+    pure function has-kp-extras() -> bool {
+        return root.detail-kp-facts.length > 0 || root.detail-kp-images.length > 0 || root.detail-kp-sequels.length > 0 || root.detail-kp-awards.length > 0;
+    }
+
+    pure function has-kp-subtab(idx: int) -> bool {
+        if (idx == 0) { return true; }
+        if (idx == 1) { return root.detail-kp-facts.length > 0; }
+        if (idx == 2) { return root.detail-kp-images.length > 0; }
+        if (idx == 3) { return root.detail-kp-sequels.length > 0; }
+        if (idx == 4) { return root.detail-kp-awards.length > 0; }
+        return false;
+    }
+
+    function apply-kp-subtab(idx: int) {
+        root.tv-kp-subtab-idx = idx;
+        root.tv-kp-item-idx = 0;
+        if (idx == 0) { root.detail-kp-tab = "info"; }
+        else if (idx == 1) { root.detail-kp-tab = "facts"; }
+        else if (idx == 2) { root.detail-kp-tab = "images"; }
+        else if (idx == 3) { root.detail-kp-tab = "sequels"; }
+        else if (idx == 4) { root.detail-kp-tab = "awards"; }
+    }
+
     function activate-nav(idx: int) {
         root.tv-del-focus = false;
         if (idx == 0) { root.navigate("home"); }
@@ -1037,6 +1063,10 @@ export component TvMainWindow inherits Window {
 
             // Back / Escape
             if (ev.text == Key.Escape || ev.text == Key.Back) {
+                if (root.kp-lightbox-idx >= 0) {
+                    root.kp-lightbox-idx = -1;
+                    return accept;
+                }
                 if (root.show-cub-profiles) {
                     root.show-cub-profiles = false;
                     return accept;
@@ -1083,6 +1113,23 @@ export component TvMainWindow inherits Window {
                     root.request-back-exit();
                 } else {
                     root.exit-app();
+                }
+                return accept;
+            }
+
+            // Lightbox D-pad
+            if (root.kp-lightbox-idx >= 0) {
+                if (ev.text == Key.LeftArrow && root.kp-lightbox-idx > 0) {
+                    root.open-kp-image(root.kp-lightbox-idx - 1);
+                    return accept;
+                }
+                if (ev.text == Key.RightArrow && root.kp-lightbox-idx + 1 < root.detail-kp-images.length) {
+                    root.open-kp-image(root.kp-lightbox-idx + 1);
+                    return accept;
+                }
+                if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                    root.kp-lightbox-idx = -1;
+                    return accept;
                 }
                 return accept;
             }
@@ -1745,6 +1792,7 @@ export component TvMainWindow inherits Window {
                     if (ev.text == Key.DownArrow) {
                         if (root.detail-tab == 0) { root.tv-detail-zone = 0; }
                         else if (root.detail-tab == 1) { root.tv-detail-zone = 1; }
+                        else if (root.detail-tab == 2 && root.has-kp-extras()) { root.tv-detail-zone = 6; }
                         else if (root.detail-tab == 3 && root.detail-rec-items.length > 0) { root.tv-detail-zone = 4; root.tv-rec-idx = 0; }
                         return accept;
                     }
@@ -1754,9 +1802,186 @@ export component TvMainWindow inherits Window {
                         } else {
                             root.detail-tab = root.tv-detail-tab-idx;
                             if (root.detail-tab == 1) { root.tv-detail-zone = 1; }
+                            if (root.detail-tab == 2) { root.apply-kp-subtab(0); }
                             if (root.detail-tab == 3) { root.load-ai-recommend(); }
                         }
                         return accept;
+                    }
+                } else if (root.tv-detail-zone == 5) {
+                    // Awards pill on Tab 0
+                    if (ev.text == Key.UpArrow) {
+                        root.tv-detail-zone = 3;
+                        root.tv-detail-tab-idx = 0;
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow) {
+                        root.tv-detail-zone = 0;
+                        return accept;
+                    }
+                    if (ev.text == Key.LeftArrow && !AdaptiveMetrics.is-compact) {
+                        root.tv-zone = 0;
+                        root.sidebar-expanded = true;
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        root.detail-tab = 2;
+                        root.tv-detail-tab-idx = 2;
+                        root.apply-kp-subtab(4);
+                        root.tv-detail-zone = 6;
+                        return accept;
+                    }
+                } else if (root.tv-detail-zone == 6) {
+                    // Tab 2 KP sub-tabs: 0=Описание, 1=Факты, 2=Кадры, 3=Связанные, 4=Награды
+                    if (ev.text == Key.UpArrow) {
+                        root.tv-detail-zone = 3;
+                        root.tv-detail-tab-idx = 2;
+                        return accept;
+                    }
+                    if (ev.text == Key.LeftArrow) {
+                        if (root.tv-kp-subtab-idx == 4 && root.has-kp-subtab(3)) { root.apply-kp-subtab(3); }
+                        else if (root.tv-kp-subtab-idx >= 3 && root.has-kp-subtab(2)) { root.apply-kp-subtab(2); }
+                        else if (root.tv-kp-subtab-idx >= 2 && root.has-kp-subtab(1)) { root.apply-kp-subtab(1); }
+                        else if (root.tv-kp-subtab-idx >= 1) { root.apply-kp-subtab(0); }
+                        else if (!AdaptiveMetrics.is-compact) { root.tv-zone = 0; root.sidebar-expanded = true; }
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow) {
+                        if (root.tv-kp-subtab-idx <= 0 && root.has-kp-subtab(1)) { root.apply-kp-subtab(1); }
+                        else if (root.tv-kp-subtab-idx <= 1 && root.has-kp-subtab(2)) { root.apply-kp-subtab(2); }
+                        else if (root.tv-kp-subtab-idx <= 2 && root.has-kp-subtab(3)) { root.apply-kp-subtab(3); }
+                        else if (root.tv-kp-subtab-idx <= 3 && root.has-kp-subtab(4)) { root.apply-kp-subtab(4); }
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow) {
+                        root.tv-kp-item-idx = 0;
+                        if (root.detail-kp-tab == "facts" && root.detail-kp-facts.length > 0) {
+                            root.tv-detail-zone = 8;
+                        } else if ((root.detail-kp-tab == "images" && root.detail-kp-images.length > 0)
+                                || (root.detail-kp-tab == "sequels" && root.detail-kp-sequels.length > 0)
+                                || (root.detail-kp-tab == "awards" && root.detail-kp-awards.length > 0)) {
+                            root.tv-detail-zone = 7;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        root.apply-kp-subtab(root.tv-kp-subtab-idx);
+                        return accept;
+                    }
+                } else if (root.tv-detail-zone == 8) {
+                    // Tab 2 Facts filter chips: 0=ALL, 1=FACT, 2=BLOOPER
+                    if (ev.text == Key.UpArrow) {
+                        root.tv-detail-zone = 6;
+                        return accept;
+                    }
+                    if (ev.text == Key.LeftArrow) {
+                        if (root.tv-kp-filter-idx > 0) {
+                            root.tv-kp-filter-idx -= 1;
+                            root.detail-kp-fact-filter = root.tv-kp-filter-idx == 0 ? "ALL" : (root.tv-kp-filter-idx == 1 ? "FACT" : "BLOOPER");
+                        } else if (!AdaptiveMetrics.is-compact) {
+                            root.tv-zone = 0;
+                            root.sidebar-expanded = true;
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.RightArrow) {
+                        if (root.tv-kp-filter-idx < 2) {
+                            root.tv-kp-filter-idx += 1;
+                            root.detail-kp-fact-filter = root.tv-kp-filter-idx == 0 ? "ALL" : (root.tv-kp-filter-idx == 1 ? "FACT" : "BLOOPER");
+                        }
+                        return accept;
+                    }
+                    if (ev.text == Key.DownArrow || ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                        if (root.detail-kp-facts.length > 0) {
+                            root.tv-detail-zone = 7;
+                            root.tv-kp-item-idx = 0;
+                        }
+                        return accept;
+                    }
+                } else if (root.tv-detail-zone == 7) {
+                    // Tab 2 KP content navigation (facts, images, sequels, awards)
+                    if (root.detail-kp-tab == "images") {
+                        if (ev.text == Key.LeftArrow) {
+                            if (mod(root.tv-kp-item-idx, 4) > 0) { root.tv-kp-item-idx -= 1; }
+                            else if (!AdaptiveMetrics.is-compact) { root.tv-zone = 0; root.sidebar-expanded = true; }
+                            return accept;
+                        }
+                        if (ev.text == Key.RightArrow) {
+                            if (root.tv-kp-item-idx + 1 < root.detail-kp-images.length && mod(root.tv-kp-item-idx, 4) < 3) {
+                                root.tv-kp-item-idx += 1;
+                            }
+                            return accept;
+                        }
+                        if (ev.text == Key.UpArrow) {
+                            if (root.tv-kp-item-idx >= 4) { root.tv-kp-item-idx -= 4; }
+                            else { root.tv-detail-zone = 6; }
+                            return accept;
+                        }
+                        if (ev.text == Key.DownArrow) {
+                            if (root.tv-kp-item-idx + 4 < root.detail-kp-images.length) { root.tv-kp-item-idx += 4; }
+                            return accept;
+                        }
+                        if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                            if (root.tv-kp-item-idx < root.detail-kp-images.length) {
+                                root.open-kp-image(root.tv-kp-item-idx);
+                            }
+                            return accept;
+                        }
+                    } else if (root.detail-kp-tab == "sequels") {
+                        if (ev.text == Key.UpArrow) {
+                            root.tv-detail-zone = 6;
+                            return accept;
+                        }
+                        if (ev.text == Key.LeftArrow) {
+                            if (root.tv-kp-item-idx > 0) { root.tv-kp-item-idx -= 1; }
+                            else if (!AdaptiveMetrics.is-compact) { root.tv-zone = 0; root.sidebar-expanded = true; }
+                            return accept;
+                        }
+                        if (ev.text == Key.RightArrow) {
+                            if (root.tv-kp-item-idx + 1 < root.detail-kp-sequels.length) { root.tv-kp-item-idx += 1; }
+                            return accept;
+                        }
+                        if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                            if (root.tv-kp-item-idx < root.detail-kp-sequels.length) {
+                                root.open-card(root.detail-kp-sequels[root.tv-kp-item-idx]);
+                            }
+                            return accept;
+                        }
+                    } else if (root.detail-kp-tab == "facts") {
+                        if (ev.text == Key.UpArrow) {
+                            if (root.tv-kp-item-idx > 0) { root.tv-kp-item-idx -= 1; }
+                            else { root.tv-detail-zone = 8; }
+                            return accept;
+                        }
+                        if (ev.text == Key.DownArrow) {
+                            if (root.tv-kp-item-idx + 1 < root.detail-kp-facts.length) { root.tv-kp-item-idx += 1; }
+                            return accept;
+                        }
+                        if (ev.text == Key.LeftArrow && !AdaptiveMetrics.is-compact) {
+                            root.tv-zone = 0;
+                            root.sidebar-expanded = true;
+                            return accept;
+                        }
+                        if (ev.text == Key.Return || ev.text == "\n" || ev.text == " ") {
+                            if (root.tv-kp-item-idx < root.detail-kp-facts.length) {
+                                root.reveal-kp-fact(root.tv-kp-item-idx);
+                            }
+                            return accept;
+                        }
+                    } else if (root.detail-kp-tab == "awards") {
+                        if (ev.text == Key.UpArrow) {
+                            if (root.tv-kp-item-idx > 0) { root.tv-kp-item-idx -= 1; }
+                            else { root.tv-detail-zone = 6; }
+                            return accept;
+                        }
+                        if (ev.text == Key.DownArrow) {
+                            if (root.tv-kp-item-idx + 1 < root.detail-kp-awards.length) { root.tv-kp-item-idx += 1; }
+                            return accept;
+                        }
+                        if (ev.text == Key.LeftArrow && !AdaptiveMetrics.is-compact) {
+                            root.tv-zone = 0;
+                            root.sidebar-expanded = true;
+                            return accept;
+                        }
                     }
                 } else if (root.tv-detail-zone == 4) {
                     // AI Recommendations grid in Details
@@ -1793,8 +2018,12 @@ export component TvMainWindow inherits Window {
                     }
                 } else if (root.tv-detail-zone == 0) {
                     if (ev.text == Key.UpArrow) {
-                        root.tv-detail-zone = 3;
-                        root.tv-detail-tab-idx = 0;
+                        if (root.detail-kp-wins > 0 || root.detail-kp-noms > 0) {
+                            root.tv-detail-zone = 5;
+                        } else {
+                            root.tv-detail-zone = 3;
+                            root.tv-detail-tab-idx = 0;
+                        }
                         return accept;
                     }
                     if (ev.text == Key.LeftArrow) {
@@ -2440,7 +2669,7 @@ export component TvMainWindow inherits Window {
                     padding-top: AdaptiveMetrics.page-padding * 0.6;
                     padding-bottom: AdaptiveMetrics.page-padding * 0.6;
                     spacing: AdaptiveMetrics.gap * 0.9;
-                    alignment: root.cfg-low-memory && root.active-tab != "search" && root.active-tab != "ai_search" ? center : start;
+                    alignment: root.cfg-low-memory && root.active-tab != "search" && root.active-tab != "ai_search" ? center : stretch;
 
                         if root.active-tab == "search" || root.active-tab == "ai_search": HorizontalLayout {
                             spacing: AdaptiveMetrics.gap;
@@ -2584,7 +2813,6 @@ export component TvMainWindow inherits Window {
 
                         if !root.cfg-low-memory && ((root.active-tab != "favorites" && root.active-tab != "watch_later") || root.grid-items.length > 0): Rectangle {
                             vertical-stretch: 1;
-                            min-height: 12 * AdaptiveMetrics.em;
                             clip: true;
                             property <length> row-step: tv-card-h + AdaptiveMetrics.gap;
                             property <int> cur-row: floor(root.tv-grid-idx / 5);
@@ -2592,6 +2820,7 @@ export component TvMainWindow inherits Window {
                                 x: 0;
                                 width: parent.width;
                                 height: self.preferred-height;
+                                padding-top: 0.45 * AdaptiveMetrics.em;
                                 y: -max(0px, min(cur-row > 0 ? (cur-row - 1) * row-step : 0px, max(0px, self.preferred-height - parent.height)));
                                 animate y { duration: 180ms; easing: ease-out; }
                                 spacing: 0px;
@@ -3136,8 +3365,8 @@ export component TvMainWindow inherits Window {
                                         height: idx < root.detail-kp-images.length ? (cell-w * 0.6) : 0px;
                                         border-radius: 0.6 * AdaptiveMetrics.em;
                                         background: TvTheme.surface;
-                                        border-width: 1px;
-                                        border-color: TvTheme.border;
+                                        border-width: (root.tv-zone == 1 && root.tv-detail-zone == 7 && root.tv-kp-item-idx == idx) ? 2.5px : 1px;
+                                        border-color: (root.tv-zone == 1 && root.tv-detail-zone == 7 && root.tv-kp-item-idx == idx) ? #FFFFFF : TvTheme.border;
                                         clip: true;
                                         if idx < root.detail-kp-images.length: Image {
                                             source: root.detail-kp-images[idx].img;
@@ -3461,9 +3690,9 @@ export component TvMainWindow inherits Window {
                                 height: 1.75 * AdaptiveMetrics.em;
                                 width: tv_aw_pill_hl.preferred-width + 1.0 * AdaptiveMetrics.em;
                                 border-radius: self.height / 2;
-                                background: tv_aw_pill_ta.has-hover ? #f5b94238 : #f5b94222;
-                                border-width: 1px;
-                                border-color: #f5b94280;
+                                background: (root.tv-zone == 1 && root.tv-detail-zone == 5) || tv_aw_pill_ta.has-hover ? #f5b94244 : #f5b94222;
+                                border-width: (root.tv-zone == 1 && root.tv-detail-zone == 5) ? 2px : 1px;
+                                border-color: (root.tv-zone == 1 && root.tv-detail-zone == 5) ? #FFFFFF : #f5b94280;
                                 tv_aw_pill_hl := HorizontalLayout {
                                     padding-left: 0.5 * AdaptiveMetrics.em;
                                     padding-right: 0.5 * AdaptiveMetrics.em;
@@ -3632,35 +3861,40 @@ export component TvMainWindow inherits Window {
                                 height: AdaptiveMetrics.btn-h-sm;
                                 font-size: AdaptiveMetrics.font-small;
                                 active: root.detail-kp-tab == "info";
-                                clicked => { root.detail-kp-tab = "info"; }
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 6 && root.tv-kp-subtab-idx == 0;
+                                clicked => { root.apply-kp-subtab(0); root.tv-detail-zone = 6; }
                             }
                             if root.detail-kp-facts.length > 0: TvButton {
                                 text: "Факты (" + root.detail-kp-facts.length + ")";
                                 height: AdaptiveMetrics.btn-h-sm;
                                 font-size: AdaptiveMetrics.font-small;
                                 active: root.detail-kp-tab == "facts";
-                                clicked => { root.detail-kp-tab = "facts"; }
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 6 && root.tv-kp-subtab-idx == 1;
+                                clicked => { root.apply-kp-subtab(1); root.tv-detail-zone = 6; }
                             }
                             if root.detail-kp-images.length > 0: TvButton {
                                 text: "Кадры (" + root.detail-kp-images.length + ")";
                                 height: AdaptiveMetrics.btn-h-sm;
                                 font-size: AdaptiveMetrics.font-small;
                                 active: root.detail-kp-tab == "images";
-                                clicked => { root.detail-kp-tab = "images"; }
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 6 && root.tv-kp-subtab-idx == 2;
+                                clicked => { root.apply-kp-subtab(2); root.tv-detail-zone = 6; }
                             }
                             if root.detail-kp-sequels.length > 0: TvButton {
                                 text: "Связанные (" + root.detail-kp-sequels.length + ")";
                                 height: AdaptiveMetrics.btn-h-sm;
                                 font-size: AdaptiveMetrics.font-small;
                                 active: root.detail-kp-tab == "sequels";
-                                clicked => { root.detail-kp-tab = "sequels"; }
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 6 && root.tv-kp-subtab-idx == 3;
+                                clicked => { root.apply-kp-subtab(3); root.tv-detail-zone = 6; }
                             }
                             if root.detail-kp-awards.length > 0: TvButton {
                                 text: "Награды (" + root.detail-kp-awards.length + ")";
                                 height: AdaptiveMetrics.btn-h-sm;
                                 font-size: AdaptiveMetrics.font-small;
                                 active: root.detail-kp-tab == "awards";
-                                clicked => { root.detail-kp-tab = "awards"; }
+                                is-focused: root.tv-zone == 1 && root.tv-detail-zone == 6 && root.tv-kp-subtab-idx == 4;
+                                clicked => { root.apply-kp-subtab(4); root.tv-detail-zone = 6; }
                             }
                         }
 
@@ -3719,21 +3953,24 @@ export component TvMainWindow inherits Window {
                                     height: AdaptiveMetrics.btn-h-sm;
                                     font-size: AdaptiveMetrics.font-small;
                                     active: root.detail-kp-fact-filter == "ALL";
-                                    clicked => { root.detail-kp-fact-filter = "ALL"; }
+                                    is-focused: root.tv-zone == 1 && root.tv-detail-zone == 8 && root.tv-kp-filter-idx == 0;
+                                    clicked => { root.detail-kp-fact-filter = "ALL"; root.tv-kp-filter-idx = 0; }
                                 }
                                 TvButton {
                                     text: "Факты";
                                     height: AdaptiveMetrics.btn-h-sm;
                                     font-size: AdaptiveMetrics.font-small;
                                     active: root.detail-kp-fact-filter == "FACT";
-                                    clicked => { root.detail-kp-fact-filter = "FACT"; }
+                                    is-focused: root.tv-zone == 1 && root.tv-detail-zone == 8 && root.tv-kp-filter-idx == 1;
+                                    clicked => { root.detail-kp-fact-filter = "FACT"; root.tv-kp-filter-idx = 1; }
                                 }
                                 TvButton {
                                     text: "Киноляпы";
                                     height: AdaptiveMetrics.btn-h-sm;
                                     font-size: AdaptiveMetrics.font-small;
                                     active: root.detail-kp-fact-filter == "BLOOPER";
-                                    clicked => { root.detail-kp-fact-filter = "BLOOPER"; }
+                                    is-focused: root.tv-zone == 1 && root.tv-detail-zone == 8 && root.tv-kp-filter-idx == 2;
+                                    clicked => { root.detail-kp-fact-filter = "BLOOPER"; root.tv-kp-filter-idx = 2; }
                                 }
                             }
                             Flickable {
@@ -3748,8 +3985,8 @@ export component TvMainWindow inherits Window {
                                         height: (root.detail-kp-fact-filter == "ALL" || root.detail-kp-fact-filter == fact.kind) ? tv_fact_inner.preferred-height : 0px;
                                         border-radius: 0.65 * AdaptiveMetrics.em;
                                         background: TvTheme.surface;
-                                        border-width: 1px;
-                                        border-color: fact.spoiler && !fact.revealed ? #ef444450 : TvTheme.border;
+                                        border-width: (root.tv-zone == 1 && root.tv-detail-zone == 7 && root.tv-kp-item-idx == fidx) ? 2px : 1px;
+                                        border-color: (root.tv-zone == 1 && root.tv-detail-zone == 7 && root.tv-kp-item-idx == fidx) ? #FFFFFF : (fact.spoiler && !fact.revealed ? #ef444450 : TvTheme.border);
                                         clip: true;
 
                                         tv_fact_inner := VerticalLayout {
@@ -3839,8 +4076,8 @@ export component TvMainWindow inherits Window {
                                         height: idx < root.detail-kp-images.length ? (cell-w * 0.58) : 0px;
                                         border-radius: 0.6 * AdaptiveMetrics.em;
                                         background: TvTheme.surface;
-                                        border-width: 1px;
-                                        border-color: TvTheme.border;
+                                        border-width: (root.tv-zone == 1 && root.tv-detail-zone == 7 && root.tv-kp-item-idx == idx) ? 2.5px : 1px;
+                                        border-color: (root.tv-zone == 1 && root.tv-detail-zone == 7 && root.tv-kp-item-idx == idx) ? #FFFFFF : TvTheme.border;
                                         clip: true;
                                         if idx < root.detail-kp-images.length: Image {
                                             source: root.detail-kp-images[idx].img;
@@ -3865,9 +4102,10 @@ export component TvMainWindow inherits Window {
                                 property <length> scard-w: clamp(AdaptiveMetrics.window-width * 0.14, 8.5 * AdaptiveMetrics.em, 13.0 * AdaptiveMetrics.em);
                                 spacing: AdaptiveMetrics.gap;
                                 alignment: start;
-                                for sq in root.detail-kp-sequels: TvPosterCard {
+                                for sq[sidx] in root.detail-kp-sequels: TvPosterCard {
                                     card-width: scard-w;
                                     card: sq;
+                                    is-focused: root.tv-zone == 1 && root.tv-detail-zone == 7 && root.tv-kp-item-idx == sidx;
                                     clicked => { root.open-card(sq); }
                                 }
                             }
@@ -3881,12 +4119,12 @@ export component TvMainWindow inherits Window {
                             tv_aw_vl := VerticalLayout {
                                 width: parent.width;
                                 spacing: AdaptiveMetrics.gap * 0.6;
-                                for aw in root.detail-kp-awards: Rectangle {
+                                for aw[aidx] in root.detail-kp-awards: Rectangle {
                                     height: tv_aw_inner.preferred-height;
                                     border-radius: 0.65 * AdaptiveMetrics.em;
                                     background: aw.win ? #f5b94214 : TvTheme.surface;
-                                    border-width: 1px;
-                                    border-color: aw.win ? #f5b94260 : TvTheme.border;
+                                    border-width: (root.tv-zone == 1 && root.tv-detail-zone == 7 && root.tv-kp-item-idx == aidx) ? 2px : 1px;
+                                    border-color: (root.tv-zone == 1 && root.tv-detail-zone == 7 && root.tv-kp-item-idx == aidx) ? #FFFFFF : (aw.win ? #f5b94260 : TvTheme.border);
                                     tv_aw_inner := VerticalLayout {
                                         padding: 0.75 * AdaptiveMetrics.em;
                                         spacing: 0.3 * AdaptiveMetrics.em;

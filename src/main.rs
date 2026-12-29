@@ -702,6 +702,90 @@ fn load_home_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
         )
     };
 
+    // Show Home cards immediately (using cached images where available) without waiting for AI sidebar rec
+    {
+        let (cont_cards, fav_cards, rec_card_opt) = {
+            let st = st_arc.lock().unwrap();
+            let cont: Vec<CardData> = continue_items
+                .iter()
+                .take(6)
+                .map(|c| {
+                    let p = st.img_cache.get(&c.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                    to_card_data_with_progress(c, p, &st.lib.progress)
+                })
+                .collect();
+            let favs: Vec<CardData> = fav_items
+                .iter()
+                .map(|c| {
+                    let p = st.img_cache.get(&c.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                    to_card_data(c, p)
+                })
+                .collect();
+            let rec = cached_rec.as_ref().map(|r| {
+                let rp = st.img_cache.get(&r.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                to_card_data(r, rp)
+            });
+            (cont, favs, rec)
+        };
+        win.set_continue_items(ModelRc::new(VecModel::from(cont_cards)));
+        win.set_home_favorites(ModelRc::new(VecModel::from(fav_cards)));
+        if let Some(rc) = rec_card_opt {
+            win.set_sidebar_rec_card(rc);
+        }
+        win.set_is_loading(false);
+        win.set_status_banner(SharedString::from(""));
+    }
+
+    // Task 1: Load posters for Continue Watching + Bookmarks immediately
+    {
+        let weak_cards = weak.clone();
+        let st_cards = Arc::clone(&st_arc);
+        let client_cards = client.clone();
+        let cont_c = continue_items.clone();
+        let fav_c = fav_items.clone();
+        rt_handle.spawn(async move {
+            let mut urls = Vec::new();
+            for c in &cont_c {
+                if !c.poster_url.is_empty() {
+                    urls.push(c.poster_url.clone());
+                }
+            }
+            for c in &fav_c {
+                if !c.poster_url.is_empty() {
+                    urls.push(c.poster_url.clone());
+                }
+            }
+            if urls.is_empty() {
+                return;
+            }
+            let imgs = fetch_images_batch(&client_cards, urls, &st_cards).await;
+            let progress_snap = st_cards.lock().unwrap().lib.progress.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(w) = weak_cards.upgrade() {
+                    let cont_cards: Vec<CardData> = cont_c
+                        .iter()
+                        .take(6)
+                        .map(|c| {
+                            let p = imgs.get(&c.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                            to_card_data_with_progress(c, p, &progress_snap)
+                        })
+                        .collect();
+                    w.set_continue_items(ModelRc::new(VecModel::from(cont_cards)));
+
+                    let fav_cards: Vec<CardData> = fav_c
+                        .iter()
+                        .map(|c| {
+                            let p = imgs.get(&c.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                            to_card_data(c, p)
+                        })
+                        .collect();
+                    w.set_home_favorites(ModelRc::new(VecModel::from(fav_cards)));
+                }
+            });
+        });
+    }
+
+    // Task 2: Load AI sidebar recommendation independently in background
     rt_handle.spawn(async move {
         let sidebar_rec = if let Some(r) = cached_rec {
             Some(r)
@@ -755,52 +839,21 @@ fn load_home_async(win: &MainWindow, state: &Arc<Mutex<AppState>>) {
             chosen
         };
 
-        let mut urls = Vec::new();
-        for c in &continue_items {
-            if !c.poster_url.is_empty() {
-                urls.push(c.poster_url.clone());
-            }
-        }
         if let Some(ref rec) = sidebar_rec {
-            if !rec.poster_url.is_empty() {
-                urls.push(rec.poster_url.clone());
-            }
-        }
-        for c in &fav_items {
-            if !c.poster_url.is_empty() {
-                urls.push(c.poster_url.clone());
-            }
-        }
-        let imgs = fetch_images_batch(&client, urls, &st_arc).await;
-        let progress_snap = st_arc.lock().unwrap().lib.progress.clone();
-        let _ = slint::invoke_from_event_loop(move || {
-            if let Some(w) = weak.upgrade() {
-                if let Some(ref rec) = sidebar_rec {
-                    let rp = imgs.get(&rec.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
-                    w.set_sidebar_rec_card(to_card_data(rec, rp));
+            let urls = if rec.poster_url.is_empty() {
+                Vec::new()
+            } else {
+                vec![rec.poster_url.clone()]
+            };
+            let imgs = fetch_images_batch(&client, urls, &st_arc).await;
+            let rec_c = rec.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(w) = weak.upgrade() {
+                    let rp = imgs.get(&rec_c.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
+                    w.set_sidebar_rec_card(to_card_data(&rec_c, rp));
                 }
-                let cont_cards: Vec<CardData> = continue_items
-                    .iter()
-                    .take(6)
-                    .map(|c| {
-                        let p = imgs.get(&c.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
-                        to_card_data_with_progress(c, p, &progress_snap)
-                    })
-                    .collect();
-                w.set_continue_items(ModelRc::new(VecModel::from(cont_cards)));
-
-                let fav_cards: Vec<CardData> = fav_items
-                    .iter()
-                    .map(|c| {
-                        let p = imgs.get(&c.poster_url).map(|b| Image::from_rgba8(b.clone())).unwrap_or_default();
-                        to_card_data(c, p)
-                    })
-                    .collect();
-                w.set_home_favorites(ModelRc::new(VecModel::from(fav_cards)));
-                w.set_is_loading(false);
-                w.set_status_banner(SharedString::from(""));
-            }
-        });
+            });
+        }
     });
 }
 
